@@ -29,6 +29,8 @@ earthcast-prepare = "earthcast.preparation:prepare_main"
 earthcast-validate = "earthcast.preparation:validate_main"
 earthcast-train-baselines = "earthcast.experiments:main"
 earthcast-train-optimization = "earthcast.optimization_experiments:main"
+earthcast-prepare-classification = "earthcast.classification_data:main"
+earthcast-train-classification = "earthcast.classification_experiments:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
