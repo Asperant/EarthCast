@@ -111,6 +111,30 @@ def test_kmeans_empty_cluster_reseed_duplicate_rows_and_serialization(tmp_path: 
     assert reloaded.metadata_["case"] == "empty_reseed"
 
 
+def test_kmeans_max_iter_consistency_and_multi_init_selection() -> None:
+    X, _ = make_blobs(n_samples=160, centers=4, n_features=5, cluster_std=2.0, random_state=21)
+    km = KMeans(n_clusters=4, init="random", n_init=1, max_iter=1, tol=1e-12, random_state=7).fit(X)
+    assert km.n_iter_ == 1
+    assert km.converged_ is False
+    np.testing.assert_array_equal(km.labels_, km.predict(X))
+    expected_inertia = float(np.sum((X - km.cluster_centers_[km.labels_]) ** 2))
+    assert km.inertia_ == pytest.approx(expected_inertia, rel=1e-12)
+    assert km.inertia_ == pytest.approx(
+        within_cluster_sum_of_squares(X, km.labels_, centroids=km.cluster_centers_),
+        rel=1e-12,
+    )
+
+    # Multi-initialization with max_iter=1 must compare final recalculated inertias
+    km_multi = KMeans(n_clusters=4, init="random", n_init=5, max_iter=1, tol=1e-12, random_state=7).fit(X)
+    assert km_multi.converged_ is False
+    np.testing.assert_array_equal(km_multi.labels_, km_multi.predict(X))
+    assert km_multi.inertia_ == pytest.approx(
+        float(np.sum((X - km_multi.cluster_centers_[km_multi.labels_]) ** 2)),
+        rel=1e-12,
+    )
+    assert km_multi.inertia_ <= km.inertia_ + 1e-12
+
+
 def test_dbscan_core_border_noise_non_spherical_and_sklearn_parity() -> None:
     # Hand-crafted core/border/noise test
     X_geom = np.array(

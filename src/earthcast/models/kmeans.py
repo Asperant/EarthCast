@@ -193,6 +193,11 @@ class KMeans:
                 converged = True
                 break
 
+        if not converged:
+            labels, _, inertia, _, _ = self._assign_chunks(X, x_sq, centers)
+            if inertia_hist:
+                inertia_hist[-1] = inertia
+
         return labels, centers, inertia, n_iter, converged, inertia_hist, reseeded
 
     def fit(
