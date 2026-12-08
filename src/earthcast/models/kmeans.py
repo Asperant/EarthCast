@@ -118,27 +118,36 @@ class KMeans:
 
     def _assign_chunks(
         self, X: np.ndarray, x_sq: np.ndarray, centers: np.ndarray
-    ) -> tuple[np.ndarray, np.ndarray, float]:
-        """Assign points to nearest centroid in bounded memory chunks."""
-        n_samples = X.shape[0]
+    ) -> tuple[np.ndarray, np.ndarray, float, np.ndarray, np.ndarray]:
+        """Assign points to nearest centroid and accumulate cluster sums/counts in bounded chunks."""
+        n_samples, n_features = X.shape
+        n_clusters = self.n_clusters
         labels = np.empty(n_samples, dtype=np.int64)
         min_sq_dists = np.empty(n_samples, dtype=np.float64)
         c_sq = np.sum(centers * centers, axis=1, dtype=np.float64)[None, :]
+        cluster_sums = np.zeros((n_clusters, n_features), dtype=np.float64)
+        cluster_counts = np.zeros(n_clusters, dtype=np.int64)
+        ks = np.arange(n_clusters)[None, :]
 
         for start in range(0, n_samples, self.chunk_size):
             end = min(n_samples, start + self.chunk_size)
-            sq_mat = np.maximum(0.0, x_sq[start:end, None] + c_sq - 2.0 * (X[start:end] @ centers.T))
-            best_c = np.argmin(sq_mat, axis=1)
+            X_chunk = X[start:end]
+            partial = c_sq - 2.0 * (X_chunk @ centers.T)
+            best_c = np.argmin(partial, axis=1)
             labels[start:end] = best_c
-            min_sq_dists[start:end] = sq_mat[np.arange(end - start), best_c]
+            min_sq = np.maximum(0.0, x_sq[start:end] + partial[np.arange(end - start), best_c])
+            min_sq_dists[start:end] = min_sq
+            cluster_counts += np.bincount(best_c, minlength=n_clusters)
+            one_hot = (best_c[:, None] == ks).astype(np.float64, copy=False)
+            cluster_sums += one_hot.T @ X_chunk
 
-        return labels, min_sq_dists, float(np.sum(min_sq_dists))
+        return labels, min_sq_dists, float(np.sum(min_sq_dists)), cluster_sums, cluster_counts
 
     def _run_single_init(
-        self, X: np.ndarray, x_sq: np.ndarray, initial_centers: np.ndarray
+        self, X: np.ndarray, x_sq: np.ndarray, initial_centers: np.ndarray, scale_ref: float
     ) -> tuple[np.ndarray, np.ndarray, float, int, bool, list[float], int]:
         centers = initial_centers.copy()
-        n_samples, n_features = X.shape
+        n_samples, _ = X.shape
         inertia_hist: list[float] = []
         converged = False
         reseeded = 0
@@ -147,7 +156,9 @@ class KMeans:
         n_iter = 0
 
         for it in range(1, self.max_iter + 1):
-            labels, min_sq_dists, inertia = self._assign_chunks(X, x_sq, centers)
+            labels, min_sq_dists, inertia, cluster_sums, cluster_counts = self._assign_chunks(
+                X, x_sq, centers
+            )
             inertia_hist.append(inertia)
             n_iter = it
 
@@ -156,9 +167,9 @@ class KMeans:
             empty_ids: list[int] = []
 
             for k in range(self.n_clusters):
-                mask = labels == k
-                if np.any(mask):
-                    new_centers[k] = np.mean(X[mask], axis=0)
+                cnt = int(cluster_counts[k])
+                if cnt > 0:
+                    new_centers[k] = cluster_sums[k] / float(cnt)
                 else:
                     empty_ids.append(k)
 
@@ -176,9 +187,8 @@ class KMeans:
 
             shift_sq = float(np.sum((new_centers - centers) ** 2))
             centers = new_centers
-            scale_ref = max(1.0, float(np.mean(np.var(X, axis=0))))
             if shift_sq <= (self.tol * self.tol * scale_ref) and not empty_ids:
-                labels, _, inertia = self._assign_chunks(X, x_sq, centers)
+                labels, _, inertia, _, _ = self._assign_chunks(X, x_sq, centers)
                 inertia_hist[-1] = inertia
                 converged = True
                 break
@@ -214,6 +224,7 @@ class KMeans:
 
         rng = np.random.default_rng(self.random_state)
         x_sq = np.sum(X_arr * X_arr, axis=1, dtype=np.float64)
+        scale_ref = max(1.0, float(np.mean(np.var(X_arr, axis=0))))
 
         best_inertia = float("inf")
         best_res: tuple[np.ndarray, np.ndarray, float, int, bool, list[float], int] | None = None
@@ -226,7 +237,7 @@ class KMeans:
             else:
                 init_c = self._init_random(X_arr, rng)
 
-            res = self._run_single_init(X_arr, x_sq, init_c)
+            res = self._run_single_init(X_arr, x_sq, init_c, scale_ref)
             if res[2] < best_inertia:
                 best_inertia = res[2]
                 best_res = res
@@ -280,7 +291,7 @@ class KMeans:
             expected_n_features=self.n_features_in_,
         )
         x_sq = np.sum(X_arr * X_arr, axis=1, dtype=np.float64)
-        labels, _, _ = self._assign_chunks(X_arr, x_sq, self.cluster_centers_)
+        labels, _, _, _, _ = self._assign_chunks(X_arr, x_sq, self.cluster_centers_)
         return labels
 
     def fit_predict(
