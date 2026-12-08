@@ -301,9 +301,9 @@ def plot_09_weather_regime_transition_matrix(
     trans_matrix: np.ndarray, regime_names: dict[int, str], out_path: Path
 ) -> None:
     k = trans_matrix.shape[0]
-    labels = [f"R{i}: {regime_names.get(i, '')[:14]}" for i in range(k)]
+    labels = [f"R{i}: {regime_names.get(i, '')}" for i in range(k)]
 
-    fig, ax = plt.subplots(figsize=(7.6, 6.2))
+    fig, ax = plt.subplots(figsize=(8.6, 6.6))
     ax.grid(False)
     im = ax.imshow(trans_matrix, cmap="Blues", vmin=0.0, vmax=max(0.5, float(np.max(trans_matrix))))
     ax.set_xticks(np.arange(k), labels, rotation=25, ha="right", fontsize=8)
@@ -474,7 +474,7 @@ def plot_17_pca_reconstruction_error(pca_sweep_df: pd.DataFrame, out_path: Path)
     ax.plot(df["n_components"], df["dev_2023_recon_mse"], marker="s", color=COLORS["teal"], linewidth=2.0, label="2023 Dev Recon MSE")
     ax.set_yscale("log")
     ax.set_xlabel("Retained Principal Components (k)")
-    ax.set_ylabel("Mean Squared Reconstruction Error (Standardized Units, Log Scale)")
+    ax.set_ylabel("Mean Squared Reconstruction Error\n(Standardized Units, Log Scale)")
     ax.set_title("PCA Reconstruction MSE Across Component Counts")
     ax.legend()
     _save(fig, out_path)
@@ -565,8 +565,9 @@ def plot_21_regime_based_temperature_errors(regime_err_df: pd.DataFrame, out_pat
     ax1.bar(x + w / 2, df["reg_mae"], width=w, color=COLORS["teal"], label="MAE (°C)")
     ax1.set_xticks(x, labels, rotation=15, ha="right", fontsize=8)
     ax1.set_ylabel("Temperature Error (°C)")
+    ax1.set_ylim(0.0, float(df["reg_rmse"].max()) * 1.22)
     ax1.set_title("2024 Temperature Forecast Errors by Weather Regime (Ridge 140F)")
-    ax1.legend()
+    ax1.legend(loc="upper left")
 
     mbe = df["reg_mbe"].to_numpy(dtype=np.float64)
     cols = [COLORS["blue"] if v >= 0 else COLORS["orange"] for v in mbe]
