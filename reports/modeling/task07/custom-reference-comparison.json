@@ -1,0 +1,38 @@
+{
+  "decision_tree_regressor_subset": {
+    "subset_n": 10000,
+    "custom_exact_dev_rmse": 1.9991934027394074,
+    "custom_bin64_dev_rmse": 2.0069545872481833,
+    "sklearn_exact_dev_rmse": 1.9991374625570895,
+    "save_load_max_abs_diff": 0.0
+  },
+  "decision_tree_classifier_subset": {
+    "subset_n": 10000,
+    "custom_exact_dev_ap": 0.7119501611208597,
+    "sklearn_exact_dev_ap": 0.7108203269290315
+  },
+  "random_forest_subset": {
+    "subset_n": 10000,
+    "n_estimators": 50,
+    "custom_reg_dev_rmse": 1.810753395893259,
+    "sklearn_reg_dev_rmse": 1.8012142049777404,
+    "custom_cls_dev_ap": 0.8118886106582858,
+    "sklearn_cls_dev_ap": 0.8085859908262741,
+    "save_load_max_abs_diff": 0.0
+  },
+  "gradient_boosting_subset": {
+    "subset_n": 10000,
+    "custom_reg_best_iter": 80,
+    "custom_reg_dev_rmse": 1.744960875268453,
+    "sklearn_reg_dev_rmse": 1.7483918330407902,
+    "custom_cls_best_iter": 78,
+    "custom_cls_dev_ap": 0.816883672077906,
+    "sklearn_cls_dev_ap": 0.8118394887223686,
+    "save_load_max_abs_diff": 0.0
+  },
+  "adaboost_subset": {
+    "subset_n": 10000,
+    "binary_cls_dev_ap": 0.7947306326690655,
+    "sklearn_reg_ref_dev_rmse": 1.9928944802067858
+  }
+}

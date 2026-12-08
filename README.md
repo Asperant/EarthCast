@@ -13,8 +13,9 @@ Given weather information available at or before a UTC forecast origin t, predic
 - **Completed (Task 04)**: Reusable NumPy optimization engine (`GradientDescent`, `Momentum`, `RMSProp`, `Adam`), central finite-difference gradient verification, `IterativeLinearRegression`, analytical SVD & iterative `RidgeRegression`, coordinate-descent `LassoRegression`, convergence/LR/batch/standardization/regularization experiments, and pre-read holdout guard hardening.
 - **Completed (Task 05)**: Leakage-safe 24h binary rain event classification (`target_rain_24h`, `>= 1.0 mm` over `(t, t+24h]`), classification baselines, NumPy `LogisticRegression`, `KNNClassifier`, `GaussianNaiveBayes`, and hinge-loss `LinearSVM` evaluated under chronological `2015–2022` train -> `2023` dev selection -> `2024` frozen comparison, plus calibration and error analysis.
 - **Completed (Task 06)**: From-scratch NumPy `KMeans`, `DBSCAN`, `AgglomerativeClustering`, `NumPyPCA`, and clustering metrics; unsupervised weather regime discovery (`K=4` calendar-free regimes), PCA compression (`80/90/95/99%` variance at `k=16/29/42/67`), downstream PCA forecasting, cluster feature augmentation, and regime-stratified error analysis.
+- **Completed (Task 07)**: From-scratch NumPy CART `DecisionTreeRegressor`/`DecisionTreeClassifier`, `BaggingRegressor`/`BaggingClassifier` (with OOB diagnostics), `RandomForestRegressor`/`RandomForestClassifier`, `BinaryAdaBoostClassifier`, and `GradientBoostingRegressor`/`GradientBoostingClassifier`; scikit-learn & CPU-only `XGBoost`/`LightGBM`/`CatBoost` benchmarks; walk-forward validation (`2019–2022` internal folds); `dev_2023` frozen selection; `eval_2024` internal comparison; permutation & `TreeExplainer` SHAP explainability; regime/summer rain error analysis; and paired moving-block bootstrap uncertainty quantification.
 - **Holdout Test Policy**: The 2025 test split (`data/prepared/test_24h.parquet`, raw `2025` JSON, and full-period 2015–2025 tables) remains strictly untouched and is blocked prior to file reads.
-- **Next (Task 07)**: Tree-based ensembles and nonlinear tabular architectures under the same strict holdout protocol.
+- **Next (Task 08)**: Sequence/deep tabular architectures and final holdout evaluation preparation under the same strict holdout protocol.
 
 ## Dataset
 
@@ -32,7 +33,7 @@ The project supports Python 3.10 and newer. The implementation was run with Pyth
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install --upgrade pip
-python -m pip install -e ".[dev]"
+python -m pip install -e ".[dev,ensembles]"
 pytest
 ~~~
 
@@ -87,9 +88,10 @@ earthcast-train-optimization \
 earthcast-prepare-classification --overwrite
 earthcast-train-classification
 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 earthcast-train-unsupervised
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 earthcast-train-ensembles --n-jobs 4
 ~~~
 
-Use `--quick` with `earthcast-train-optimization`, `earthcast-train-classification`, or `earthcast-train-unsupervised` for a fast CPU smoke run.
+Use `--quick` with `earthcast-train-optimization`, `earthcast-train-classification`, `earthcast-train-unsupervised`, or `earthcast-train-ensembles` for a fast CPU smoke run.
 
 ## Task 03 Validation Results (2023–2024 Validation Split)
 
@@ -214,12 +216,41 @@ Using calendar-free meteorological features (`U4`, excluding `16` hour/day/month
 
 See `reports/modeling/task06/summary.md` and accompanying CSV/JSON tables under `reports/modeling/task06/` for full regime transitions, loadings, stability, and downstream sweeps.
 
+## Task 07 Decision Trees, Ensemble Learning & Explainability
+
+Task 07 implements from-scratch NumPy CART `DecisionTreeRegressor`/`DecisionTreeClassifier`, `BaggingRegressor`/`BaggingClassifier` (with bootstrap OOB diagnostics), `RandomForestRegressor`/`RandomForestClassifier`, `BinaryAdaBoostClassifier`, and `GradientBoostingRegressor`/`GradientBoostingClassifier` alongside scikit-learn and CPU-only `XGBoost`, `LightGBM`, and `CatBoost` benchmarks. Hyperparameter tuning, boosting early stopping, threshold tuning, and Platt/Isotonic calibrator fitting occurred strictly on `dev_2023` (`8,736` origins) prior to writing `reports/modeling/task07/frozen-selection-manifest.json`; `eval_2024` (`8,760` origins) served as the frozen internal comparison period with zero 2025 access.
+
+### Frozen 2023 Selections vs Highest Observed 2024 Models
+
+| Task | Selection Role | Model | Representation | 2023 Dev | 2024 Eval Primary | Secondary 2024 Metrics |
+|---|---|---|---|---:|---:|---|
+| 24h Temp | Selected (`dev_2023`) | `CatBoost (140F)` (`cb_reg_2`, `459` trees) | `D_full_140` | `1.6758 °C` | `1.8009 °C` RMSE | `MAE = 1.3754 °C`, `R² = 0.9574`, `MBE = -0.3179 °C` |
+| 24h Temp | Highest Observed (`eval_2024`) | `LightGBM (140F)` (`lgb_reg_0`, `562` trees) | `D_full_140` | `1.6940 °C` | **`1.7794 °C` RMSE** | `MAE = 1.3584 °C`, `R² = 0.9584`, `MBE = -0.2756 °C` |
+| 24h Temp | Residual Formulation | `LightGBM Residual (140F)` | `D_full_140` | `1.6902 °C` | `1.7914 °C` RMSE | `HGB Residual = 1.7985 °C`, `Ridge 140F = 1.8059 °C` |
+| 24h Rain | Selected (`dev_2023`) | `LightGBM (140F)` (`lgb_cls_1_0`, `252` trees) | `D_full_140` | `0.8432` AP | `0.8261` AP | `ROC-AUC = 0.9178`, `F1(0.50) = 0.7297`, `F1(0.300) = 0.7157`, `ECE = 0.0266` |
+| 24h Rain | Highest Observed (`eval_2024`) | `ExtraTrees (sklearn) (140F)` (`et_cls_3`) | `D_full_140` | `0.8272` AP | **`0.8365` AP** | `ROC-AUC = 0.9276`, `F1(0.50) = 0.7256`, `Brier = 0.0722` |
+| 24h Rain | Feature Group Best (`HGB`) | `HGB (C_meteo_history_87)` | `C_meteo_history_87` | `0.8368` AP | `0.8363` AP | `ROC-AUC = 0.9267`, `F1(0.50) = 0.7385`, `ECE = 0.0162` |
+
+- **Custom From-Scratch & Parity (`n=10,000` subset / full `d=8` tree)**: Custom exact CART (`max_depth=6`, `n=10,000`) matches `sklearn` (`dev_2023` Temp RMSE `1.9992` vs `1.9991 °C`; Rain AP `0.7120` vs `0.7108`); JSON save/load achieves `0.0` `max_abs_diff` across trees, forests, and gradient boosting. Custom `GradBoost` (`80s` Temp `2024 RMSE = 1.8367 °C`; `78s` Rain `2024 AP = 0.8192`), `Bagging` (`50t`: `1.8586 °C` / `0.8220` AP), `RandomForest` (`50t`: `1.8982 °C` / `0.8132` AP), and `BinaryAdaBoost` (`40s`: `0.8096` AP) behave consistently under controlled training size bounds.
+- **Explainability, Summer Rain & Regimes (`eval_2024`)**: 24h-block permutation (`HGB 140F`) and `TreeExplainer` SHAP (`LightGBM 140F`, `n=800`) identify `temperature_2m`, `temperature_2m_rolling_max_3h`, `temperature_2m_lag_168h`, and cyclical seasonality (`day_of_year_cos`, `hour_of_day_cos`) as dominant temperature predictors (`Temperature history` group drop `+4.4911 °C`), while precipitation depends primarily on `precipitation`, `cloud_cover`, `wind_direction_sin`, `relative_humidity_2m`, and `wind_speed_10m` (`Wind` group AP drop `-0.0737`, `Precipitation` `-0.0679`). In meteorological summer `R2 ∩ JJA` (`107 / 2,167` positive origins), `LightGBM (140F)` raises AP from `0.2752` (`LogReg 140F`) to `0.3941` (`F1 = 0.2308` at `t=0.300`, `FNR = 85.98%`).
+- **Paired Temporal Uncertainty (`B=300` moving-block bootstrap)**: At `L=168h`, `CatBoost (140F)` vs `Ridge (140F)` (`-0.0050 °C`, `95% CI [-0.0454, +0.0372]`) and `LightGBM (140F)` vs `LogReg (140F)` (`+0.0108` AP, `95% CI [-0.0093, +0.0379]`) cross zero, whereas `LightGBM (140F)` achieves significantly lower 2024 temperature RMSE than `CatBoost (140F)` (`diff = +0.0215 °C`, `95% CI [+0.0050, +0.0425]`).
+
+![Temperature model leaderboard](reports/modeling/task07/figures/09_temperature_model_leaderboard.png)
+
+![Precipitation model leaderboard](reports/modeling/task07/figures/12_precipitation_model_leaderboard.png)
+
+![Model explainability](reports/modeling/task07/figures/22_model_explainability.png)
+
+![Paired metric uncertainty](reports/modeling/task07/figures/26_paired_metric_uncertainty.png)
+
+See `reports/modeling/task07/summary.md`, `frozen-selection-manifest.json`, `regression-leaderboard.csv`, `classification-leaderboard.csv`, `walk-forward-results.csv`, `weather-regime-errors.json`, `calibration-results.csv`, `feature-importance.csv`, `uncertainty-analysis.json`, and `experiment-config.json` for complete diagnostics.
+
 ## Scientific Limitations
 
 - **Retrospective Reanalysis**: ERA5 is a consistent historical reanalysis, not a real-time operational weather feed.
-- **Linearity, Independence & Multicollinearity**: Linear models (`OLS`, `Ridge`, `Lasso`, `LogisticRegression`, `LinearSVM`) cannot capture complex nonlinear dynamics (e.g., `94.12%` all-year `R2` FNR across `204 / 3,053` positive forecast origins); `GaussianNaiveBayes` suffers probability overconfidence (`ECE = 0.2110` uncalibrated on Group D) due to conditional independence assumptions across 140 collinear features.
-- **Weak Cluster Separation & Subset Bounds**: Clustering quality metrics (`Silhouette <= 0.2452` across full `U4` `KMeans`; `0.1300` for selected `K=4`) show weak separation, consistent with a continuous feature distribution rather than discrete weather classes. `KNNClassifier`, `RBF SVM`, `DBSCAN`, and `AgglomerativeClustering` used deterministic chronological/stratified subsets (`n=10,000`, `12,000`, `4,000`, and `1,200`) due to `O(N^2)` distance/linkage scaling, and mini-batch iterative models (`Adam` / coordinate descent) report explicit budget-limited `max_epochs_reached` / `max_iter` states alongside closed-form solutions.
-- **Climate Drift & Repeated Validation**: 2023–2024 validation periods show inter-annual temperature, regime-share (`R2` `30.05%` in train vs `34.85%` in 2024), and rain-prevalence (`24.76%` in 2023 vs `19.87%` in 2024) shifts; the 2025 holdout remains strictly untouched for final generalization assessment.
+- **Linearity, Independence & Multicollinearity**: Linear models (`OLS`, `Ridge`, `Lasso`, `LogisticRegression`, `LinearSVM`) cannot capture complex nonlinear dynamics (e.g., `94.61%` all-year `R2` `LogReg 140F` FNR across `204 / 3,053` positive forecast origins; reduced to `88.24%` by `2023`-tuned `LightGBM`); `GaussianNaiveBayes` suffers probability overconfidence (`ECE = 0.2110` uncalibrated on Group D) due to conditional independence assumptions across 140 collinear features.
+- **Weak Cluster Separation & Subset Bounds**: Clustering quality metrics (`Silhouette <= 0.2452` across full `U4` `KMeans`; `0.1300` for selected `K=4`) show weak separation, consistent with a continuous feature distribution rather than discrete weather classes. `KNNClassifier`, `RBF SVM`, `DBSCAN`, `AgglomerativeClustering`, and custom Python-loop tree ensembles (`Bagging`, `RandomForest`, `BinaryAdaBoost`, `GradBoost`) used deterministic chronological/stratified subsets (`n=10,000`, `12,000`, `4,000`, `1,200`) due to computational scaling, and mini-batch iterative models (`Adam` / coordinate descent) report explicit budget-limited `max_epochs_reached` / `max_iter` states alongside closed-form solutions.
+- **Inter-Annual Shift & Selection Variance**: 2023–2024 internal splits exhibit temperature, regime-share (`R2` `30.05%` in train vs `34.85%` in 2024), and rain-prevalence (`24.76%` in 2023 vs `19.87%` in 2024) shifts; models winning single-year `dev_2023` selection (`CatBoost` reg, `LightGBM` cls) were slightly outperformed on `eval_2024` by `LightGBM` and `ExtraTrees`, reflecting year-to-year variance and conservative `2023` threshold/calibrator transfer. The 2025 holdout remains strictly untouched for final generalization assessment.
 
 ## EDA and Feature Artifacts
 
@@ -230,4 +261,4 @@ See `reports/modeling/task06/summary.md` and accompanying CSV/JSON tables under 
 
 ## Tests
 
-The test suite covers data acquisition, source validation, leakage-safe temporal features, chronological partitions, pre-read holdout guards, evaluation metrics, train-only standardization, regression/classification baselines, analytical OLS, reusable optimizers, finite-difference gradient checks, iterative/Ridge/Lasso regression, `LogisticRegression`, `KNNClassifier`, `GaussianNaiveBayes`, `LinearSVM`, `KMeans`, `DBSCAN`, `AgglomerativeClustering`, `NumPyPCA`, clustering metrics parity, calibration/metrics parity, and end-to-end reproducibility. Run it with `pytest`.
+The test suite covers data acquisition, source validation, leakage-safe temporal features, chronological partitions, pre-read holdout guards, evaluation metrics, train-only standardization, regression/classification baselines, analytical OLS, reusable optimizers, finite-difference gradient checks, iterative/Ridge/Lasso regression, `LogisticRegression`, `KNNClassifier`, `GaussianNaiveBayes`, `LinearSVM`, `KMeans`, `DBSCAN`, `AgglomerativeClustering`, `NumPyPCA`, custom CART `DecisionTreeRegressor`/`DecisionTreeClassifier`, `BaggingRegressor`/`BaggingClassifier`, `RandomForestRegressor`/`RandomForestClassifier`, `BinaryAdaBoostClassifier`, `GradientBoostingRegressor`/`GradientBoostingClassifier`, clustering/ensemble metrics parity, calibration/serialization parity, walk-forward/explainability helpers, and end-to-end reproducibility. Run it with `pytest`.

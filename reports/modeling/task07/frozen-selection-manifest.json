@@ -1,0 +1,373 @@
+{
+  "frozen_before_2024_eval": true,
+  "selection_split": "dev_2023 (8,736 intra-year origins)",
+  "training_sample_identity": {
+    "reg_train_sha256": "8108d9026abf47d18e50971b7455b225951d6d8ba7ba88cf228190ae40957f08",
+    "cls_train_sha256": "f813873401c420ed2a9d7b458f38120c5d38744ced3f4467042bfbdfa6c186c7",
+    "n_train": 69936
+  },
+  "feature_ordering": [
+    "temperature_2m",
+    "relative_humidity_2m",
+    "dew_point_2m",
+    "precipitation",
+    "surface_pressure",
+    "pressure_msl",
+    "wind_speed_10m",
+    "cloud_cover",
+    "shortwave_radiation",
+    "wind_direction_sin",
+    "wind_direction_cos",
+    "temperature_2m_lag_1h",
+    "temperature_2m_lag_3h",
+    "temperature_2m_lag_6h",
+    "temperature_2m_lag_12h",
+    "temperature_2m_lag_24h",
+    "temperature_2m_lag_48h",
+    "temperature_2m_lag_72h",
+    "temperature_2m_lag_168h",
+    "relative_humidity_2m_lag_1h",
+    "relative_humidity_2m_lag_6h",
+    "relative_humidity_2m_lag_24h",
+    "relative_humidity_2m_lag_72h",
+    "relative_humidity_2m_lag_168h",
+    "dew_point_2m_lag_1h",
+    "dew_point_2m_lag_6h",
+    "dew_point_2m_lag_24h",
+    "dew_point_2m_lag_72h",
+    "dew_point_2m_lag_168h",
+    "surface_pressure_lag_1h",
+    "surface_pressure_lag_6h",
+    "surface_pressure_lag_24h",
+    "surface_pressure_lag_72h",
+    "surface_pressure_lag_168h",
+    "pressure_msl_lag_1h",
+    "pressure_msl_lag_6h",
+    "pressure_msl_lag_24h",
+    "pressure_msl_lag_72h",
+    "pressure_msl_lag_168h",
+    "wind_speed_10m_lag_1h",
+    "wind_speed_10m_lag_6h",
+    "wind_speed_10m_lag_24h",
+    "wind_speed_10m_lag_72h",
+    "wind_speed_10m_lag_168h",
+    "precipitation_lag_1h",
+    "precipitation_lag_6h",
+    "precipitation_lag_24h",
+    "precipitation_lag_72h",
+    "precipitation_lag_168h",
+    "cloud_cover_lag_1h",
+    "cloud_cover_lag_6h",
+    "cloud_cover_lag_24h",
+    "cloud_cover_lag_72h",
+    "cloud_cover_lag_168h",
+    "wind_direction_sin_lag_1h",
+    "wind_direction_sin_lag_6h",
+    "wind_direction_sin_lag_24h",
+    "wind_direction_cos_lag_1h",
+    "wind_direction_cos_lag_6h",
+    "wind_direction_cos_lag_24h",
+    "temperature_2m_rolling_mean_3h",
+    "temperature_2m_rolling_std_3h",
+    "temperature_2m_rolling_min_3h",
+    "temperature_2m_rolling_max_3h",
+    "temperature_2m_rolling_mean_6h",
+    "temperature_2m_rolling_std_6h",
+    "temperature_2m_rolling_min_6h",
+    "temperature_2m_rolling_max_6h",
+    "temperature_2m_rolling_mean_12h",
+    "temperature_2m_rolling_std_12h",
+    "temperature_2m_rolling_min_12h",
+    "temperature_2m_rolling_max_12h",
+    "temperature_2m_rolling_mean_24h",
+    "temperature_2m_rolling_std_24h",
+    "temperature_2m_rolling_min_24h",
+    "temperature_2m_rolling_max_24h",
+    "temperature_2m_rolling_mean_72h",
+    "temperature_2m_rolling_std_72h",
+    "temperature_2m_rolling_min_72h",
+    "temperature_2m_rolling_max_72h",
+    "temperature_2m_rolling_mean_168h",
+    "temperature_2m_rolling_std_168h",
+    "temperature_2m_rolling_min_168h",
+    "temperature_2m_rolling_max_168h",
+    "relative_humidity_2m_rolling_mean_24h",
+    "relative_humidity_2m_rolling_std_24h",
+    "relative_humidity_2m_rolling_mean_168h",
+    "relative_humidity_2m_rolling_std_168h",
+    "dew_point_2m_rolling_mean_24h",
+    "dew_point_2m_rolling_std_24h",
+    "dew_point_2m_rolling_mean_168h",
+    "dew_point_2m_rolling_std_168h",
+    "surface_pressure_rolling_mean_24h",
+    "surface_pressure_rolling_std_24h",
+    "surface_pressure_rolling_mean_168h",
+    "surface_pressure_rolling_std_168h",
+    "pressure_msl_rolling_mean_24h",
+    "pressure_msl_rolling_std_24h",
+    "pressure_msl_rolling_mean_168h",
+    "pressure_msl_rolling_std_168h",
+    "wind_speed_10m_rolling_mean_24h",
+    "wind_speed_10m_rolling_std_24h",
+    "wind_speed_10m_rolling_max_24h",
+    "wind_speed_10m_rolling_mean_168h",
+    "wind_speed_10m_rolling_std_168h",
+    "wind_speed_10m_rolling_max_168h",
+    "precipitation_rolling_sum_3h",
+    "precipitation_rolling_sum_6h",
+    "precipitation_rolling_sum_12h",
+    "precipitation_rolling_sum_24h",
+    "precipitation_rolling_sum_72h",
+    "precipitation_rolling_sum_168h",
+    "cloud_cover_rolling_mean_24h",
+    "cloud_cover_rolling_mean_168h",
+    "shortwave_radiation_rolling_mean_24h",
+    "temperature_change_3h",
+    "surface_pressure_change_3h",
+    "pressure_msl_change_3h",
+    "temperature_change_6h",
+    "surface_pressure_change_6h",
+    "pressure_msl_change_6h",
+    "temperature_change_24h",
+    "surface_pressure_change_24h",
+    "pressure_msl_change_24h",
+    "hour_of_day",
+    "day_of_week",
+    "day_of_year",
+    "month",
+    "hour_of_day_sin",
+    "hour_of_day_cos",
+    "day_of_week_sin",
+    "day_of_week_cos",
+    "month_sin",
+    "month_cos",
+    "day_of_year_sin",
+    "day_of_year_cos",
+    "season_winter",
+    "season_spring",
+    "season_summer",
+    "season_autumn"
+  ],
+  "selected_temperature_model": {
+    "model_identity": "CatBoost",
+    "config_id": "cb_reg_2",
+    "hyperparameters": {
+      "iterations": 600,
+      "learning_rate": 0.03,
+      "depth": 7,
+      "l2_leaf_reg": 8.0
+    },
+    "selected_boosting_iteration": 459,
+    "selection_metric": "dev_2023_rmse",
+    "selection_metric_value": 1.6757611898471272,
+    "random_state": 42
+  },
+  "selected_precipitation_model": {
+    "model_identity": "LightGBM",
+    "config_id": "lgb_cls_1_0",
+    "hyperparameters": {
+      "n_estimators": 600,
+      "learning_rate": 0.03,
+      "num_leaves": 31,
+      "min_child_samples": 30,
+      "subsample": 0.8,
+      "colsample_bytree": 0.7,
+      "reg_lambda": 5.0,
+      "class_weight": null
+    },
+    "selected_boosting_iteration": 252,
+    "selection_metric": "dev_2023_average_precision",
+    "selection_metric_value": 0.8432301760533678,
+    "classification_threshold_2023": 0.3,
+    "calibration_platt_2023": {
+      "method": "platt_sigmoid",
+      "coef": 1.0150898807768245,
+      "intercept": 0.16939383011686876,
+      "dev_h2_ece_before": 0.016966639005451117,
+      "dev_h2_ece_after": 0.013725385153998864,
+      "dev_h2_brier_before": 0.059159696011263814,
+      "dev_h2_brier_after": 0.058785222996710296
+    },
+    "random_state": 42
+  },
+  "per_family_frozen_configs": {
+    "regression": {
+      "RandomForest (sklearn)": {
+        "config_id": "rf_reg_3",
+        "hyperparameters": {
+          "n_estimators": 100,
+          "max_depth": 16,
+          "min_samples_leaf": 5,
+          "max_features": "sqrt"
+        },
+        "best_iteration": null,
+        "dev_2023_rmse": 1.7296828121184131
+      },
+      "ExtraTrees (sklearn)": {
+        "config_id": "et_reg_3",
+        "hyperparameters": {
+          "n_estimators": 120,
+          "max_depth": null,
+          "min_samples_leaf": 10,
+          "max_features": 0.33
+        },
+        "best_iteration": null,
+        "dev_2023_rmse": 1.7255281964787674
+      },
+      "HistGradientBoosting (sklearn)": {
+        "config_id": "hgb_reg_5",
+        "hyperparameters": {
+          "max_iter": 250,
+          "learning_rate": 0.03,
+          "max_depth": 8,
+          "min_samples_leaf": 60,
+          "l2_regularization": 2.0
+        },
+        "best_iteration": 250,
+        "dev_2023_rmse": 1.7121476512228302
+      },
+      "XGBoost": {
+        "config_id": "xgb_reg_3",
+        "hyperparameters": {
+          "n_estimators": 600,
+          "learning_rate": 0.05,
+          "max_depth": 5,
+          "subsample": 0.7,
+          "colsample_bytree": 0.6,
+          "reg_lambda": 5.0,
+          "reg_alpha": 1.0
+        },
+        "best_iteration": 232,
+        "dev_2023_rmse": 1.6917910305714705
+      },
+      "LightGBM": {
+        "config_id": "lgb_reg_0",
+        "hyperparameters": {
+          "n_estimators": 600,
+          "learning_rate": 0.03,
+          "num_leaves": 15,
+          "min_child_samples": 30,
+          "subsample": 0.8,
+          "colsample_bytree": 0.8,
+          "reg_lambda": 1.0
+        },
+        "best_iteration": 562,
+        "dev_2023_rmse": 1.6940226177259265
+      },
+      "CatBoost": {
+        "config_id": "cb_reg_2",
+        "hyperparameters": {
+          "iterations": 600,
+          "learning_rate": 0.03,
+          "depth": 7,
+          "l2_leaf_reg": 8.0
+        },
+        "best_iteration": 459,
+        "dev_2023_rmse": 1.6757611898471272
+      },
+      "HistGradientBoosting Residual": {
+        "config_id": "hgb_residual",
+        "hyperparameters": {
+          "target": "residual"
+        },
+        "best_iteration": 250,
+        "dev_2023_rmse": 1.710636431069408
+      },
+      "LightGBM Residual": {
+        "config_id": "lgb_residual",
+        "hyperparameters": {
+          "target": "residual"
+        },
+        "best_iteration": 325,
+        "dev_2023_rmse": 1.690238834894323
+      }
+    },
+    "classification": {
+      "RandomForest (sklearn)": {
+        "config_id": "rf_cls_5_0",
+        "hyperparameters": {
+          "n_estimators": 100,
+          "max_depth": 12,
+          "min_samples_leaf": 10,
+          "max_features": "sqrt",
+          "max_samples": 0.7,
+          "class_weight": null
+        },
+        "best_iteration": null,
+        "dev_2023_ap": 0.8240818637810348,
+        "threshold_2023": 0.3
+      },
+      "ExtraTrees (sklearn)": {
+        "config_id": "et_cls_3",
+        "hyperparameters": {
+          "n_estimators": 120,
+          "max_depth": null,
+          "min_samples_leaf": 10,
+          "max_features": 0.33
+        },
+        "best_iteration": null,
+        "dev_2023_ap": 0.8271716453928804,
+        "threshold_2023": 0.32499999999999996
+      },
+      "HistGradientBoosting (sklearn)": {
+        "config_id": "hgb_cls_5_0",
+        "hyperparameters": {
+          "max_iter": 250,
+          "learning_rate": 0.03,
+          "max_depth": 8,
+          "min_samples_leaf": 60,
+          "l2_regularization": 2.0,
+          "class_weight": null
+        },
+        "best_iteration": 250,
+        "dev_2023_ap": 0.8385756513177322,
+        "threshold_2023": 0.37499999999999994
+      },
+      "XGBoost": {
+        "config_id": "xgb_cls_1_0",
+        "hyperparameters": {
+          "n_estimators": 600,
+          "learning_rate": 0.03,
+          "max_depth": 6,
+          "subsample": 0.8,
+          "colsample_bytree": 0.7,
+          "reg_lambda": 5.0,
+          "reg_alpha": 0.5,
+          "scale_pos_weight": 1.0
+        },
+        "best_iteration": 258,
+        "dev_2023_ap": 0.8406670273283557,
+        "threshold_2023": 0.27499999999999997
+      },
+      "LightGBM": {
+        "config_id": "lgb_cls_1_0",
+        "hyperparameters": {
+          "n_estimators": 600,
+          "learning_rate": 0.03,
+          "num_leaves": 31,
+          "min_child_samples": 30,
+          "subsample": 0.8,
+          "colsample_bytree": 0.7,
+          "reg_lambda": 5.0,
+          "class_weight": null
+        },
+        "best_iteration": 252,
+        "dev_2023_ap": 0.8432301760533678,
+        "threshold_2023": 0.3
+      },
+      "CatBoost": {
+        "config_id": "cb_cls_1_0",
+        "hyperparameters": {
+          "iterations": 600,
+          "learning_rate": 0.05,
+          "depth": 6,
+          "l2_leaf_reg": 5.0,
+          "auto_class_weights": null
+        },
+        "best_iteration": 211,
+        "dev_2023_ap": 0.8325693110282958,
+        "threshold_2023": 0.35
+      }
+    }
+  }
+}

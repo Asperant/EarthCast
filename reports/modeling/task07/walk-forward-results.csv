@@ -1,0 +1,33 @@
+task,eval_year,train_samples,eval_samples,model_label,primary_metric
+regression,2019,34872,8736,"Ridge (alpha=0.01, 140F)",1.813004324034707
+classification,2019,34872,8736,LogisticRegression (140F),0.8835053692396825
+regression,2019,34872,8736,HistGradientBoosting,1.781357393193515
+classification,2019,34872,8736,HistGradientBoosting,0.8959174282302105
+regression,2019,34872,8736,RandomForest (sklearn),1.8310018107251242
+classification,2019,34872,8736,RandomForest (sklearn),0.8854746170458825
+regression,2019,34872,8736,LightGBM,1.7932475528257528
+classification,2019,34872,8736,LightGBM,0.9050587371728349
+regression,2020,43632,8760,"Ridge (alpha=0.01, 140F)",1.9034214461703347
+classification,2020,43632,8760,LogisticRegression (140F),0.7702267239364443
+regression,2020,43632,8760,HistGradientBoosting,1.8446620532115947
+classification,2020,43632,8760,HistGradientBoosting,0.7890399427163864
+regression,2020,43632,8760,RandomForest (sklearn),1.87260459193899
+classification,2020,43632,8760,RandomForest (sklearn),0.7889922665721839
+regression,2020,43632,8760,LightGBM,1.8471795572949712
+classification,2020,43632,8760,LightGBM,0.7710098877324151
+regression,2021,52416,8736,"Ridge (alpha=0.01, 140F)",1.8633304733782947
+classification,2021,52416,8736,LogisticRegression (140F),0.8030743808850077
+regression,2021,52416,8736,HistGradientBoosting,1.8709905874362565
+classification,2021,52416,8736,HistGradientBoosting,0.8085551916942264
+regression,2021,52416,8736,RandomForest (sklearn),1.918601920312181
+classification,2021,52416,8736,RandomForest (sklearn),0.804539482965564
+regression,2021,52416,8736,LightGBM,1.8879065320949766
+classification,2021,52416,8736,LightGBM,0.8044938861367693
+regression,2022,61176,8736,"Ridge (alpha=0.01, 140F)",1.8139045236842837
+classification,2022,61176,8736,LogisticRegression (140F),0.8132805738995394
+regression,2022,61176,8736,HistGradientBoosting,1.7829061407931457
+classification,2022,61176,8736,HistGradientBoosting,0.8343165978878055
+regression,2022,61176,8736,RandomForest (sklearn),1.7953822812857698
+classification,2022,61176,8736,RandomForest (sklearn),0.8242978079569059
+regression,2022,61176,8736,LightGBM,1.7962716879416116
+classification,2022,61176,8736,LightGBM,0.8259933617307481

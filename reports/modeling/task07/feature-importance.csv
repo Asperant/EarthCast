@@ -1,0 +1,421 @@
+feature_index,feature_name,physical_group,mode,baseline_score,importance_mean,importance_std,task,importance_type,model_label,mean_signed_shap
+0,temperature_2m,Current temperature,block,1.804320750895789,3.899046406365274,0.20192405392003634,regression,block_permutation_24h,,
+63,temperature_2m_rolling_max_3h,Temperature history,block,1.804320750895789,0.8673632226471852,0.06855247928606772,regression,block_permutation_24h,,
+60,temperature_2m_rolling_mean_3h,Temperature history,block,1.804320750895789,0.7243717947358765,0.08713658102950453,regression,block_permutation_24h,,
+11,temperature_2m_lag_1h,Temperature history,block,1.804320750895789,0.43954473528097704,0.05234970550285582,regression,block_permutation_24h,,
+18,temperature_2m_lag_168h,Temperature history,block,1.804320750895789,0.2348883817185155,0.04456484966114535,regression,block_permutation_24h,,
+62,temperature_2m_rolling_min_3h,Temperature history,block,1.804320750895789,0.20848855690493628,0.020309729659540775,regression,block_permutation_24h,,
+15,temperature_2m_lag_24h,Temperature history,block,1.804320750895789,0.20703201309271485,0.02525101603567885,regression,block_permutation_24h,,
+135,day_of_year_cos,Calendar,block,1.804320750895789,0.1958178817789234,0.011880109309593979,regression,block_permutation_24h,,
+16,temperature_2m_lag_48h,Temperature history,block,1.804320750895789,0.18576121730317724,0.03546934022407926,regression,block_permutation_24h,,
+129,hour_of_day_cos,Calendar,block,1.804320750895789,0.1080946047836654,0.005118485329860807,regression,block_permutation_24h,,
+17,temperature_2m_lag_72h,Temperature history,block,1.804320750895789,0.10679679487140703,0.012817276128419973,regression,block_permutation_24h,,
+8,shortwave_radiation,Radiation,block,1.804320750895789,0.0978734851514304,0.011213803122246964,regression,block_permutation_24h,,
+133,month_cos,Calendar,block,1.804320750895789,0.06862293717444379,0.01351514293015933,regression,block_permutation_24h,,
+64,temperature_2m_rolling_mean_6h,Temperature history,block,1.804320750895789,0.05889382437926305,0.012303879335043158,regression,block_permutation_24h,,
+134,day_of_year_sin,Calendar,block,1.804320750895789,0.03285907275286104,0.003179778630730156,regression,block_permutation_24h,,
+118,temperature_change_6h,Temperature history,block,1.804320750895789,0.029241497748313472,0.003172895004002077,regression,block_permutation_24h,,
+126,day_of_year,Calendar,block,1.804320750895789,0.026919047171937938,0.004958509884938922,regression,block_permutation_24h,,
+67,temperature_2m_rolling_max_6h,Temperature history,block,1.804320750895789,0.024673600649067595,0.0021571576434811445,regression,block_permutation_24h,,
+76,temperature_2m_rolling_mean_72h,Temperature history,block,1.804320750895789,0.02352922241110511,0.007246249544984465,regression,block_permutation_24h,,
+121,temperature_change_24h,Temperature history,block,1.804320750895789,0.01904808945048464,0.0028094647380170075,regression,block_permutation_24h,,
+83,temperature_2m_rolling_max_168h,Temperature history,block,1.804320750895789,0.01585734622181645,0.0025457439597303326,regression,block_permutation_24h,,
+98,pressure_msl_rolling_mean_168h,Pressure,block,1.804320750895789,0.015616156463225506,0.0013946519695296508,regression,block_permutation_24h,,
+32,surface_pressure_lag_72h,Pressure,block,1.804320750895789,0.014901494092384837,0.005624430324569029,regression,block_permutation_24h,,
+100,wind_speed_10m_rolling_mean_24h,Wind,block,1.804320750895789,0.013106371873278955,0.003134224038275923,regression,block_permutation_24h,,
+9,wind_direction_sin,Wind,block,1.804320750895789,0.0121637925524537,0.0023936894513514172,regression,block_permutation_24h,,
+6,wind_speed_10m,Wind,block,1.804320750895789,0.01007804957190267,0.003292903761514288,regression,block_permutation_24h,,
+114,shortwave_radiation_rolling_mean_24h,Radiation,block,1.804320750895789,0.009794540233200866,0.0016019231484072278,regression,block_permutation_24h,,
+4,surface_pressure,Pressure,block,1.804320750895789,0.008629292022038604,0.0008174001554724125,regression,block_permutation_24h,,
+5,pressure_msl,Pressure,block,1.804320750895789,0.00859883407443729,0.0037552478780018767,regression,block_permutation_24h,,
+115,temperature_change_3h,Temperature history,block,1.804320750895789,0.0045209509207406184,0.000702239439074415,regression,block_permutation_24h,,
+102,wind_speed_10m_rolling_max_24h,Wind,block,1.804320750895789,0.0038330150160709175,0.0009192459008021406,regression,block_permutation_24h,,
+24,dew_point_2m_lag_1h,Temperature history,block,1.804320750895789,0.0012696820725730529,0.001981419204308976,regression,block_permutation_24h,,
+39,wind_speed_10m_lag_1h,Wind,block,1.804320750895789,9.766749295753163e-05,0.00204819222252378,regression,block_permutation_24h,,
+29,surface_pressure_lag_1h,Pressure,block,1.804320750895789,-0.0007977259422509708,0.00576528707454306,regression,block_permutation_24h,,
+2,dew_point_2m,Current temperature,block,1.804320750895789,-0.0010535492497063537,0.0018339933692613733,regression,block_permutation_24h,,
+0,temperature_2m,Current temperature,row,1.804320750895789,3.8495442505530044,0.007536261620659716,regression,row_permutation,,
+63,temperature_2m_rolling_max_3h,Temperature history,row,1.804320750895789,0.9326477246770967,0.03546943286068397,regression,row_permutation,,
+60,temperature_2m_rolling_mean_3h,Temperature history,row,1.804320750895789,0.6947310697023242,0.013350070020764224,regression,row_permutation,,
+11,temperature_2m_lag_1h,Temperature history,row,1.804320750895789,0.45536801926988074,0.0009444717774202892,regression,row_permutation,,
+18,temperature_2m_lag_168h,Temperature history,row,1.804320750895789,0.227033618550292,0.01174313515728646,regression,row_permutation,,
+62,temperature_2m_rolling_min_3h,Temperature history,row,1.804320750895789,0.21924355850445218,0.007129445867157188,regression,row_permutation,,
+135,day_of_year_cos,Calendar,row,1.804320750895789,0.20044148193733857,0.008311031336270293,regression,row_permutation,,
+15,temperature_2m_lag_24h,Temperature history,row,1.804320750895789,0.1938876947634968,0.0009543608845342372,regression,row_permutation,,
+16,temperature_2m_lag_48h,Temperature history,row,1.804320750895789,0.16977369257078312,0.008751980166616135,regression,row_permutation,,
+8,shortwave_radiation,Radiation,row,1.804320750895789,0.10591654639738657,0.0025012914469158304,regression,row_permutation,,
+129,hour_of_day_cos,Calendar,row,1.804320750895789,0.1039513694388426,0.01986615294762912,regression,row_permutation,,
+17,temperature_2m_lag_72h,Temperature history,row,1.804320750895789,0.10223004920265406,0.007139900771446976,regression,row_permutation,,
+133,month_cos,Calendar,row,1.804320750895789,0.07636796517726063,0.0011638205385792204,regression,row_permutation,,
+64,temperature_2m_rolling_mean_6h,Temperature history,row,1.804320750895789,0.0598045253534325,0.0040935287647086566,regression,row_permutation,,
+118,temperature_change_6h,Temperature history,row,1.804320750895789,0.031185023998181387,0.00799400028167459,regression,row_permutation,,
+126,day_of_year,Calendar,row,1.804320750895789,0.028826508096007286,0.003599431066255828,regression,row_permutation,,
+134,day_of_year_sin,Calendar,row,1.804320750895789,0.028685333544845,0.0008118111129355696,regression,row_permutation,,
+67,temperature_2m_rolling_max_6h,Temperature history,row,1.804320750895789,0.025858500692255666,0.007122378059261031,regression,row_permutation,,
+76,temperature_2m_rolling_mean_72h,Temperature history,row,1.804320750895789,0.02232317715848538,0.0037086616331526026,regression,row_permutation,,
+83,temperature_2m_rolling_max_168h,Temperature history,row,1.804320750895789,0.01751197075086271,0.0013575700181059586,regression,row_permutation,,
+121,temperature_change_24h,Temperature history,row,1.804320750895789,0.015866494246341938,0.003264263878743684,regression,row_permutation,,
+98,pressure_msl_rolling_mean_168h,Pressure,row,1.804320750895789,0.014828831350815955,0.0024339891375184117,regression,row_permutation,,
+32,surface_pressure_lag_72h,Pressure,row,1.804320750895789,0.014118982859197438,0.0005143897058603766,regression,row_permutation,,
+9,wind_direction_sin,Wind,row,1.804320750895789,0.012868533406090435,0.0025905288569300646,regression,row_permutation,,
+6,wind_speed_10m,Wind,row,1.804320750895789,0.011638430824540968,0.001792877386735072,regression,row_permutation,,
+100,wind_speed_10m_rolling_mean_24h,Wind,row,1.804320750895789,0.010440492538389265,0.002287172327298826,regression,row_permutation,,
+5,pressure_msl,Pressure,row,1.804320750895789,0.008195899794750513,0.0019454855590678606,regression,row_permutation,,
+4,surface_pressure,Pressure,row,1.804320750895789,0.006599196845266109,0.003588503028632274,regression,row_permutation,,
+114,shortwave_radiation_rolling_mean_24h,Radiation,row,1.804320750895789,0.006385831817998344,0.0033090419226243784,regression,row_permutation,,
+115,temperature_change_3h,Temperature history,row,1.804320750895789,0.005752789904263607,0.0006317498226370862,regression,row_permutation,,
+24,dew_point_2m_lag_1h,Temperature history,row,1.804320750895789,0.005269611591014837,0.0032829284642668997,regression,row_permutation,,
+102,wind_speed_10m_rolling_max_24h,Wind,row,1.804320750895789,0.003277939212396719,0.0005605685591852129,regression,row_permutation,,
+29,surface_pressure_lag_1h,Pressure,row,1.804320750895789,0.001039474818466113,0.0027899976224758575,regression,row_permutation,,
+39,wind_speed_10m_lag_1h,Wind,row,1.804320750895789,-0.00045864115113499376,0.0012925833565100983,regression,row_permutation,,
+2,dew_point_2m,Current temperature,row,1.804320750895789,-0.001073926476224359,0.0010842157434359523,regression,row_permutation,,
+3,precipitation,Precipitation,block,0.8186206502234188,0.0378757687022655,0.021910430787879128,classification,block_permutation_24h,,
+7,cloud_cover,Cloud cover,block,0.8186206502234188,0.03275206548744569,0.007874906890580888,classification,block_permutation_24h,,
+9,wind_direction_sin,Wind,block,0.8186206502234188,0.018409844074686738,0.0043616862573898725,classification,block_permutation_24h,,
+1,relative_humidity_2m,Humidity,block,0.8186206502234188,0.01111833210231708,0.00411249213383026,classification,block_permutation_24h,,
+6,wind_speed_10m,Wind,block,0.8186206502234188,0.0102364516289489,0.0020568828706841826,classification,block_permutation_24h,,
+135,day_of_year_cos,Calendar,block,0.8186206502234188,0.005399460882888729,0.002709765020573855,classification,block_permutation_24h,,
+83,temperature_2m_rolling_max_168h,Temperature history,block,0.8186206502234188,0.00352781462108695,0.002786996053998173,classification,block_permutation_24h,,
+92,surface_pressure_rolling_mean_24h,Pressure,block,0.8186206502234188,0.0027462886338381343,0.0012736609361448936,classification,block_permutation_24h,,
+134,day_of_year_sin,Calendar,block,0.8186206502234188,0.002457158727307396,0.0012948286972977452,classification,block_permutation_24h,,
+102,wind_speed_10m_rolling_max_24h,Wind,block,0.8186206502234188,0.002270841671792534,0.0022299429489787835,classification,block_permutation_24h,,
+86,relative_humidity_2m_rolling_mean_168h,Humidity,block,0.8186206502234188,0.0015780348948725154,0.00289831677304519,classification,block_permutation_24h,,
+109,precipitation_rolling_sum_24h,Precipitation,block,0.8186206502234188,0.0011917645142855426,0.0004626956882269133,classification,block_permutation_24h,,
+113,cloud_cover_rolling_mean_168h,Cloud cover,block,0.8186206502234188,0.0006562824305231807,0.0021896626005030897,classification,block_permutation_24h,,
+122,surface_pressure_change_24h,Pressure,block,0.8186206502234188,0.0005380731136754857,0.00041696997546249073,classification,block_permutation_24h,,
+84,relative_humidity_2m_rolling_mean_24h,Humidity,block,0.8186206502234188,0.0003528344645639392,0.0005652982517294313,classification,block_permutation_24h,,
+76,temperature_2m_rolling_mean_72h,Temperature history,block,0.8186206502234188,6.576081561540659e-05,0.00034503577204073217,classification,block_permutation_24h,,
+114,shortwave_radiation_rolling_mean_24h,Radiation,block,0.8186206502234188,5.025897727717332e-07,0.0007281705717454175,classification,block_permutation_24h,,
+81,temperature_2m_rolling_std_168h,Temperature history,block,0.8186206502234188,-7.921955482284582e-05,0.0005090759162111209,classification,block_permutation_24h,,
+5,pressure_msl,Pressure,block,0.8186206502234188,-0.00020275152636631266,0.0012458742699223467,classification,block_permutation_24h,,
+77,temperature_2m_rolling_std_72h,Temperature history,block,0.8186206502234188,-0.00023356584270206593,0.0014812718172238625,classification,block_permutation_24h,,
+75,temperature_2m_rolling_max_24h,Temperature history,block,0.8186206502234188,-0.0002818762370216388,0.002311430284672223,classification,block_permutation_24h,,
+78,temperature_2m_rolling_min_72h,Temperature history,block,0.8186206502234188,-0.0003719090320896956,0.00026221444475152064,classification,block_permutation_24h,,
+111,precipitation_rolling_sum_168h,Precipitation,block,0.8186206502234188,-0.0006685718167972199,0.00036732115022048795,classification,block_permutation_24h,,
+126,day_of_year,Calendar,block,0.8186206502234188,-0.0009937446795335036,0.0003792794127512415,classification,block_permutation_24h,,
+91,dew_point_2m_rolling_std_168h,Temperature history,block,0.8186206502234188,-0.001242123390795019,0.0004157417935203563,classification,block_permutation_24h,,
+87,relative_humidity_2m_rolling_std_168h,Humidity,block,0.8186206502234188,-0.0014560778375090067,0.0009440995660827941,classification,block_permutation_24h,,
+98,pressure_msl_rolling_mean_168h,Pressure,block,0.8186206502234188,-0.0015285469351039305,0.0016062755313046464,classification,block_permutation_24h,,
+94,surface_pressure_rolling_mean_168h,Pressure,block,0.8186206502234188,-0.0015812739846560175,0.00017141333983131297,classification,block_permutation_24h,,
+4,surface_pressure,Pressure,block,0.8186206502234188,-0.001714355042899407,0.0028525548883383722,classification,block_permutation_24h,,
+80,temperature_2m_rolling_mean_168h,Temperature history,block,0.8186206502234188,-0.0018234639822251875,0.0010128099604779209,classification,block_permutation_24h,,
+79,temperature_2m_rolling_max_72h,Temperature history,block,0.8186206502234188,-0.0020108452444655978,0.0034077325588045305,classification,block_permutation_24h,,
+104,wind_speed_10m_rolling_std_168h,Wind,block,0.8186206502234188,-0.0021435549671921517,0.0003560613033763069,classification,block_permutation_24h,,
+105,wind_speed_10m_rolling_max_168h,Wind,block,0.8186206502234188,-0.002535972456488733,0.0005362741690658188,classification,block_permutation_24h,,
+82,temperature_2m_rolling_min_168h,Temperature history,block,0.8186206502234188,-0.002741933368614252,0.0015108694310858857,classification,block_permutation_24h,,
+73,temperature_2m_rolling_std_24h,Temperature history,block,0.8186206502234188,-0.0028888358624180877,0.0013491285958637015,classification,block_permutation_24h,,
+3,precipitation,Precipitation,row,0.8186206502234188,0.04145591173852836,0.0038051901102204785,classification,row_permutation,,
+7,cloud_cover,Cloud cover,row,0.8186206502234188,0.030304381203327197,0.00331933996137042,classification,row_permutation,,
+9,wind_direction_sin,Wind,row,0.8186206502234188,0.019881017057457668,0.0027318889530358855,classification,row_permutation,,
+1,relative_humidity_2m,Humidity,row,0.8186206502234188,0.011812081702675966,0.002437548054126809,classification,row_permutation,,
+6,wind_speed_10m,Wind,row,0.8186206502234188,0.007491630939919114,0.0033177259766249945,classification,row_permutation,,
+135,day_of_year_cos,Calendar,row,0.8186206502234188,0.006630815460435128,0.0010662046342150133,classification,row_permutation,,
+83,temperature_2m_rolling_max_168h,Temperature history,row,0.8186206502234188,0.003654581637663523,0.000528295786059857,classification,row_permutation,,
+102,wind_speed_10m_rolling_max_24h,Wind,row,0.8186206502234188,0.0015458603142409766,0.0010969415955874903,classification,row_permutation,,
+122,surface_pressure_change_24h,Pressure,row,0.8186206502234188,0.0014999289416477806,0.00032437416860816426,classification,row_permutation,,
+109,precipitation_rolling_sum_24h,Precipitation,row,0.8186206502234188,0.001313502870877466,0.00022141028261755678,classification,row_permutation,,
+92,surface_pressure_rolling_mean_24h,Pressure,row,0.8186206502234188,0.0011347653359636094,0.0002875991114628231,classification,row_permutation,,
+79,temperature_2m_rolling_max_72h,Temperature history,row,0.8186206502234188,0.0006720843814133811,0.0008028138426843551,classification,row_permutation,,
+81,temperature_2m_rolling_std_168h,Temperature history,row,0.8186206502234188,0.00036942300179206483,0.0005899991862230954,classification,row_permutation,,
+114,shortwave_radiation_rolling_mean_24h,Radiation,row,0.8186206502234188,0.00022064863107507104,0.0006256479879201837,classification,row_permutation,,
+134,day_of_year_sin,Calendar,row,0.8186206502234188,0.00021635332650871142,0.0008142982266035635,classification,row_permutation,,
+75,temperature_2m_rolling_max_24h,Temperature history,row,0.8186206502234188,-6.23126452939567e-05,0.0009679589926678709,classification,row_permutation,,
+76,temperature_2m_rolling_mean_72h,Temperature history,row,0.8186206502234188,-0.0005134953245513977,0.0003714082735850328,classification,row_permutation,,
+111,precipitation_rolling_sum_168h,Precipitation,row,0.8186206502234188,-0.0005292993544834257,0.00016439849481615198,classification,row_permutation,,
+86,relative_humidity_2m_rolling_mean_168h,Humidity,row,0.8186206502234188,-0.0005570868004666959,0.0005980960771948388,classification,row_permutation,,
+126,day_of_year,Calendar,row,0.8186206502234188,-0.0006210531317854725,0.0005291449297799391,classification,row_permutation,,
+5,pressure_msl,Pressure,row,0.8186206502234188,-0.0007209068699484122,0.0006797166596716031,classification,row_permutation,,
+78,temperature_2m_rolling_min_72h,Temperature history,row,0.8186206502234188,-0.0008655505861133728,0.0004852115110118991,classification,row_permutation,,
+77,temperature_2m_rolling_std_72h,Temperature history,row,0.8186206502234188,-0.0009262430642882347,0.00023945213775882726,classification,row_permutation,,
+87,relative_humidity_2m_rolling_std_168h,Humidity,row,0.8186206502234188,-0.0009487804312651912,0.00031804675818271696,classification,row_permutation,,
+98,pressure_msl_rolling_mean_168h,Pressure,row,0.8186206502234188,-0.001043629352139826,0.0005181791656023071,classification,row_permutation,,
+113,cloud_cover_rolling_mean_168h,Cloud cover,row,0.8186206502234188,-0.0011534827475098524,0.0027049178066400636,classification,row_permutation,,
+91,dew_point_2m_rolling_std_168h,Temperature history,row,0.8186206502234188,-0.0012776124501782855,0.00040310119859096887,classification,row_permutation,,
+84,relative_humidity_2m_rolling_mean_24h,Humidity,row,0.8186206502234188,-0.001436186655186374,0.002144744737289794,classification,row_permutation,,
+94,surface_pressure_rolling_mean_168h,Pressure,row,0.8186206502234188,-0.0017531764536313037,0.00012095275913608497,classification,row_permutation,,
+82,temperature_2m_rolling_min_168h,Temperature history,row,0.8186206502234188,-0.0017997667176272343,0.0015191571998486155,classification,row_permutation,,
+104,wind_speed_10m_rolling_std_168h,Wind,row,0.8186206502234188,-0.0019440322614998617,0.00018494099127739537,classification,row_permutation,,
+105,wind_speed_10m_rolling_max_168h,Wind,row,0.8186206502234188,-0.002170477149577484,0.0002335685778671136,classification,row_permutation,,
+80,temperature_2m_rolling_mean_168h,Temperature history,row,0.8186206502234188,-0.002288159471394121,0.0010654853083978287,classification,row_permutation,,
+4,surface_pressure,Pressure,row,0.8186206502234188,-0.0028716959837606915,0.0015283962998129982,classification,row_permutation,,
+73,temperature_2m_rolling_std_24h,Temperature history,row,0.8186206502234188,-0.003028364000681738,0.0004897498725420308,classification,row_permutation,,
+-1,temperature_2m,Current temperature,shap,0.0,4.3826301796506435,0.0,regression,shap_tree_explainer,LightGBM,0.7712421995203149
+-1,temperature_2m_rolling_max_3h,Temperature history,shap,0.0,0.9340278216248169,0.0,regression,shap_tree_explainer,LightGBM,0.17637785256140998
+-1,temperature_2m_lag_168h,Temperature history,shap,0.0,0.5541130849738468,0.0,regression,shap_tree_explainer,LightGBM,0.08197015885730288
+-1,day_of_year_cos,Calendar,shap,0.0,0.3801027667976642,0.0,regression,shap_tree_explainer,LightGBM,-0.00911693087219767
+-1,temperature_2m_lag_72h,Temperature history,shap,0.0,0.3772684681871066,0.0,regression,shap_tree_explainer,LightGBM,0.08016203758944078
+-1,temperature_2m_lag_48h,Temperature history,shap,0.0,0.2704323630607219,0.0,regression,shap_tree_explainer,LightGBM,0.03114995207787065
+-1,hour_of_day_cos,Calendar,shap,0.0,0.23569524744413325,0.0,regression,shap_tree_explainer,LightGBM,-0.007246503617231766
+-1,temperature_2m_lag_1h,Temperature history,shap,0.0,0.2052812180006857,0.0,regression,shap_tree_explainer,LightGBM,0.03842584081862963
+-1,shortwave_radiation,Radiation,shap,0.0,0.17604338197475003,0.0,regression,shap_tree_explainer,LightGBM,-0.003802168009696595
+-1,wind_speed_10m,Wind,shap,0.0,0.13337491406582497,0.0,regression,shap_tree_explainer,LightGBM,0.009939744972488992
+-1,temperature_2m_rolling_mean_3h,Temperature history,shap,0.0,0.13205817430992317,0.0,regression,shap_tree_explainer,LightGBM,0.018918427185841774
+-1,month_cos,Calendar,shap,0.0,0.12206572755468095,0.0,regression,shap_tree_explainer,LightGBM,0.028442913859338753
+-1,temperature_2m_lag_24h,Temperature history,shap,0.0,0.10510972051564128,0.0,regression,shap_tree_explainer,LightGBM,0.015536241561228261
+-1,wind_speed_10m_rolling_mean_24h,Wind,shap,0.0,0.08053194672949232,0.0,regression,shap_tree_explainer,LightGBM,-0.008685337160292371
+-1,dew_point_2m_rolling_mean_24h,Temperature history,shap,0.0,0.08044933437344513,0.0,regression,shap_tree_explainer,LightGBM,-0.0122708598761772
+-1,dew_point_2m,Current temperature,shap,0.0,0.07907980460694432,0.0,regression,shap_tree_explainer,LightGBM,0.031633897965118986
+-1,pressure_msl,Pressure,shap,0.0,0.07493635657701157,0.0,regression,shap_tree_explainer,LightGBM,-0.0256199420100601
+-1,wind_direction_sin,Wind,shap,0.0,0.07306701896653185,0.0,regression,shap_tree_explainer,LightGBM,-0.0027143369251871417
+-1,surface_pressure_lag_1h,Pressure,shap,0.0,0.06595603434219771,0.0,regression,shap_tree_explainer,LightGBM,-0.011287923809692452
+-1,surface_pressure,Pressure,shap,0.0,0.062351070428207526,0.0,regression,shap_tree_explainer,LightGBM,-0.017169080064381722
+-1,wind_direction_sin_lag_24h,Wind,shap,0.0,0.05108620776057405,0.0,regression,shap_tree_explainer,LightGBM,0.00566809257846346
+-1,wind_speed_10m_rolling_max_24h,Wind,shap,0.0,0.04849434171458198,0.0,regression,shap_tree_explainer,LightGBM,-0.011395132677802384
+-1,temperature_2m_rolling_std_24h,Temperature history,shap,0.0,0.046995052399095,0.0,regression,shap_tree_explainer,LightGBM,0.003521820423226335
+-1,pressure_msl_lag_72h,Pressure,shap,0.0,0.045006128843433926,0.0,regression,shap_tree_explainer,LightGBM,0.0062315131155978535
+-1,shortwave_radiation_rolling_mean_24h,Radiation,shap,0.0,0.04377913724890087,0.0,regression,shap_tree_explainer,LightGBM,0.01941667411222418
+-1,temperature_change_6h,Temperature history,shap,0.0,0.04130781127321297,0.0,regression,shap_tree_explainer,LightGBM,0.0038873217325046034
+-1,day_of_year_sin,Calendar,shap,0.0,0.03865842226858616,0.0,regression,shap_tree_explainer,LightGBM,-0.002332534026797077
+-1,precipitation_rolling_sum_24h,Precipitation,shap,0.0,0.03677696317398745,0.0,regression,shap_tree_explainer,LightGBM,0.00636163157252844
+-1,surface_pressure_change_24h,Pressure,shap,0.0,0.03535318031350298,0.0,regression,shap_tree_explainer,LightGBM,0.007166600914475796
+-1,temperature_change_24h,Temperature history,shap,0.0,0.03189987879273424,0.0,regression,shap_tree_explainer,LightGBM,-0.0006485915895450149
+-1,temperature_2m_rolling_std_168h,Temperature history,shap,0.0,0.0314764050738132,0.0,regression,shap_tree_explainer,LightGBM,-0.005268020496909946
+-1,relative_humidity_2m_rolling_std_168h,Humidity,shap,0.0,0.031234125571821945,0.0,regression,shap_tree_explainer,LightGBM,0.0003611832742396469
+-1,pressure_msl_rolling_mean_168h,Pressure,shap,0.0,0.029719130997455104,0.0,regression,shap_tree_explainer,LightGBM,-0.007463244017284665
+-1,surface_pressure_rolling_mean_168h,Pressure,shap,0.0,0.029566885882808695,0.0,regression,shap_tree_explainer,LightGBM,-0.01621002970967996
+-1,dew_point_2m_rolling_std_168h,Temperature history,shap,0.0,0.028758493617019064,0.0,regression,shap_tree_explainer,LightGBM,0.002737617879949078
+-1,temperature_2m_rolling_min_3h,Temperature history,shap,0.0,0.02849914133203422,0.0,regression,shap_tree_explainer,LightGBM,-0.0026092835920027814
+-1,pressure_msl_rolling_mean_24h,Pressure,shap,0.0,0.02752695519036523,0.0,regression,shap_tree_explainer,LightGBM,-0.0015919588218472852
+-1,day_of_year,Calendar,shap,0.0,0.027291671829429206,0.0,regression,shap_tree_explainer,LightGBM,-2.4138608235385674e-05
+-1,relative_humidity_2m,Humidity,shap,0.0,0.02720400194590476,0.0,regression,shap_tree_explainer,LightGBM,-0.005426521923916867
+-1,temperature_2m_rolling_max_72h,Temperature history,shap,0.0,0.02415368987473822,0.0,regression,shap_tree_explainer,LightGBM,-0.01066860902131649
+-1,surface_pressure_lag_72h,Pressure,shap,0.0,0.024105019012360368,0.0,regression,shap_tree_explainer,LightGBM,0.0015781226764736036
+-1,wind_direction_cos,Wind,shap,0.0,0.022364762068329543,0.0,regression,shap_tree_explainer,LightGBM,0.0015500595782320403
+-1,cloud_cover_rolling_mean_24h,Cloud cover,shap,0.0,0.022249208092325064,0.0,regression,shap_tree_explainer,LightGBM,-0.0031418386684882575
+-1,temperature_2m_rolling_std_72h,Temperature history,shap,0.0,0.02189630996410222,0.0,regression,shap_tree_explainer,LightGBM,-0.00041528070083420097
+-1,pressure_msl_lag_1h,Pressure,shap,0.0,0.021195690189720926,0.0,regression,shap_tree_explainer,LightGBM,-0.004846654171294237
+-1,precipitation_rolling_sum_12h,Precipitation,shap,0.0,0.020932587817881584,0.0,regression,shap_tree_explainer,LightGBM,0.004524193226923699
+-1,temperature_2m_rolling_mean_168h,Temperature history,shap,0.0,0.02090013648851997,0.0,regression,shap_tree_explainer,LightGBM,0.011546368498045124
+-1,relative_humidity_2m_rolling_std_24h,Humidity,shap,0.0,0.02059449370162709,0.0,regression,shap_tree_explainer,LightGBM,0.0016286497358664362
+-1,pressure_msl_change_24h,Pressure,shap,0.0,0.020279504865658785,0.0,regression,shap_tree_explainer,LightGBM,0.007143095445746716
+-1,dew_point_2m_rolling_std_24h,Temperature history,shap,0.0,0.019696107824806065,0.0,regression,shap_tree_explainer,LightGBM,0.0020947766161300324
+-1,temperature_2m_rolling_max_168h,Temperature history,shap,0.0,0.01897574347669161,0.0,regression,shap_tree_explainer,LightGBM,0.015619662927389562
+-1,temperature_2m_rolling_std_6h,Temperature history,shap,0.0,0.01796571587470388,0.0,regression,shap_tree_explainer,LightGBM,0.000493369739196027
+-1,surface_pressure_rolling_std_168h,Pressure,shap,0.0,0.017902453618668566,0.0,regression,shap_tree_explainer,LightGBM,0.002243184632193089
+-1,cloud_cover_lag_1h,Cloud cover,shap,0.0,0.017702990154395054,0.0,regression,shap_tree_explainer,LightGBM,-0.0010636868302115994
+-1,relative_humidity_2m_rolling_mean_24h,Humidity,shap,0.0,0.017035878920134098,0.0,regression,shap_tree_explainer,LightGBM,-0.009617077575687008
+-1,surface_pressure_rolling_mean_24h,Pressure,shap,0.0,0.01666033450349187,0.0,regression,shap_tree_explainer,LightGBM,-0.0013947280972201838
+-1,temperature_2m_rolling_min_24h,Temperature history,shap,0.0,0.01665654915740736,0.0,regression,shap_tree_explainer,LightGBM,-0.004645417531470861
+-1,relative_humidity_2m_lag_1h,Humidity,shap,0.0,0.01642688177887549,0.0,regression,shap_tree_explainer,LightGBM,-0.007033820567645696
+-1,cloud_cover_lag_72h,Cloud cover,shap,0.0,0.01627726517435677,0.0,regression,shap_tree_explainer,LightGBM,5.5329305142301114e-05
+-1,temperature_2m_rolling_max_24h,Temperature history,shap,0.0,0.01581758018919402,0.0,regression,shap_tree_explainer,LightGBM,0.003988425172724669
+-1,temperature_change_3h,Temperature history,shap,0.0,0.01568657656918495,0.0,regression,shap_tree_explainer,LightGBM,0.0003290925076847654
+-1,wind_speed_10m_lag_1h,Wind,shap,0.0,0.013981476544331689,0.0,regression,shap_tree_explainer,LightGBM,0.0003750207502464401
+-1,pressure_msl_change_6h,Pressure,shap,0.0,0.013933029646050164,0.0,regression,shap_tree_explainer,LightGBM,0.003990149905615014
+-1,wind_speed_10m_rolling_max_168h,Wind,shap,0.0,0.01385688897624659,0.0,regression,shap_tree_explainer,LightGBM,0.004899058446242303
+-1,temperature_2m_rolling_mean_72h,Temperature history,shap,0.0,0.01296166978288248,0.0,regression,shap_tree_explainer,LightGBM,-0.009217785335092304
+-1,wind_direction_sin_lag_1h,Wind,shap,0.0,0.012702024960319367,0.0,regression,shap_tree_explainer,LightGBM,0.0007593436597267896
+-1,surface_pressure_lag_24h,Pressure,shap,0.0,0.012573666591653345,0.0,regression,shap_tree_explainer,LightGBM,-0.0031322934304422166
+-1,precipitation_rolling_sum_168h,Precipitation,shap,0.0,0.012337730889781464,0.0,regression,shap_tree_explainer,LightGBM,-0.0052641722374030305
+-1,temperature_2m_rolling_min_72h,Temperature history,shap,0.0,0.011806014792210289,0.0,regression,shap_tree_explainer,LightGBM,-0.004111780048088609
+-1,cloud_cover_lag_6h,Cloud cover,shap,0.0,0.011217939512251317,0.0,regression,shap_tree_explainer,LightGBM,0.0002008476746238158
+-1,temperature_2m_rolling_mean_24h,Temperature history,shap,0.0,0.010829577122374319,0.0,regression,shap_tree_explainer,LightGBM,-0.0035380478116130753
+-1,wind_speed_10m_rolling_std_168h,Wind,shap,0.0,0.010711597627175709,0.0,regression,shap_tree_explainer,LightGBM,0.002252255799647795
+-1,temperature_2m_rolling_min_168h,Temperature history,shap,0.0,0.010691710822746347,0.0,regression,shap_tree_explainer,LightGBM,-0.002582758621448137
+-1,hour_of_day,Calendar,shap,0.0,0.010556607191481484,0.0,regression,shap_tree_explainer,LightGBM,-0.0001934191603844096
+-1,cloud_cover,Cloud cover,shap,0.0,0.010427500130010078,0.0,regression,shap_tree_explainer,LightGBM,0.00017712431328387193
+-1,surface_pressure_lag_168h,Pressure,shap,0.0,0.010173903789030138,0.0,regression,shap_tree_explainer,LightGBM,0.004618255106045267
+-1,dew_point_2m_lag_24h,Temperature history,shap,0.0,0.010113861593772866,0.0,regression,shap_tree_explainer,LightGBM,-0.0008327509016501306
+-1,dew_point_2m_lag_72h,Temperature history,shap,0.0,0.010075475035063685,0.0,regression,shap_tree_explainer,LightGBM,0.0018703014838014178
+-1,dew_point_2m_lag_1h,Temperature history,shap,0.0,0.009988284643452654,0.0,regression,shap_tree_explainer,LightGBM,0.003480943655687814
+-1,wind_speed_10m_lag_24h,Wind,shap,0.0,0.009948945959458513,0.0,regression,shap_tree_explainer,LightGBM,0.00026206316017694087
+-1,dew_point_2m_rolling_mean_168h,Temperature history,shap,0.0,0.009823558923054438,0.0,regression,shap_tree_explainer,LightGBM,-0.001057876103211596
+-1,cloud_cover_rolling_mean_168h,Cloud cover,shap,0.0,0.009767384664677622,0.0,regression,shap_tree_explainer,LightGBM,-0.00016219300746789038
+-1,surface_pressure_lag_6h,Pressure,shap,0.0,0.009714625331042092,0.0,regression,shap_tree_explainer,LightGBM,-0.0005605104053419111
+-1,wind_speed_10m_rolling_mean_168h,Wind,shap,0.0,0.00913613755650128,0.0,regression,shap_tree_explainer,LightGBM,-0.0003904150565692127
+-1,relative_humidity_2m_rolling_mean_168h,Humidity,shap,0.0,0.008977193197064049,0.0,regression,shap_tree_explainer,LightGBM,0.002876054452565218
+-1,cloud_cover_lag_168h,Cloud cover,shap,0.0,0.008862636057682935,0.0,regression,shap_tree_explainer,LightGBM,0.001403571880893707
+-1,wind_speed_10m_rolling_std_24h,Wind,shap,0.0,0.008431718751497888,0.0,regression,shap_tree_explainer,LightGBM,-0.00025334499279043484
+-1,pressure_msl_rolling_std_24h,Pressure,shap,0.0,0.00837322267602815,0.0,regression,shap_tree_explainer,LightGBM,-0.00018977779167546558
+-1,temperature_2m_rolling_std_12h,Temperature history,shap,0.0,0.00813929027826568,0.0,regression,shap_tree_explainer,LightGBM,0.002017273546435161
+-1,pressure_msl_lag_6h,Pressure,shap,0.0,0.00785500860657913,0.0,regression,shap_tree_explainer,LightGBM,-0.002181432250284751
+-1,pressure_msl_lag_168h,Pressure,shap,0.0,0.007486791429467621,0.0,regression,shap_tree_explainer,LightGBM,5.766936416077185e-05
+-1,precipitation_rolling_sum_3h,Precipitation,shap,0.0,0.007257991187924282,0.0,regression,shap_tree_explainer,LightGBM,0.000655419414689332
+-1,pressure_msl_rolling_std_168h,Pressure,shap,0.0,0.006596021694485681,0.0,regression,shap_tree_explainer,LightGBM,0.005169801071761736
+-1,day_of_week_sin,Calendar,shap,0.0,0.006491762636489477,0.0,regression,shap_tree_explainer,LightGBM,-0.00016338867210131846
+-1,surface_pressure_change_6h,Pressure,shap,0.0,0.006322033839150094,0.0,regression,shap_tree_explainer,LightGBM,0.0015709322782811491
+-1,precipitation_rolling_sum_6h,Precipitation,shap,0.0,0.006027313044106672,0.0,regression,shap_tree_explainer,LightGBM,0.0023374017250159477
+-1,temperature_2m_rolling_max_6h,Temperature history,shap,0.0,0.005503063051147431,0.0,regression,shap_tree_explainer,LightGBM,0.0017525033823090719
+-1,surface_pressure_rolling_std_24h,Pressure,shap,0.0,0.004962547489344281,0.0,regression,shap_tree_explainer,LightGBM,-0.0012423476649664209
+-1,wind_direction_cos_lag_24h,Wind,shap,0.0,0.004957718936682162,0.0,regression,shap_tree_explainer,LightGBM,-8.131416894025908e-05
+-1,day_of_week,Calendar,shap,0.0,0.004670466402299978,0.0,regression,shap_tree_explainer,LightGBM,3.7229822466796944e-05
+-1,wind_speed_10m_lag_6h,Wind,shap,0.0,0.004648840489595596,0.0,regression,shap_tree_explainer,LightGBM,-0.0007949567107872807
+-1,precipitation_rolling_sum_72h,Precipitation,shap,0.0,0.004648025725954697,0.0,regression,shap_tree_explainer,LightGBM,0.0015273135454255168
+-1,pressure_msl_lag_24h,Pressure,shap,0.0,0.004110237716719984,0.0,regression,shap_tree_explainer,LightGBM,-0.0021481773176227343
+-1,wind_direction_cos_lag_1h,Wind,shap,0.0,0.003972236969788128,0.0,regression,shap_tree_explainer,LightGBM,0.00023045410861351486
+-1,temperature_2m_rolling_max_12h,Temperature history,shap,0.0,0.0038800502049739847,0.0,regression,shap_tree_explainer,LightGBM,-0.0017490784983682536
+-1,hour_of_day_sin,Calendar,shap,0.0,0.0033836429863052307,0.0,regression,shap_tree_explainer,LightGBM,-0.00014217549681986742
+-1,day_of_week_cos,Calendar,shap,0.0,0.0033012516800372638,0.0,regression,shap_tree_explainer,LightGBM,-6.3884525767579e-05
+-1,relative_humidity_2m_lag_168h,Humidity,shap,0.0,0.0031035923747636525,0.0,regression,shap_tree_explainer,LightGBM,-0.00010403386872978923
+-1,month_sin,Calendar,shap,0.0,0.002713001996717073,0.0,regression,shap_tree_explainer,LightGBM,-0.0002269948943708909
+-1,dew_point_2m_lag_168h,Temperature history,shap,0.0,0.002548378762165595,0.0,regression,shap_tree_explainer,LightGBM,-0.0007055584028933709
+-1,relative_humidity_2m_lag_72h,Humidity,shap,0.0,0.002251481573270495,0.0,regression,shap_tree_explainer,LightGBM,-0.00010537536066725695
+-1,dew_point_2m_lag_6h,Temperature history,shap,0.0,0.0021831566947910653,0.0,regression,shap_tree_explainer,LightGBM,0.0013859231243258264
+-1,precipitation_lag_1h,Precipitation,shap,0.0,0.0019669277051364577,0.0,regression,shap_tree_explainer,LightGBM,-0.0007255066459817332
+-1,cloud_cover_lag_24h,Cloud cover,shap,0.0,0.0019008323883804926,0.0,regression,shap_tree_explainer,LightGBM,-0.00026552735099565604
+-1,relative_humidity_2m_lag_24h,Humidity,shap,0.0,0.0018997661708332642,0.0,regression,shap_tree_explainer,LightGBM,0.00025485172750499787
+-1,temperature_2m_rolling_min_6h,Temperature history,shap,0.0,0.0018809282663324722,0.0,regression,shap_tree_explainer,LightGBM,6.30695574003921e-05
+-1,temperature_2m_rolling_std_3h,Temperature history,shap,0.0,0.0015617780288925407,0.0,regression,shap_tree_explainer,LightGBM,-0.00016024106852472185
+-1,pressure_msl_change_3h,Pressure,shap,0.0,0.0014646385124429465,0.0,regression,shap_tree_explainer,LightGBM,0.0005666491977243856
+-1,wind_speed_10m_lag_168h,Wind,shap,0.0,0.0011323087619279104,0.0,regression,shap_tree_explainer,LightGBM,-0.00011680180693076312
+-1,relative_humidity_2m_lag_6h,Humidity,shap,0.0,0.001114349772491972,0.0,regression,shap_tree_explainer,LightGBM,3.634429669730471e-05
+-1,temperature_2m_rolling_min_12h,Temperature history,shap,0.0,0.0009884589231673733,0.0,regression,shap_tree_explainer,LightGBM,-0.000465731112009399
+-1,wind_direction_cos_lag_6h,Wind,shap,0.0,0.0009545099077002781,0.0,regression,shap_tree_explainer,LightGBM,-0.0002612843430816526
+-1,wind_speed_10m_lag_72h,Wind,shap,0.0,0.0007994635577281277,0.0,regression,shap_tree_explainer,LightGBM,0.00021741793074398538
+-1,wind_direction_sin_lag_6h,Wind,shap,0.0,0.0007727595047434348,0.0,regression,shap_tree_explainer,LightGBM,0.0003264563606088489
+-1,temperature_2m_lag_3h,Temperature history,shap,0.0,0.0006642920393755597,0.0,regression,shap_tree_explainer,LightGBM,0.00019054085890051327
+-1,temperature_2m_rolling_mean_12h,Temperature history,shap,0.0,0.0005156257180734862,0.0,regression,shap_tree_explainer,LightGBM,-0.00024129711629598715
+-1,precipitation,Precipitation,shap,0.0,0.00023268326940890393,0.0,regression,shap_tree_explainer,LightGBM,2.3564725332562323e-05
+-1,temperature_2m_lag_12h,Temperature history,shap,0.0,0.00022993789891296107,0.0,regression,shap_tree_explainer,LightGBM,-4.650361804590883e-05
+-1,precipitation_lag_168h,Precipitation,shap,0.0,0.00010196730153343084,0.0,regression,shap_tree_explainer,LightGBM,2.8556401896187695e-05
+-1,month,Calendar,shap,0.0,9.788459806454468e-05,0.0,regression,shap_tree_explainer,LightGBM,4.284105351990978e-05
+-1,temperature_2m_rolling_mean_6h,Temperature history,shap,0.0,9.029613597419365e-05,0.0,regression,shap_tree_explainer,LightGBM,6.750268498828242e-05
+-1,precipitation_lag_72h,Precipitation,shap,0.0,7.423603549841928e-05,0.0,regression,shap_tree_explainer,LightGBM,-1.0309420093030286e-05
+-1,season_spring,Calendar,shap,0.0,6.012773933968898e-05,0.0,regression,shap_tree_explainer,LightGBM,3.713555850913539e-05
+-1,temperature_2m_lag_6h,Temperature history,shap,0.0,4.107751456286486e-05,0.0,regression,shap_tree_explainer,LightGBM,-1.0930057635183247e-05
+-1,precipitation_lag_24h,Precipitation,shap,0.0,4.05538780023162e-05,0.0,regression,shap_tree_explainer,LightGBM,-8.496780977022039e-06
+-1,precipitation_lag_6h,Precipitation,shap,0.0,0.0,0.0,regression,shap_tree_explainer,LightGBM,0.0
+-1,surface_pressure_change_3h,Pressure,shap,0.0,0.0,0.0,regression,shap_tree_explainer,LightGBM,0.0
+-1,season_winter,Calendar,shap,0.0,0.0,0.0,regression,shap_tree_explainer,LightGBM,0.0
+-1,season_summer,Calendar,shap,0.0,0.0,0.0,regression,shap_tree_explainer,LightGBM,0.0
+-1,season_autumn,Calendar,shap,0.0,0.0,0.0,regression,shap_tree_explainer,LightGBM,0.0
+-1,cloud_cover,Cloud cover,shap,0.0,0.5525556325462767,0.0,classification,shap_tree_explainer,LightGBM,0.06613743006928262
+-1,precipitation,Precipitation,shap,0.0,0.4204763184752472,0.0,classification,shap_tree_explainer,LightGBM,-0.04897925343026107
+-1,wind_direction_sin,Wind,shap,0.0,0.2766853803151213,0.0,classification,shap_tree_explainer,LightGBM,-0.03874182108789467
+-1,relative_humidity_2m,Humidity,shap,0.0,0.19951267784263407,0.0,classification,shap_tree_explainer,LightGBM,-0.058286827111461624
+-1,wind_direction_cos,Wind,shap,0.0,0.1533892941995066,0.0,classification,shap_tree_explainer,LightGBM,-0.006938371312042425
+-1,temperature_2m_rolling_max_24h,Temperature history,shap,0.0,0.1420680460984628,0.0,classification,shap_tree_explainer,LightGBM,-0.021140856649548366
+-1,day_of_year_cos,Calendar,shap,0.0,0.1420308865024228,0.0,classification,shap_tree_explainer,LightGBM,-0.009679650776237149
+-1,relative_humidity_2m_rolling_mean_24h,Humidity,shap,0.0,0.13956366233267062,0.0,classification,shap_tree_explainer,LightGBM,0.0052672406923542185
+-1,precipitation_rolling_sum_3h,Precipitation,shap,0.0,0.13381148732364972,0.0,classification,shap_tree_explainer,LightGBM,-0.006251800379001161
+-1,relative_humidity_2m_lag_1h,Humidity,shap,0.0,0.12766576466305818,0.0,classification,shap_tree_explainer,LightGBM,-0.027228108586794572
+-1,cloud_cover_rolling_mean_24h,Cloud cover,shap,0.0,0.1168808080387841,0.0,classification,shap_tree_explainer,LightGBM,0.04824180148362361
+-1,wind_speed_10m_rolling_max_24h,Wind,shap,0.0,0.10957926151329886,0.0,classification,shap_tree_explainer,LightGBM,0.03729592852262939
+-1,wind_speed_10m,Wind,shap,0.0,0.10422965352764027,0.0,classification,shap_tree_explainer,LightGBM,0.010056611845475244
+-1,temperature_2m_rolling_max_72h,Temperature history,shap,0.0,0.10320304415440866,0.0,classification,shap_tree_explainer,LightGBM,-0.009196644956983958
+-1,surface_pressure,Pressure,shap,0.0,0.10100683238040585,0.0,classification,shap_tree_explainer,LightGBM,0.03225510866032515
+-1,cloud_cover_lag_1h,Cloud cover,shap,0.0,0.1005688406638423,0.0,classification,shap_tree_explainer,LightGBM,0.018776416700240935
+-1,temperature_2m_rolling_max_12h,Temperature history,shap,0.0,0.09422524682231809,0.0,classification,shap_tree_explainer,LightGBM,-0.024896016135454953
+-1,temperature_2m_rolling_min_168h,Temperature history,shap,0.0,0.08620510246237326,0.0,classification,shap_tree_explainer,LightGBM,-0.045561826555050595
+-1,temperature_2m_rolling_mean_24h,Temperature history,shap,0.0,0.08071737819719615,0.0,classification,shap_tree_explainer,LightGBM,-0.0064931641381021045
+-1,pressure_msl,Pressure,shap,0.0,0.0762583507218735,0.0,classification,shap_tree_explainer,LightGBM,0.026091678938797908
+-1,dew_point_2m_lag_168h,Temperature history,shap,0.0,0.06603120454234192,0.0,classification,shap_tree_explainer,LightGBM,-0.002215561439509313
+-1,surface_pressure_rolling_mean_24h,Pressure,shap,0.0,0.06406326282485895,0.0,classification,shap_tree_explainer,LightGBM,0.022075544078268384
+-1,temperature_2m_rolling_max_168h,Temperature history,shap,0.0,0.061021919294508606,0.0,classification,shap_tree_explainer,LightGBM,0.032890828193297944
+-1,cloud_cover_rolling_mean_168h,Cloud cover,shap,0.0,0.05839603206402833,0.0,classification,shap_tree_explainer,LightGBM,0.01965941317812186
+-1,temperature_2m_rolling_std_24h,Temperature history,shap,0.0,0.05787537660554632,0.0,classification,shap_tree_explainer,LightGBM,-0.006312961813377426
+-1,day_of_year_sin,Calendar,shap,0.0,0.05648324611876566,0.0,classification,shap_tree_explainer,LightGBM,0.019433477755042936
+-1,surface_pressure_change_24h,Pressure,shap,0.0,0.05346799707997814,0.0,classification,shap_tree_explainer,LightGBM,-0.00015154064952881965
+-1,relative_humidity_2m_rolling_mean_168h,Humidity,shap,0.0,0.05288167203002827,0.0,classification,shap_tree_explainer,LightGBM,-0.004052077664204582
+-1,temperature_2m_rolling_mean_168h,Temperature history,shap,0.0,0.05161902984518108,0.0,classification,shap_tree_explainer,LightGBM,0.010279376401113456
+-1,temperature_2m_rolling_std_12h,Temperature history,shap,0.0,0.048315788430706934,0.0,classification,shap_tree_explainer,LightGBM,-0.00737893384171268
+-1,shortwave_radiation_rolling_mean_24h,Radiation,shap,0.0,0.04507200719401891,0.0,classification,shap_tree_explainer,LightGBM,0.015407117207962014
+-1,wind_direction_sin_lag_1h,Wind,shap,0.0,0.038935052563842165,0.0,classification,shap_tree_explainer,LightGBM,-0.0072306844216632835
+-1,temperature_2m_rolling_mean_72h,Temperature history,shap,0.0,0.038511838207516046,0.0,classification,shap_tree_explainer,LightGBM,-0.004214858912670189
+-1,relative_humidity_2m_lag_6h,Humidity,shap,0.0,0.03592808944521732,0.0,classification,shap_tree_explainer,LightGBM,-0.0033439918462878373
+-1,pressure_msl_rolling_mean_24h,Pressure,shap,0.0,0.03478136912052315,0.0,classification,shap_tree_explainer,LightGBM,0.014384214273713699
+-1,temperature_2m_rolling_min_72h,Temperature history,shap,0.0,0.03347584919113981,0.0,classification,shap_tree_explainer,LightGBM,-0.011420173788733688
+-1,pressure_msl_change_24h,Pressure,shap,0.0,0.03333520332394357,0.0,classification,shap_tree_explainer,LightGBM,-0.0025771799046092735
+-1,temperature_2m_rolling_std_72h,Temperature history,shap,0.0,0.03139142056420669,0.0,classification,shap_tree_explainer,LightGBM,0.003150115108735277
+-1,wind_speed_10m_rolling_std_168h,Wind,shap,0.0,0.030931272999673548,0.0,classification,shap_tree_explainer,LightGBM,0.010537209410535457
+-1,pressure_msl_rolling_mean_168h,Pressure,shap,0.0,0.028779650520401868,0.0,classification,shap_tree_explainer,LightGBM,-0.00219704464710605
+-1,hour_of_day_sin,Calendar,shap,0.0,0.028061617556740696,0.0,classification,shap_tree_explainer,LightGBM,0.0002078344123217877
+-1,month_sin,Calendar,shap,0.0,0.027902535973768447,0.0,classification,shap_tree_explainer,LightGBM,0.003274051650567429
+-1,temperature_2m_rolling_max_6h,Temperature history,shap,0.0,0.026269563972330854,0.0,classification,shap_tree_explainer,LightGBM,-0.0052596456333382615
+-1,hour_of_day_cos,Calendar,shap,0.0,0.026128561561658756,0.0,classification,shap_tree_explainer,LightGBM,0.005522007987262562
+-1,day_of_year,Calendar,shap,0.0,0.02477848375028867,0.0,classification,shap_tree_explainer,LightGBM,-0.0003322048978127999
+-1,relative_humidity_2m_rolling_std_168h,Humidity,shap,0.0,0.023663338794803025,0.0,classification,shap_tree_explainer,LightGBM,0.005172765527929593
+-1,hour_of_day,Calendar,shap,0.0,0.02326389070428901,0.0,classification,shap_tree_explainer,LightGBM,-0.0007774595616092305
+-1,wind_speed_10m_lag_1h,Wind,shap,0.0,0.022884447941360506,0.0,classification,shap_tree_explainer,LightGBM,0.0014997465132822177
+-1,surface_pressure_lag_1h,Pressure,shap,0.0,0.022719608878194707,0.0,classification,shap_tree_explainer,LightGBM,0.007261871904672853
+-1,dew_point_2m_lag_24h,Temperature history,shap,0.0,0.022127957020922618,0.0,classification,shap_tree_explainer,LightGBM,-0.0013171042221993554
+-1,surface_pressure_rolling_mean_168h,Pressure,shap,0.0,0.021673164822658585,0.0,classification,shap_tree_explainer,LightGBM,-0.0002825787879773085
+-1,precipitation_rolling_sum_72h,Precipitation,shap,0.0,0.02125425460866967,0.0,classification,shap_tree_explainer,LightGBM,-0.0001919834826018947
+-1,dew_point_2m_rolling_mean_168h,Temperature history,shap,0.0,0.020499045471287617,0.0,classification,shap_tree_explainer,LightGBM,-0.009909029330688266
+-1,pressure_msl_change_3h,Pressure,shap,0.0,0.020027088638973428,0.0,classification,shap_tree_explainer,LightGBM,0.00019670011176819646
+-1,pressure_msl_lag_1h,Pressure,shap,0.0,0.019953814337813916,0.0,classification,shap_tree_explainer,LightGBM,0.0057201858365988675
+-1,surface_pressure_lag_168h,Pressure,shap,0.0,0.01879864168012621,0.0,classification,shap_tree_explainer,LightGBM,-0.0011516615788957905
+-1,pressure_msl_lag_168h,Pressure,shap,0.0,0.018777394322645347,0.0,classification,shap_tree_explainer,LightGBM,-0.0018334327533059455
+-1,precipitation_rolling_sum_24h,Precipitation,shap,0.0,0.018343388986975587,0.0,classification,shap_tree_explainer,LightGBM,0.0060327203654808636
+-1,precipitation_rolling_sum_168h,Precipitation,shap,0.0,0.01809148618669565,0.0,classification,shap_tree_explainer,LightGBM,-0.003602707305493666
+-1,dew_point_2m_rolling_std_168h,Temperature history,shap,0.0,0.018089169216995653,0.0,classification,shap_tree_explainer,LightGBM,0.003747439835211145
+-1,wind_speed_10m_rolling_mean_24h,Wind,shap,0.0,0.01785195594755049,0.0,classification,shap_tree_explainer,LightGBM,-0.000457372087373883
+-1,wind_speed_10m_rolling_mean_168h,Wind,shap,0.0,0.017041784040224023,0.0,classification,shap_tree_explainer,LightGBM,0.0028928092889150265
+-1,pressure_msl_lag_72h,Pressure,shap,0.0,0.016645794780422496,0.0,classification,shap_tree_explainer,LightGBM,-0.003117657504089939
+-1,temperature_2m_rolling_std_168h,Temperature history,shap,0.0,0.01648997062818444,0.0,classification,shap_tree_explainer,LightGBM,0.006576283828795104
+-1,temperature_change_24h,Temperature history,shap,0.0,0.016478959804984525,0.0,classification,shap_tree_explainer,LightGBM,-0.0010054563223394946
+-1,month_cos,Calendar,shap,0.0,0.016239479395645975,0.0,classification,shap_tree_explainer,LightGBM,-0.0015662966757513095
+-1,wind_speed_10m_rolling_std_24h,Wind,shap,0.0,0.014997390473951355,0.0,classification,shap_tree_explainer,LightGBM,0.001897963483218343
+-1,wind_speed_10m_rolling_max_168h,Wind,shap,0.0,0.014875474910528853,0.0,classification,shap_tree_explainer,LightGBM,-0.0020383015893099686
+-1,relative_humidity_2m_lag_168h,Humidity,shap,0.0,0.014285384254014282,0.0,classification,shap_tree_explainer,LightGBM,0.0002346602177877229
+-1,day_of_week,Calendar,shap,0.0,0.014144629669069837,0.0,classification,shap_tree_explainer,LightGBM,-9.657348445232309e-05
+-1,wind_direction_cos_lag_1h,Wind,shap,0.0,0.013776384535586845,0.0,classification,shap_tree_explainer,LightGBM,0.0025397609059277975
+-1,temperature_change_3h,Temperature history,shap,0.0,0.013740988245539092,0.0,classification,shap_tree_explainer,LightGBM,0.0008122399915726226
+-1,temperature_2m_rolling_std_6h,Temperature history,shap,0.0,0.013607806792551103,0.0,classification,shap_tree_explainer,LightGBM,-0.0009854982589121266
+-1,surface_pressure_lag_72h,Pressure,shap,0.0,0.011545945071784684,0.0,classification,shap_tree_explainer,LightGBM,-0.003646417792910817
+-1,precipitation_lag_1h,Precipitation,shap,0.0,0.011480788839612368,0.0,classification,shap_tree_explainer,LightGBM,-0.003988360489659543
+-1,relative_humidity_2m_rolling_std_24h,Humidity,shap,0.0,0.011045653474550197,0.0,classification,shap_tree_explainer,LightGBM,-0.0014779534230672804
+-1,surface_pressure_rolling_std_168h,Pressure,shap,0.0,0.010559517639853546,0.0,classification,shap_tree_explainer,LightGBM,-0.003074683469029073
+-1,temperature_2m_rolling_min_24h,Temperature history,shap,0.0,0.01039139271238217,0.0,classification,shap_tree_explainer,LightGBM,-0.0021244865179845243
+-1,surface_pressure_lag_24h,Pressure,shap,0.0,0.010046096839561244,0.0,classification,shap_tree_explainer,LightGBM,0.0013740567276244813
+-1,wind_direction_cos_lag_24h,Wind,shap,0.0,0.009758411186107025,0.0,classification,shap_tree_explainer,LightGBM,0.002538021841220436
+-1,pressure_msl_rolling_std_168h,Pressure,shap,0.0,0.009546292928007018,0.0,classification,shap_tree_explainer,LightGBM,0.0005958237421361837
+-1,temperature_2m_rolling_min_6h,Temperature history,shap,0.0,0.009536028295465954,0.0,classification,shap_tree_explainer,LightGBM,-0.005514327392011769
+-1,surface_pressure_lag_6h,Pressure,shap,0.0,0.009423051886899118,0.0,classification,shap_tree_explainer,LightGBM,0.0058779334266876974
+-1,temperature_2m_rolling_mean_3h,Temperature history,shap,0.0,0.009169838364817818,0.0,classification,shap_tree_explainer,LightGBM,-0.003987851966389036
+-1,precipitation_rolling_sum_12h,Precipitation,shap,0.0,0.008353803761460946,0.0,classification,shap_tree_explainer,LightGBM,-0.0005464468479091782
+-1,temperature_2m_rolling_max_3h,Temperature history,shap,0.0,0.0078706200599218,0.0,classification,shap_tree_explainer,LightGBM,-0.001037738590240994
+-1,wind_direction_sin_lag_6h,Wind,shap,0.0,0.007713059770378128,0.0,classification,shap_tree_explainer,LightGBM,-0.0012896500709708872
+-1,day_of_week_cos,Calendar,shap,0.0,0.007696465997275661,0.0,classification,shap_tree_explainer,LightGBM,-8.247950219147485e-05
+-1,temperature_2m_lag_48h,Temperature history,shap,0.0,0.0076145695490039515,0.0,classification,shap_tree_explainer,LightGBM,-0.0019575692841740586
+-1,pressure_msl_lag_24h,Pressure,shap,0.0,0.007470287204353791,0.0,classification,shap_tree_explainer,LightGBM,0.0036124784364587963
+-1,shortwave_radiation,Radiation,shap,0.0,0.007464507093981423,0.0,classification,shap_tree_explainer,LightGBM,0.0017430013765603412
+-1,temperature_2m_lag_72h,Temperature history,shap,0.0,0.007443290202647117,0.0,classification,shap_tree_explainer,LightGBM,-0.0011909270609815799
+-1,dew_point_2m,Current temperature,shap,0.0,0.007229986358983397,0.0,classification,shap_tree_explainer,LightGBM,-0.0003936243678302324
+-1,cloud_cover_lag_6h,Cloud cover,shap,0.0,0.006993380559176605,0.0,classification,shap_tree_explainer,LightGBM,-6.41364666456533e-05
+-1,temperature_2m_lag_24h,Temperature history,shap,0.0,0.006854793084236393,0.0,classification,shap_tree_explainer,LightGBM,-0.000356094573064751
+-1,dew_point_2m_lag_72h,Temperature history,shap,0.0,0.00676643348393279,0.0,classification,shap_tree_explainer,LightGBM,-0.0017341666265575783
+-1,surface_pressure_rolling_std_24h,Pressure,shap,0.0,0.006483456115237828,0.0,classification,shap_tree_explainer,LightGBM,-0.0023191998702702843
+-1,temperature_2m_rolling_std_3h,Temperature history,shap,0.0,0.006434284585053027,0.0,classification,shap_tree_explainer,LightGBM,-0.000639913757731959
+-1,day_of_week_sin,Calendar,shap,0.0,0.006255590930284064,0.0,classification,shap_tree_explainer,LightGBM,-0.00021937976649372574
+-1,dew_point_2m_rolling_std_24h,Temperature history,shap,0.0,0.006099108377257651,0.0,classification,shap_tree_explainer,LightGBM,0.00070983659038438
+-1,pressure_msl_rolling_std_24h,Pressure,shap,0.0,0.005954669979468593,0.0,classification,shap_tree_explainer,LightGBM,-0.00219798878306173
+-1,dew_point_2m_rolling_mean_24h,Temperature history,shap,0.0,0.0055791395739476,0.0,classification,shap_tree_explainer,LightGBM,0.00047492481136061774
+-1,temperature_2m_lag_3h,Temperature history,shap,0.0,0.005565903145091508,0.0,classification,shap_tree_explainer,LightGBM,-0.002330310052193686
+-1,wind_direction_sin_lag_24h,Wind,shap,0.0,0.005267903396922976,0.0,classification,shap_tree_explainer,LightGBM,0.001927361067856261
+-1,temperature_2m_lag_168h,Temperature history,shap,0.0,0.005230069301153714,0.0,classification,shap_tree_explainer,LightGBM,-0.0012893171883077731
+-1,surface_pressure_change_3h,Pressure,shap,0.0,0.005058693488512356,0.0,classification,shap_tree_explainer,LightGBM,-0.00031709120575541046
+-1,relative_humidity_2m_lag_72h,Humidity,shap,0.0,0.0048579311309250054,0.0,classification,shap_tree_explainer,LightGBM,0.0009204096978364484
+-1,dew_point_2m_lag_1h,Temperature history,shap,0.0,0.004840733197946943,0.0,classification,shap_tree_explainer,LightGBM,-0.001962052795652881
+-1,surface_pressure_change_6h,Pressure,shap,0.0,0.004751500516341028,0.0,classification,shap_tree_explainer,LightGBM,-0.0008817797738371244
+-1,temperature_2m,Current temperature,shap,0.0,0.004522187149659639,0.0,classification,shap_tree_explainer,LightGBM,-0.0005247782330393769
+-1,pressure_msl_lag_6h,Pressure,shap,0.0,0.0041681285275436755,0.0,classification,shap_tree_explainer,LightGBM,0.0014256719025153974
+-1,month,Calendar,shap,0.0,0.003719585997859796,0.0,classification,shap_tree_explainer,LightGBM,0.0014816422095381516
+-1,precipitation_rolling_sum_6h,Precipitation,shap,0.0,0.003642968335331534,0.0,classification,shap_tree_explainer,LightGBM,-0.0005598178002296185
+-1,temperature_change_6h,Temperature history,shap,0.0,0.0034134477074583714,0.0,classification,shap_tree_explainer,LightGBM,0.00040170652142012186
+-1,temperature_2m_rolling_min_12h,Temperature history,shap,0.0,0.003399951139305023,0.0,classification,shap_tree_explainer,LightGBM,-0.0003981533524812566
+-1,precipitation_lag_6h,Precipitation,shap,0.0,0.0033620358888047713,0.0,classification,shap_tree_explainer,LightGBM,-0.0006679614221158983
+-1,cloud_cover_lag_72h,Cloud cover,shap,0.0,0.003098254214062276,0.0,classification,shap_tree_explainer,LightGBM,-0.00013084551057215615
+-1,temperature_2m_lag_1h,Temperature history,shap,0.0,0.003046882102665248,0.0,classification,shap_tree_explainer,LightGBM,-0.0017245471824556499
+-1,precipitation_lag_24h,Precipitation,shap,0.0,0.0030118701331951904,0.0,classification,shap_tree_explainer,LightGBM,-0.0002871612096597575
+-1,temperature_2m_rolling_mean_6h,Temperature history,shap,0.0,0.002868665645483588,0.0,classification,shap_tree_explainer,LightGBM,-0.00046515051760680215
+-1,wind_speed_10m_lag_6h,Wind,shap,0.0,0.002568834763546042,0.0,classification,shap_tree_explainer,LightGBM,-8.423281150235247e-05
+-1,pressure_msl_change_6h,Pressure,shap,0.0,0.0024631934595118403,0.0,classification,shap_tree_explainer,LightGBM,-0.00035988727565076895
+-1,cloud_cover_lag_24h,Cloud cover,shap,0.0,0.002349162222646782,0.0,classification,shap_tree_explainer,LightGBM,0.0006869398996065638
+-1,dew_point_2m_lag_6h,Temperature history,shap,0.0,0.001993647385361549,0.0,classification,shap_tree_explainer,LightGBM,-0.00022058862810467151
+-1,wind_speed_10m_lag_168h,Wind,shap,0.0,0.0017099967989814267,0.0,classification,shap_tree_explainer,LightGBM,-0.00015125196476419974
+-1,temperature_2m_lag_6h,Temperature history,shap,0.0,0.0016004253267881568,0.0,classification,shap_tree_explainer,LightGBM,-0.0005224285819691646
+-1,temperature_2m_rolling_mean_12h,Temperature history,shap,0.0,0.0009959621279074572,0.0,classification,shap_tree_explainer,LightGBM,-0.000170381201052075
+-1,temperature_2m_lag_12h,Temperature history,shap,0.0,0.0008365023605277489,0.0,classification,shap_tree_explainer,LightGBM,-8.071307500864572e-05
+-1,cloud_cover_lag_168h,Cloud cover,shap,0.0,0.0008113566576058215,0.0,classification,shap_tree_explainer,LightGBM,-2.3816303469834393e-05
+-1,season_summer,Calendar,shap,0.0,0.0007522009702531963,0.0,classification,shap_tree_explainer,LightGBM,0.0003078755551874777
+-1,temperature_2m_rolling_min_3h,Temperature history,shap,0.0,0.0006051966210110523,0.0,classification,shap_tree_explainer,LightGBM,-0.0003019774332544562
+-1,wind_speed_10m_lag_72h,Wind,shap,0.0,0.0003903164668659652,0.0,classification,shap_tree_explainer,LightGBM,-4.528060335268748e-06
+-1,precipitation_lag_72h,Precipitation,shap,0.0,0.00037687909606065725,0.0,classification,shap_tree_explainer,LightGBM,2.1937858528780244e-05
+-1,precipitation_lag_168h,Precipitation,shap,0.0,0.0003556087152478901,0.0,classification,shap_tree_explainer,LightGBM,1.8618195760330706e-05
+-1,wind_speed_10m_lag_24h,Wind,shap,0.0,0.00031134750739232354,0.0,classification,shap_tree_explainer,LightGBM,5.1400361681561276e-05
+-1,relative_humidity_2m_lag_24h,Humidity,shap,0.0,0.0,0.0,classification,shap_tree_explainer,LightGBM,0.0
+-1,wind_direction_cos_lag_6h,Wind,shap,0.0,0.0,0.0,classification,shap_tree_explainer,LightGBM,0.0
+-1,season_winter,Calendar,shap,0.0,0.0,0.0,classification,shap_tree_explainer,LightGBM,0.0
+-1,season_spring,Calendar,shap,0.0,0.0,0.0,classification,shap_tree_explainer,LightGBM,0.0
+-1,season_autumn,Calendar,shap,0.0,0.0,0.0,classification,shap_tree_explainer,LightGBM,0.0

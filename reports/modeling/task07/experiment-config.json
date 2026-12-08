@@ -1,0 +1,106 @@
+{
+  "provenance": {
+    "git_commit": "5e6a06c9a9493482d64239eabaff908785fc9284",
+    "git_tracked_tree_clean": true,
+    "git_tracked_dirty_files": [],
+    "git_diff_sha256": null,
+    "python_version": "3.10.12",
+    "numpy_version": "2.2.6",
+    "pandas_version": "2.3.3",
+    "scikit_learn_version": "1.7.2",
+    "external_libraries": {
+      "xgboost": {
+        "available": true,
+        "version": "3.2.0"
+      },
+      "lightgbm": {
+        "available": true,
+        "version": "4.7.0"
+      },
+      "catboost": {
+        "available": true,
+        "version": "1.2.10"
+      },
+      "shap": {
+        "available": true,
+        "version": "0.49.1"
+      }
+    }
+  },
+  "datasets": {
+    "reg_train_path": "/home/asrin/Desktop/EarthCast/data/prepared/train_24h.parquet",
+    "reg_train_sha256": "8108d9026abf47d18e50971b7455b225951d6d8ba7ba88cf228190ae40957f08",
+    "reg_val_path": "/home/asrin/Desktop/EarthCast/data/prepared/validation_24h.parquet",
+    "reg_val_sha256": "c41e3ad40dc67ca8c41a7c89b248bcb815afcf4d67ca2aadc2ab752d6018ab59",
+    "cls_train_path": "/home/asrin/Desktop/EarthCast/data/prepared/classification_train_24h.parquet",
+    "cls_train_sha256": "f813873401c420ed2a9d7b458f38120c5d38744ced3f4467042bfbdfa6c186c7",
+    "cls_val_path": "/home/asrin/Desktop/EarthCast/data/prepared/classification_validation_24h.parquet",
+    "cls_val_sha256": "62ef13e317fcb8990053b1c752fd0feaf1113d40db2f8b0090e79367112449dc",
+    "sample_counts": {
+      "train_2015_2022": 69936,
+      "dev_2023": 8736,
+      "eval_2024": 8760,
+      "year_isolated_combined": 17496
+    }
+  },
+  "hyperparameters_and_budgets": {
+    "quick_mode": false,
+    "seed": 42,
+    "n_jobs": 4,
+    "custom_subset_size": 10000,
+    "selected_reg_family": "CatBoost",
+    "selected_cls_family": "LightGBM"
+  },
+  "config_sha256": "baf3d7d1c0453fa9ece5b242c09af7bc6ce882b2551a6335876dbb32ca2841a3",
+  "computational_budget": {
+    "total_elapsed_sec": 2624.3241914809914,
+    "peak_traced_memory_mb": 1100.625901222229,
+    "selected_reg_artifact_bytes": 1016424,
+    "selected_cls_artifact_bytes": 887023
+  },
+  "shap_status": {
+    "regression": {
+      "available": true,
+      "model_label": "LightGBM",
+      "sample_size": 800,
+      "shap_version": "0.49.1",
+      "blocker": null
+    },
+    "classification": {
+      "available": true,
+      "model_label": "LightGBM",
+      "sample_size": 800,
+      "shap_version": "0.49.1",
+      "blocker": null
+    }
+  },
+  "generated_figures": [
+    "01_decision_tree_structure.png",
+    "02_tree_depth_bias_variance.png",
+    "03_tree_leaf_complexity.png",
+    "04_bagging_estimator_comparison.png",
+    "05_random_forest_convergence.png",
+    "06_random_forest_oob_diagnostics.png",
+    "07_adaboost_learning_curve.png",
+    "08_gradient_boosting_learning_curve.png",
+    "09_temperature_model_leaderboard.png",
+    "10_temperature_actual_vs_predicted.png",
+    "11_temperature_forecast_timeseries.png",
+    "12_precipitation_model_leaderboard.png",
+    "13_precipitation_roc_curves.png",
+    "14_precipitation_pr_curves.png",
+    "15_precipitation_confusion_matrices.png",
+    "16_probability_calibration.png",
+    "17_weather_regime_regression_errors.png",
+    "18_weather_regime_classification_errors.png",
+    "19_summer_rain_detection.png",
+    "20_permutation_feature_importance.png",
+    "21_grouped_feature_importance.png",
+    "22_model_explainability.png",
+    "23_walk_forward_validation.png",
+    "24_model_complexity_vs_performance.png",
+    "25_training_inference_cost.png",
+    "26_paired_metric_uncertainty.png"
+  ],
+  "holdout_policy": "2025 data was never opened, hashed, predicted, or evaluated."
+}

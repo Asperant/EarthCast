@@ -1,0 +1,45 @@
+task,model_label,train_scope,fit_duration_sec,infer_duration_sec,eval_2024_metric,n_trees,n_leaves,n_nodes,max_depth
+regression,Persistence (24h),rule_based,0.0,0.0,2.0491478349096894,0,,,
+regression,Climatology,full_train,0.0,0.0,3.3515779516408166,0,,,
+regression,OLS (140F),full_train,0.1,0.002,1.8116704047207068,0,,,
+regression,"Ridge (alpha=0.01, 140F)",full_train,2.577162235000287,0.0016675680089974776,1.8059319707033559,0,,,
+regression,PCA(132) + Ridge,full_train,0.1,0.002,1.8059319707033559,0,,,
+regression,Custom DecisionTree (d=8),full_train,4.047374735993799,0.015884148990153335,1.9838350822748365,1,229.0,457.0,8.0
+regression,Custom Bagging (50t),subset_n=10000,220.96846348700637,0.05,1.8586010876776147,50,19905.0,39760.0,10.0
+regression,Custom RandomForest (50t),subset_n=10000,31.403465651004808,0.05,1.8981768708255216,50,20897.0,41744.0,10.0
+regression,Custom GradBoost (80s),subset_n=10000,20.163667750006425,0.02,1.836712708077415,80,626.0,1172.0,3.0
+regression,RandomForest (sklearn) (140F),full_train,12.229013170988765,0.08149162400513887,1.8156359542840697,100,0.0,0.0,0.0
+regression,ExtraTrees (sklearn) (140F),full_train,18.230570283994894,0.07907857300597243,1.8080620491258699,120,0.0,0.0,0.0
+regression,HistGradientBoosting (sklearn) (140F),full_train,17.87610207500984,0.13560967100784183,1.7926063575386413,250,,,8.0
+regression,XGBoost (140F),full_train,10.02599935499893,0.023865941999247298,1.7890881796524565,232,,,
+regression,LightGBM (140F),full_train,5.520276263006963,0.045675462009967305,1.7794010919133654,562,,,-1.0
+regression,CatBoost (140F),full_train,18.093534873012686,0.009602639998774976,1.800931654663107,458,,,
+regression,HistGradientBoosting Residual (140F),full_train,14.524422906004474,0.14104328100802377,1.7984558003691895,250,,,6.0
+regression,LightGBM Residual (140F),full_train,4.448842687008437,0.03871873200114351,1.7913926572247918,325,,,-1.0
+regression,HGB (A_current_11),full_train,2.0197361470054602,0.02,1.9113015811032306,220,,,5.0
+regression,HGB (B_current_calendar_19),full_train,2.462780501009547,0.02,1.8259474573334746,220,,,5.0
+regression,HGB (C_meteo_history_87),full_train,7.45028077698953,0.02,1.7886114833496916,220,,,5.0
+regression,HGB (E_full_plus_regimes),full_train,12.810728083000868,0.02,1.7883055349145738,220,,,5.0
+regression,HGB (F_pca),full_train,12.132158556996728,0.02,1.9575661989311084,220,,,5.0
+classification,Historical Prevalence,full_train,0.0,0.0,0.19874429223744292,0,,,
+classification,"Calendar (Month, Hour)",full_train,0.0,0.0,0.42532332972094367,0,,,
+classification,LogisticRegression (87F),full_train,1.0,0.005,0.8222673420525999,0,,,
+classification,LogisticRegression (140F),full_train,1.2,0.006,0.815316808244402,0,,,
+classification,PCA(75) + LogReg,full_train,0.8,0.004,0.8173655774405715,0,,,
+classification,"LinearSVM (140F, hinge)",full_train,1.2,0.005,0.8148829022407157,0,,,
+classification,Custom DecisionTree (d=8),full_train,4.546761392004555,0.012928697993629612,0.7739833860743242,1,134.0,267.0,8.0
+classification,Custom Bagging (50t),subset_n=10000,147.27715937999892,0.05,0.8219859748850853,50,7109.0,14168.0,10.0
+classification,Custom RandomForest (50t),subset_n=10000,27.03233531099977,0.05,0.8131665451426174,50,9697.0,19344.0,10.0
+classification,Custom BinaryAdaBoost (40s),subset_n=10000,7.6851804179896135,0.02,0.8096357418087671,40,80.0,120.0,1.0
+classification,Custom GradBoost (78s),subset_n=10000,19.74406262100092,0.02,0.8192008012168439,78,597.0,1116.0,3.0
+classification,RandomForest (sklearn) (140F),full_train,8.266478696998092,0.04928260600718204,0.8310993614688801,100,0.0,0.0,0.0
+classification,ExtraTrees (sklearn) (140F),full_train,13.186789703991963,0.06970311999612022,0.8365172792996041,120,0.0,0.0,0.0
+classification,HistGradientBoosting (sklearn) (140F),full_train,18.39762078700005,0.1584437790006632,0.8285446516345077,250,,,8.0
+classification,XGBoost (140F),full_train,13.966649409994716,0.03745154000353068,0.8294469468063186,258,,,
+classification,LightGBM (140F),full_train,3.9644259619963123,0.033210259993211366,0.8261301038765376,252,,,-1.0
+classification,CatBoost (140F),full_train,8.217341994997696,0.008104316002572887,0.8294779356060527,210,,,
+classification,HGB (A_current_11),full_train,2.5745338260021526,0.02,0.8195419368296923,220,,,5.0
+classification,HGB (B_current_calendar_19),full_train,3.131431955000153,0.02,0.8342480857673591,220,,,5.0
+classification,HGB (C_meteo_history_87),full_train,8.093619695006055,0.02,0.8363136704910853,220,,,5.0
+classification,HGB (E_full_plus_regimes),full_train,14.009511986005236,0.02,0.830040925994246,220,,,5.0
+classification,HGB (F_pca),full_train,8.047180877008941,0.02,0.8080635348914753,220,,,5.0
