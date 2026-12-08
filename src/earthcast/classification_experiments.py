@@ -478,8 +478,9 @@ def _make_leaderboard_row(
 
 def _run_gradient_checks(X_tr_std: np.ndarray, y_tr: np.ndarray) -> dict[str, Any]:
     """Run central finite-difference gradient verification for LogisticRegression and LinearSVM."""
-    X_chk = X_tr_std[:32, :12]
-    y_chk = y_tr[:32]
+    idx_chk = _stratified_subsample_indices(y_tr, max_samples=32, seed=42)
+    X_chk = X_tr_std[idx_chk, :12]
+    y_chk = y_tr[idx_chk]
     rng = np.random.default_rng(42)
     w_init = rng.normal(0.0, 0.05, size=X_chk.shape[1])
     b_init = np.array([0.05], dtype=np.float64)
