@@ -22,6 +22,11 @@ import numpy as np
 import pandas as pd
 
 from earthcast.acquisition import _payload_to_frame
+from earthcast.experiments import (
+    TRUSTED_REGRESSION_FINGERPRINTS,
+    load_split_manifest,
+    validate_input_paths_before_read,
+)
 from earthcast.features import (
     METADATA_COLUMNS,
     FeatureConfig,
@@ -352,6 +357,12 @@ def build_classification_artifacts(
     horizon_hours: int = 24,
     rain_threshold_mm: float = 1.0,
     overwrite: bool = False,
+    reg_train_path: Path = Path("data/prepared/train_24h.parquet"),
+    reg_val_path: Path = Path("data/prepared/validation_24h.parquet"),
+    reg_split_manifest_path: Path = Path("reports/data/split-manifest.json"),
+    expected_reg_train_sha256: str | None = None,
+    expected_reg_val_sha256: str | None = None,
+    require_reg_canonical_paths: bool | None = None,
 ) -> dict[str, Any]:
     """Generate classification train/validation Parquets and tracked manifests without touching 2025."""
     if not overwrite and (train_output.exists() or val_output.exists()):
@@ -381,13 +392,39 @@ def build_classification_artifacts(
         "validation": {"path": str(val_output), "sha256": val_sha},
     }
 
-    # Verify origin alignment with existing regression splits if present locally
-    reg_train_path = Path("data/prepared/train_24h.parquet")
-    reg_val_path = Path("data/prepared/validation_24h.parquet")
+    # Verify origin alignment with existing regression splits using shared pre-read guard
+    default_reg_train = Path("data/prepared/train_24h.parquet")
+    default_reg_val = Path("data/prepared/validation_24h.parquet")
+    using_default_reg = (reg_train_path == default_reg_train) and (reg_val_path == default_reg_val)
+    enforce_canonical = using_default_reg if require_reg_canonical_paths is None else require_reg_canonical_paths
+
     origin_alignment: dict[str, Any] = {}
-    if reg_train_path.exists() and reg_val_path.exists():
-        reg_tr_origins = pd.read_parquet(reg_train_path, columns=["forecast_origin"])["forecast_origin"]
-        reg_va_origins = pd.read_parquet(reg_val_path, columns=["forecast_origin"])["forecast_origin"]
+    if reg_train_path.exists() or reg_val_path.exists():
+        reg_manifest = (
+            load_split_manifest(reg_split_manifest_path)
+            if reg_split_manifest_path.exists()
+            else None
+        )
+        train_sha_chk = (
+            TRUSTED_REGRESSION_FINGERPRINTS["train"]
+            if (using_default_reg and expected_reg_train_sha256 is None)
+            else expected_reg_train_sha256
+        )
+        val_sha_chk = (
+            TRUSTED_REGRESSION_FINGERPRINTS["validation"]
+            if (using_default_reg and expected_reg_val_sha256 is None)
+            else expected_reg_val_sha256
+        )
+        reg_train_res, reg_val_res = validate_input_paths_before_read(
+            reg_train_path,
+            reg_val_path,
+            split_manifest=reg_manifest,
+            expected_train_sha256=train_sha_chk,
+            expected_val_sha256=val_sha_chk,
+            require_canonical_paths=enforce_canonical,
+        )
+        reg_tr_origins = pd.read_parquet(reg_train_res, columns=["forecast_origin"])["forecast_origin"]
+        reg_va_origins = pd.read_parquet(reg_val_res, columns=["forecast_origin"])["forecast_origin"]
         origin_alignment = {
             "train_origins_exact_match": bool(
                 partitions["train"]["forecast_origin"].equals(reg_tr_origins)

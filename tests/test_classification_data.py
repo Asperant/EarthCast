@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import numpy as np
@@ -125,3 +126,130 @@ def test_pre_read_guard_blocks_2025_and_test_paths_before_parquet_read(
 def test_load_historical_raw_weather_rejects_2025_year(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="Holdout year 2025"):
         load_historical_raw_weather(tmp_path, years=(2024, 2025))
+
+
+def test_validate_classification_frames_rejects_corruptions_without_sorting() -> None:
+    from earthcast.classification_experiments import _validate_classification_frames
+
+    start = pd.Timestamp("2022-01-01T00:00:00Z")
+    end = pd.Timestamp("2025-01-01T00:00:00Z")
+    # Minimal 2022-01-01..2024-12-31 hourly source (fast slice around boundaries)
+    source = weather_frame(3 * 365 * 24 + 24, start=start.isoformat())
+    source = source.loc[source["timestamp"] < end].reset_index(drop=True)
+    splits = (
+        SplitBoundary("train", "2022-01-01T00:00:00Z", "2023-01-01T00:00:00Z"),
+        SplitBoundary("validation", "2023-01-01T00:00:00Z", "2025-01-01T00:00:00Z"),
+    )
+    parts, _, split_manifest = prepare_classification_datasets(
+        source,
+        feature_config=FeatureConfig(horizon_hours=24),
+        target_config=ClassificationTargetConfig(horizon_hours=24, rain_threshold_mm=1.0),
+        splits=splits,
+    )
+    train_ok = parts["train"]
+    val_ok = parts["validation"]
+    feat_cols = [
+        c
+        for c in train_ok.columns
+        if c not in ("forecast_origin", "target_timestamp", "target_rain_24h", "target_precipitation_sum_24h")
+    ]
+
+    # 1. Unsorted timestamps must raise rather than silently sorting
+    bad_unsorted = train_ok.copy()
+    bad_unsorted.iloc[[0, 1]] = bad_unsorted.iloc[[1, 0]].values
+    with pytest.raises(ValueError, match="strictly increasing"):
+        _validate_classification_frames(bad_unsorted, val_ok, feat_cols)
+
+    # 2. Duplicate origins
+    bad_dup = train_ok.copy()
+    bad_dup.loc[1, "forecast_origin"] = bad_dup.loc[0, "forecast_origin"]
+    with pytest.raises(ValueError, match="duplicate"):
+        _validate_classification_frames(bad_dup, val_ok, feat_cols)
+
+    # 3. Wrong horizon
+    bad_horizon = train_ok.copy()
+    bad_horizon.loc[0, "target_timestamp"] = bad_horizon.loc[0, "target_timestamp"] + pd.Timedelta(hours=1)
+    with pytest.raises(ValueError, match="24h horizon"):
+        _validate_classification_frames(bad_horizon, val_ok, feat_cols)
+
+    # 4. Missing timestamp
+    bad_nat = train_ok.copy()
+    bad_nat.loc[0, "forecast_origin"] = pd.NaT
+    with pytest.raises(ValueError, match="invalid or missing"):
+        _validate_classification_frames(bad_nat, val_ok, feat_cols)
+
+    # 5. Naive timezone
+    bad_tz = train_ok.copy()
+    bad_tz["forecast_origin"] = bad_tz["forecast_origin"].dt.tz_localize(None)
+    with pytest.raises(ValueError, match="UTC timezone"):
+        _validate_classification_frames(bad_tz, val_ok, feat_cols)
+
+    # 6. Non-finite feature
+    bad_nan = train_ok.copy()
+    bad_nan.loc[0, feat_cols[0]] = np.nan
+    with pytest.raises(ValueError, match="NaN or infinite feature"):
+        _validate_classification_frames(bad_nan, val_ok, feat_cols)
+
+    # 7. Negative precipitation total
+    bad_neg = train_ok.copy()
+    bad_neg.loc[0, "target_precipitation_sum_24h"] = -0.1
+    with pytest.raises(ValueError, match="non-negative"):
+        _validate_classification_frames(bad_neg, val_ok, feat_cols)
+
+    # 8. Inconsistent label vs threshold
+    bad_lbl = train_ok.copy()
+    bad_lbl.loc[0, "target_rain_24h"] = 1 - int(bad_lbl.loc[0, "target_rain_24h"])
+    with pytest.raises(ValueError, match="inconsistent"):
+        _validate_classification_frames(bad_lbl, val_ok, feat_cols)
+
+    # 9. Manifest count mismatch
+    bad_manifest = json.loads(json.dumps(split_manifest))
+    bad_manifest["splits"]["train"]["usable_sample_count"] += 1
+    with pytest.raises(ValueError, match="does not match manifest"):
+        _validate_classification_frames(train_ok, val_ok, feat_cols, split_manifest=bad_manifest)
+
+
+def test_build_classification_artifacts_guards_regression_alignment_reads(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import earthcast.classification_data as cdata
+
+    raw_src = weather_frame(3 * 365 * 24 + 24, start="2022-01-01T00:00:00Z")
+    raw_src = raw_src.loc[raw_src["timestamp"] < pd.Timestamp("2025-01-01T00:00:00Z")].reset_index(
+        drop=True
+    )
+    monkeypatch.setattr(
+        cdata,
+        "load_historical_raw_weather",
+        lambda *a, **k: (raw_src, [{"year": 2022, "path": "synthetic", "sha256": "x", "record_count": len(raw_src)}]),
+    )
+    monkeypatch.setattr(
+        cdata,
+        "CLASSIFICATION_SPLITS",
+        (
+            SplitBoundary("train", "2022-01-01T00:00:00Z", "2023-01-01T00:00:00Z"),
+            SplitBoundary("validation", "2023-01-01T00:00:00Z", "2025-01-01T00:00:00Z"),
+        ),
+    )
+
+    good_reg_train = tmp_path / "train_24h.parquet"
+    bad_reg_test = tmp_path / "test_24h.parquet"
+    good_reg_train.write_bytes(b"reg_train")
+    bad_reg_test.write_bytes(b"reg_test")
+
+    def _forbid_parquet(*args: object, **kwargs: object) -> None:
+        raise AssertionError("pd.read_parquet must not be called on rejected regression alignment path")
+
+    monkeypatch.setattr(pd, "read_parquet", _forbid_parquet)
+
+    with pytest.raises(ValueError, match="Held-out test dataset"):
+        cdata.build_classification_artifacts(
+            train_output=tmp_path / "cls_tr.parquet",
+            val_output=tmp_path / "cls_va.parquet",
+            target_manifest_path=tmp_path / "t.json",
+            split_manifest_path=tmp_path / "s.json",
+            overwrite=True,
+            reg_train_path=good_reg_train,
+            reg_val_path=bad_reg_test,
+            require_reg_canonical_paths=False,
+        )

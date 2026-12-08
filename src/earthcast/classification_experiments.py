@@ -206,8 +206,27 @@ def _validate_classification_frames(
     train_df: pd.DataFrame,
     val_df: pd.DataFrame,
     feature_columns: list[str],
+    *,
+    horizon_hours: int = 24,
+    rain_threshold_mm: float = 1.0,
+    split_manifest: dict[str, Any] | None = None,
+    forbidden_years: tuple[int, ...] = (2025,),
 ) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
-    """Verify loaded schemas, binary labels, zero 2025 leakage, and split 2023 vs 2024."""
+    """Verify loaded schemas, ordering, labels, manifest bounds, zero 2025 leakage, and split 2023/2024."""
+    from earthcast.models.baselines import _validate_utc_timestamps
+
+    if split_manifest is not None:
+        if "horizon_hours" in split_manifest and int(split_manifest["horizon_hours"]) != horizon_hours:
+            raise ValueError(
+                f"Split manifest horizon ({split_manifest['horizon_hours']}) != {horizon_hours}."
+            )
+        if "rain_threshold_mm" in split_manifest and not np.isclose(
+            float(split_manifest["rain_threshold_mm"]), rain_threshold_mm
+        ):
+            raise ValueError(
+                f"Split manifest threshold ({split_manifest['rain_threshold_mm']}) != {rain_threshold_mm}."
+            )
+
     required = {
         "forecast_origin",
         "target_timestamp",
@@ -215,40 +234,88 @@ def _validate_classification_frames(
         "target_precipitation_sum_24h",
         *feature_columns,
     }
+    expected_delta = pd.Timedelta(hours=horizon_hours)
+
     for name, frame in (("train", train_df), ("validation", val_df)):
+        if frame.empty:
+            raise ValueError(f"{name} dataset is empty.")
         missing = sorted(required - set(frame.columns))
         if missing:
             raise ValueError(f"{name} dataset missing required columns: {missing[:10]}")
 
-        origins = pd.to_datetime(frame["forecast_origin"], utc=True)
-        targets = pd.to_datetime(frame["target_timestamp"], utc=True)
-        if (origins.dt.year == 2025).any() or (targets.dt.year == 2025).any():
-            raise ValueError(f"{name} dataset contains forbidden 2025 observations.")
+        origins = _validate_utc_timestamps(frame["forecast_origin"])
+        targets = _validate_utc_timestamps(frame["target_timestamp"])
 
-        y_vals = frame["target_rain_24h"].to_numpy()
-        if not np.isin(y_vals, [0, 1]).all():
+        if origins.duplicated().any():
+            raise ValueError(f"{name} forecast_origin contains duplicate timestamps.")
+        if not origins.is_monotonic_increasing:
+            raise ValueError(
+                f"{name} forecast_origin is not sorted in strictly increasing chronological order."
+            )
+        if not ((targets - origins) == expected_delta).all():
+            raise ValueError(f"{name} target_timestamp does not match exact {horizon_hours}h horizon.")
+
+        if forbidden_years:
+            bad_origin = sorted(set(origins.year.unique()).intersection(forbidden_years))
+            bad_target = sorted(set(targets.year.unique()).intersection(forbidden_years))
+            if bad_origin or bad_target:
+                raise ValueError(
+                    f"{name} dataset contains forbidden holdout observations: "
+                    f"origins={bad_origin}, targets={bad_target}."
+                )
+
+        feature_mat = frame[feature_columns].to_numpy(dtype=np.float64)
+        if not np.isfinite(feature_mat).all():
+            raise ValueError(f"{name} dataset contains NaN or infinite feature values.")
+
+        p_sum = frame["target_precipitation_sum_24h"].to_numpy(dtype=np.float64)
+        if not np.isfinite(p_sum).all() or (p_sum < 0.0).any():
+            raise ValueError(f"{name} target_precipitation_sum_24h must be finite and non-negative.")
+
+        y_raw = frame["target_rain_24h"].to_numpy()
+        if not np.isin(y_raw, [0, 1]).all():
             raise ValueError(f"{name} target_rain_24h must be strictly binary {{0, 1}}.")
+        y_vals = y_raw.astype(np.int64)
+        expected_y = (p_sum >= rain_threshold_mm).astype(np.int64)
+        if not np.array_equal(y_vals, expected_y):
+            raise ValueError(
+                f"{name} target_rain_24h is inconsistent with target_precipitation_sum_24h >= {rain_threshold_mm}."
+            )
 
-    train_sorted = train_df.sort_values("forecast_origin").reset_index(drop=True)
-    val_sorted = val_df.sort_values("forecast_origin").reset_index(drop=True)
+        if split_manifest is not None and name in split_manifest.get("splits", {}):
+            sp_meta = split_manifest["splits"][name]
+            expected_count = int(sp_meta["usable_sample_count"])
+            if len(frame) != expected_count:
+                raise ValueError(
+                    f"{name} sample count ({len(frame)}) does not match manifest ({expected_count})."
+                )
+            start_ts = pd.Timestamp(sp_meta["origin_start_inclusive_utc"]).tz_convert("UTC")
+            end_ts = pd.Timestamp(sp_meta["origin_end_exclusive_utc"]).tz_convert("UTC")
+            if (origins < start_ts).any() or (targets >= end_ts).any():
+                raise ValueError(
+                    f"{name} timestamps fall outside split manifest bounds [{start_ts}, {end_ts})."
+                )
 
-    tr_max_target = pd.to_datetime(train_sorted["target_timestamp"], utc=True).max()
-    va_min_origin = pd.to_datetime(val_sorted["forecast_origin"], utc=True).min()
+    train_clean = train_df.reset_index(drop=True)
+    val_clean = val_df.reset_index(drop=True)
+
+    tr_max_target = _validate_utc_timestamps(train_clean["target_timestamp"]).max()
+    va_min_origin = _validate_utc_timestamps(val_clean["forecast_origin"]).min()
     if tr_max_target >= va_min_origin:
         raise ValueError("Chronological overlap detected between train target and validation origin.")
 
-    val_origins = pd.to_datetime(val_sorted["forecast_origin"], utc=True)
-    val_targets = pd.to_datetime(val_sorted["target_timestamp"], utc=True)
+    val_origins = _validate_utc_timestamps(val_clean["forecast_origin"])
+    val_targets = _validate_utc_timestamps(val_clean["target_timestamp"])
 
-    dev_2023 = val_sorted.loc[(val_origins.dt.year == 2023) & (val_targets.dt.year == 2023)].reset_index(
+    dev_2023 = val_clean.loc[(val_origins.year == 2023) & (val_targets.year == 2023)].reset_index(
         drop=True
     )
-    eval_2024 = val_sorted.loc[(val_origins.dt.year == 2024) & (val_targets.dt.year == 2024)].reset_index(
+    eval_2024 = val_clean.loc[(val_origins.year == 2024) & (val_targets.year == 2024)].reset_index(
         drop=True
     )
     if dev_2023.empty or eval_2024.empty:
         raise ValueError("Validation dataset must yield non-empty 2023 dev and 2024 eval subsplits.")
-    return train_sorted, dev_2023, eval_2024
+    return train_clean, dev_2023, eval_2024
 
 
 def _season_from_month(month: int) -> str:
@@ -648,7 +715,12 @@ def run_classification_experiments(
 
     train_raw = pd.read_parquet(train_resolved)
     val_raw = pd.read_parquet(val_resolved)
-    train_df, dev_2023, eval_2024 = _validate_classification_frames(train_raw, val_raw, feature_columns)
+    train_df, dev_2023, eval_2024 = _validate_classification_frames(
+        train_raw,
+        val_raw,
+        feature_columns,
+        split_manifest=split_manifest,
+    )
     val_comb = pd.concat([dev_2023, eval_2024], ignore_index=True)
 
     y_tr = train_df["target_rain_24h"].to_numpy(dtype=np.int64)
