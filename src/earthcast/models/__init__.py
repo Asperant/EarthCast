@@ -1,5 +1,7 @@
 """Forecasting baseline, regression, classification, clustering, and PCA models."""
 
+from earthcast.models.adaboost import BinaryAdaBoostClassifier
+from earthcast.models.bagging import BaggingClassifier, BaggingRegressor
 from earthcast.models.baselines import ClimatologyModel, PersistenceModel
 from earthcast.models.classification_baselines import (
     CalendarProbabilityBaseline,
@@ -8,6 +10,12 @@ from earthcast.models.classification_baselines import (
     PrecipitationPersistenceBaseline,
 )
 from earthcast.models.dbscan import DBSCAN, compute_k_distances
+from earthcast.models.decision_tree import DecisionTreeClassifier, DecisionTreeRegressor
+from earthcast.models.gradient_boosting import (
+    GradientBoostingClassifier,
+    GradientBoostingRegressor,
+    compute_negative_gradient,
+)
 from earthcast.models.hierarchical import AgglomerativeClustering
 from earthcast.models.iterative_regression import (
     IterativeLinearRegression,
@@ -28,15 +36,23 @@ from earthcast.models.logistic_regression import (
 )
 from earthcast.models.naive_bayes import GaussianNaiveBayes
 from earthcast.models.pca import NumPyPCA, covariance_eigendecomposition_pca
+from earthcast.models.random_forest import RandomForestClassifier, RandomForestRegressor
 from earthcast.models.regularized_regression import LassoRegression, RidgeRegression
 from earthcast.models.svm import LinearSVM, compute_hinge_objective_and_subgrads
 
 __all__ = [
     "AgglomerativeClustering",
+    "BaggingClassifier",
+    "BaggingRegressor",
+    "BinaryAdaBoostClassifier",
     "CalendarProbabilityBaseline",
     "ClimatologyModel",
     "DBSCAN",
+    "DecisionTreeClassifier",
+    "DecisionTreeRegressor",
     "GaussianNaiveBayes",
+    "GradientBoostingClassifier",
+    "GradientBoostingRegressor",
     "HistoricalPrevalenceBaseline",
     "IterativeLinearRegression",
     "KMeans",
@@ -49,12 +65,15 @@ __all__ = [
     "NumPyPCA",
     "PersistenceModel",
     "PrecipitationPersistenceBaseline",
+    "RandomForestClassifier",
+    "RandomForestRegressor",
     "RidgeRegression",
     "compute_gradient_lipschitz_constant",
     "compute_hinge_objective_and_subgrads",
     "compute_k_distances",
     "compute_linear_objective_and_grads",
     "compute_logistic_objective_and_grads",
+    "compute_negative_gradient",
     "compute_sample_weights",
     "covariance_eigendecomposition_pca",
     "inspect_design_matrix_conditioning",
