@@ -1148,17 +1148,23 @@ def run_classification_experiments(
     knn_rows = []
     best_knn_cfg = {"n_neighbors": 11, "metric": "euclidean", "weights": "distance"}
     best_knn_pr = -1.0
-    for k_val in knn_k_grid:
-        for metric_val in ("euclidean", "manhattan"):
+    max_k = max(knn_k_grid)
+    cached_dev_neighbors: dict[str, tuple[KNNClassifier, np.ndarray, np.ndarray]] = {}
+    for metric_val in ("euclidean", "manhattan"):
+        knn_base = KNNClassifier(
+            n_neighbors=max_k,
+            metric=metric_val,
+            weights="uniform",
+            chunk_size=256,
+            train_chunk_size=2048,
+        ).fit(X_tr_sub_c, y_tr_sub)
+        dists_dev, idx_dev = knn_base.kneighbors(X_dev_c)
+        cached_dev_neighbors[metric_val] = (knn_base, dists_dev, idx_dev)
+        for k_val in knn_k_grid:
             for weights_val in ("uniform", "distance"):
-                knn = KNNClassifier(
-                    n_neighbors=k_val,
-                    metric=metric_val,
-                    weights=weights_val,
-                    chunk_size=256,
-                    train_chunk_size=2048,
-                ).fit(X_tr_sub_c, y_tr_sub)
-                p_dev = knn.predict_proba(X_dev_c)
+                p_dev = knn_base.predict_proba_from_neighbors(
+                    dists_dev, idx_dev, n_neighbors=k_val, weights=weights_val
+                )
                 dv_m = _eval_with_pr_auc(y_dev, (p_dev >= 0.5).astype(np.int64), y_prob=p_dev)
                 knn_rows.append(
                     {
@@ -1177,9 +1183,15 @@ def run_classification_experiments(
     knn_sweep_df = pd.DataFrame(knn_rows)
 
     best_knn = KNNClassifier(**best_knn_cfg, chunk_size=256, train_chunk_size=2048).fit(X_tr_sub_c, y_tr_sub)
-    knn_p_dev = best_knn.predict_proba(X_dev_c)
+    base_m, d_best_dev, i_best_dev = cached_dev_neighbors[str(best_knn_cfg["metric"])]
+    knn_p_dev = base_m.predict_proba_from_neighbors(
+        d_best_dev,
+        i_best_dev,
+        n_neighbors=int(best_knn_cfg["n_neighbors"]),
+        weights=str(best_knn_cfg["weights"]),
+    )
     knn_p_eval = best_knn.predict_proba(X_eval_c)
-    knn_p_comb = best_knn.predict_proba(X_comb_c)
+    knn_p_comb = np.concatenate([knn_p_dev, knn_p_eval])
     sp_knn = _evaluate_model_splits(
         y_dev=y_dev,
         y_eval=y_eval,
@@ -1364,7 +1376,7 @@ def run_classification_experiments(
     best_rbf = SklearnSVC(C=best_rbf_c, kernel="rbf", gamma="scale").fit(X_tr_sub_c, y_tr_sub)
     rbf_sc_dev = best_rbf.decision_function(X_dev_c)
     rbf_sc_eval = best_rbf.decision_function(X_eval_c)
-    rbf_sc_comb = best_rbf.decision_function(X_comb_c)
+    rbf_sc_comb = np.concatenate([rbf_sc_dev, rbf_sc_eval])
     sp_rbf = _evaluate_model_splits(
         y_dev=y_dev,
         y_eval=y_eval,

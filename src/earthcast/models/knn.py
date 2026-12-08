@@ -102,8 +102,11 @@ class KNNClassifier:
             q_sq = np.sum(X_query_chunk * X_query_chunk, axis=1, dtype=np.float64)[:, None]
             sq_dists = q_sq + train_sq_chunk[None, :] - 2.0 * (X_query_chunk @ X_train_chunk.T)
             return np.sqrt(np.maximum(0.0, sq_dists))
-        # Memory-bounded L1 computation over (query_chunk, train_chunk, n_features)
-        return np.sum(np.abs(X_query_chunk[:, None, :] - X_train_chunk[None, :, :]), axis=2)
+        # Cache-friendly L1 distance over (query_chunk, train_chunk) avoiding 3D allocations
+        out = np.zeros((X_query_chunk.shape[0], X_train_chunk.shape[0]), dtype=np.float64)
+        for j in range(X_query_chunk.shape[1]):
+            out += np.abs(X_query_chunk[:, j : j + 1] - X_train_chunk[:, j : j + 1].T)
+        return out
 
     def _k_nearest_for_chunk(self, X_query_chunk: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
         """Return (top_k_distances, top_k_indices) using deterministic index tie-breaking."""
@@ -134,41 +137,65 @@ class KNNClassifier:
 
         return best_dists, best_indices
 
-    def predict_proba(self, X: pd.DataFrame | ArrayLike) -> np.ndarray:
-        """Predict positive-class probabilities using uniform or distance-weighted KNN voting."""
+    def kneighbors(self, X: pd.DataFrame | ArrayLike) -> tuple[np.ndarray, np.ndarray]:
+        """Return exact (distances, train_indices) for the K nearest training samples."""
         if not self.is_fitted_:
-            raise NotFittedError("KNNClassifier must be fitted before predict_proba.")
-        assert self.y_train_ is not None
+            raise NotFittedError("KNNClassifier must be fitted before kneighbors.")
         X_arr, _ = _coerce_feature_matrix(
             X,
             expected_feature_names=self.feature_names_in_ if isinstance(X, pd.DataFrame) else None,
             expected_n_features=self.n_features_in_,
         )
-
         n_q = X_arr.shape[0]
-        probs = np.empty(n_q, dtype=np.float64)
-
+        all_dists = np.empty((n_q, self.n_neighbors), dtype=np.float64)
+        all_indices = np.empty((n_q, self.n_neighbors), dtype=np.int64)
         for start in range(0, n_q, self.chunk_size):
             end = min(n_q, start + self.chunk_size)
-            dists, indices = self._k_nearest_for_chunk(X_arr[start:end])
-            neighbor_labels = self.y_train_[indices].astype(np.float64)
+            d_c, i_c = self._k_nearest_for_chunk(X_arr[start:end])
+            all_dists[start:end] = d_c
+            all_indices[start:end] = i_c
+        return all_dists, all_indices
 
-            if self.weights == "uniform":
-                probs[start:end] = np.mean(neighbor_labels, axis=1)
+    def predict_proba_from_neighbors(
+        self,
+        dists: np.ndarray,
+        indices: np.ndarray,
+        *,
+        n_neighbors: int | None = None,
+        weights: str | None = None,
+    ) -> np.ndarray:
+        """Predict positive-class probabilities from precomputed sorted neighbor slices."""
+        if not self.is_fitted_:
+            raise NotFittedError("KNNClassifier must be fitted before prediction.")
+        assert self.y_train_ is not None
+        k_use = self.n_neighbors if n_neighbors is None else int(n_neighbors)
+        w_use = self.weights if weights is None else str(weights)
+        if k_use < 1 or k_use > indices.shape[1]:
+            raise ValueError(f"n_neighbors ({k_use}) must lie in [1, {indices.shape[1]}].")
+        if w_use not in ("uniform", "distance"):
+            raise ValueError("weights must be 'uniform' or 'distance'.")
+
+        d_sub = dists[:, :k_use]
+        neighbor_labels = self.y_train_[indices[:, :k_use]].astype(np.float64)
+        if w_use == "uniform":
+            return np.mean(neighbor_labels, axis=1)
+
+        probs = np.empty(len(d_sub), dtype=np.float64)
+        for row in range(len(d_sub)):
+            d_row = d_sub[row]
+            y_row = neighbor_labels[row]
+            zero_mask = d_row == 0.0
+            if zero_mask.any():
+                probs[row] = float(np.mean(y_row[zero_mask]))
             else:
-                chunk_probs = np.empty(end - start, dtype=np.float64)
-                for row in range(end - start):
-                    d_row = dists[row]
-                    y_row = neighbor_labels[row]
-                    zero_mask = d_row == 0.0
-                    if zero_mask.any():
-                        chunk_probs[row] = float(np.mean(y_row[zero_mask]))
-                    else:
-                        inv_d = 1.0 / d_row
-                        chunk_probs[row] = float(np.sum(inv_d * y_row) / np.sum(inv_d))
-                probs[start:end] = chunk_probs
-
+                inv_d = 1.0 / d_row
+                probs[row] = float(np.sum(inv_d * y_row) / np.sum(inv_d))
         return probs
+
+    def predict_proba(self, X: pd.DataFrame | ArrayLike) -> np.ndarray:
+        """Predict positive-class probabilities using uniform or distance-weighted KNN voting."""
+        dists, indices = self.kneighbors(X)
+        return self.predict_proba_from_neighbors(dists, indices)
 
     def predict(
         self, X: pd.DataFrame | ArrayLike, *, threshold: float | None = None
