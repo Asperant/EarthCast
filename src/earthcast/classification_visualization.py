@@ -85,12 +85,20 @@ def plot_01_class_distribution(class_dist: dict[str, Any], out_path: Path) -> No
     pos_counts = [splits[k]["positive_count"] for k in names]
     prevs = [100.0 * splits[k]["positive_prevalence"] for k in names]
 
+    label_map = {
+        "train_2015_2022": "Train\n(2015–2022)",
+        "dev_2023": "Dev\n(2023)",
+        "eval_2024": "Eval\n(2024)",
+        "validation_2023_2024_combined": "Val Combined\n(2023–2024)",
+    }
+    tick_names = [label_map.get(s, s.replace("_", " ").title()) for s in names]
+
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11.5, 4.5))
     x = np.arange(len(names))
     w = 0.36
     b1 = ax1.bar(x - w / 2, neg_counts, width=w, color=COLORS["slate"], label="No Rain (0)")
     b2 = ax1.bar(x + w / 2, pos_counts, width=w, color=COLORS["blue"], label="Rain >= 1.0 mm (1)")
-    ax1.set_xticks(x, [s.replace("_", " ").title() for s in names])
+    ax1.set_xticks(x, tick_names)
     ax1.set_ylabel("Hourly Forecast Origins")
     ax1.set_title("Sample Counts Across Chronological Splits")
     ax1.legend()
@@ -106,8 +114,13 @@ def plot_01_class_distribution(class_dist: dict[str, Any], out_path: Path) -> No
                 fontsize=8,
             )
 
-    bars_p = ax2.bar(x, prevs, width=0.5, color=[COLORS["navy"], COLORS["teal"], COLORS["orange"]][: len(x)])
-    ax2.set_xticks(x, [s.replace("_", " ").title() for s in names])
+    bars_p = ax2.bar(
+        x,
+        prevs,
+        width=0.5,
+        color=[COLORS["navy"], COLORS["teal"], COLORS["orange"], COLORS["slate"]][: len(x)],
+    )
+    ax2.set_xticks(x, tick_names)
     ax2.set_ylabel("Rain Event Prevalence (%)")
     ax2.set_ylim(0, max(prevs + [20.0]) * 1.25)
     ax2.set_title("24h Rain Event Prevalence (Target >= 1.0 mm)")
@@ -515,26 +528,27 @@ def plot_18_classification_model_leaderboard(leaderboard_2024: pd.DataFrame, out
     y = np.arange(len(df))
     h = 0.26
 
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12.5, max(5.2, 0.42 * len(df))), sharey=True)
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(13.2, max(5.6, 0.42 * len(df))), sharey=True)
     ax1.barh(y - h, df["roc_auc"].fillna(0.0), height=h, color=COLORS["navy"], label="ROC-AUC")
     ax1.barh(y, df["pr_auc"].fillna(0.0), height=h, color=COLORS["teal"], label="PR-AUC")
     ax1.barh(y + h, df["f1"].fillna(0.0), height=h, color=COLORS["orange"], label="F1 Score")
     ax1.set_yticks(y, df["display_name"], fontsize=8.5)
     ax1.set_xlim(0.0, 1.02)
     ax1.set_xlabel("Higher is Better (0 = N/A for label-only baselines)")
-    ax1.set_title("Frozen 2024 Classification Leaderboard: Discrimination & F1")
+    ax1.set_title("Discrimination & F1 (2024 Eval)")
     ax1.legend(loc="lower right", fontsize=8)
 
     brier_vals = df["brier_score"].fillna(0.0).to_numpy()
     ax2.barh(y, brier_vals, height=0.55, color=COLORS["purple"])
     ax2.set_xlabel("Brier Score (Lower is Better; 0 = Perfect)")
-    ax2.set_title("Frozen 2024 Probabilistic Accuracy (Brier Score)")
+    ax2.set_title("Probabilistic Accuracy: Brier Score (2024)")
     for idx, val in enumerate(df["brier_score"]):
         if pd.notna(val):
             ax2.text(val + 0.003, idx, f"{val:.4f}", va="center", fontsize=8)
         else:
             ax2.text(0.005, idx, "N/A (non-probabilistic)", va="center", fontsize=7.5, color=COLORS["slate"])
     ax2.set_xlim(0.0, max(float(np.nanmax(brier_vals)) * 1.25, 0.3))
+    fig.suptitle("Frozen 2024 Classification Model Leaderboard", fontsize=13, fontweight="bold", y=1.01)
     _save(fig, out_path)
 
 
