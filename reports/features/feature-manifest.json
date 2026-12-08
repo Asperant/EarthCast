@@ -1,0 +1,1180 @@
+{
+  "target": {
+    "name": "target_temperature_24h",
+    "source_variable": "temperature_2m",
+    "units": "°C",
+    "forecast_horizon_hours": 24,
+    "alignment": "Exact UTC timestamp lookup at forecast_origin + horizon."
+  },
+  "configuration": {
+    "horizon_hours": 24,
+    "temperature_lags": [
+      1,
+      3,
+      6,
+      12,
+      24,
+      48,
+      72,
+      168
+    ],
+    "weather_lags": [
+      1,
+      6,
+      24,
+      72,
+      168
+    ],
+    "wind_direction_lags": [
+      1,
+      6,
+      24
+    ],
+    "temperature_rolling_windows": [
+      3,
+      6,
+      12,
+      24,
+      72,
+      168
+    ],
+    "precipitation_rolling_windows": [
+      3,
+      6,
+      12,
+      24,
+      72,
+      168
+    ],
+    "trend_intervals": [
+      3,
+      6,
+      24
+    ]
+  },
+  "maximum_historical_context_hours": 168,
+  "feature_count": 140,
+  "features": [
+    {
+      "feature_name": "temperature_2m",
+      "source_variable": "temperature_2m",
+      "transformation": "Current ERA5 value at t.",
+      "units": "°C",
+      "historical_context_hours": 0,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "relative_humidity_2m",
+      "source_variable": "relative_humidity_2m",
+      "transformation": "Current ERA5 value at t.",
+      "units": "%",
+      "historical_context_hours": 0,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "dew_point_2m",
+      "source_variable": "dew_point_2m",
+      "transformation": "Current ERA5 value at t.",
+      "units": "°C",
+      "historical_context_hours": 0,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "precipitation",
+      "source_variable": "precipitation",
+      "transformation": "Current value; preceding-hour accumulation/mean ending at t.",
+      "units": "mm",
+      "historical_context_hours": 0,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "surface_pressure",
+      "source_variable": "surface_pressure",
+      "transformation": "Current ERA5 value at t.",
+      "units": "hPa",
+      "historical_context_hours": 0,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "pressure_msl",
+      "source_variable": "pressure_msl",
+      "transformation": "Current ERA5 value at t.",
+      "units": "hPa",
+      "historical_context_hours": 0,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "wind_speed_10m",
+      "source_variable": "wind_speed_10m",
+      "transformation": "Current ERA5 value at t.",
+      "units": "km/h",
+      "historical_context_hours": 0,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "cloud_cover",
+      "source_variable": "cloud_cover",
+      "transformation": "Current ERA5 value at t.",
+      "units": "%",
+      "historical_context_hours": 0,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "shortwave_radiation",
+      "source_variable": "shortwave_radiation",
+      "transformation": "Current value; preceding-hour accumulation/mean ending at t.",
+      "units": "W/m²",
+      "historical_context_hours": 0,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "wind_direction_sin",
+      "source_variable": "wind_direction_10m",
+      "transformation": "Sine of direction in radians; set to zero for calm hours (wind speed = 0).",
+      "units": "1",
+      "historical_context_hours": 0,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "wind_direction_cos",
+      "source_variable": "wind_direction_10m",
+      "transformation": "Cosine of direction in radians; set to zero for calm hours (wind speed = 0).",
+      "units": "1",
+      "historical_context_hours": 0,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "temperature_2m_lag_1h",
+      "source_variable": "temperature_2m",
+      "transformation": "Value at exactly t-1 hours.",
+      "units": "°C",
+      "historical_context_hours": 1,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "temperature_2m_lag_3h",
+      "source_variable": "temperature_2m",
+      "transformation": "Value at exactly t-3 hours.",
+      "units": "°C",
+      "historical_context_hours": 3,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "temperature_2m_lag_6h",
+      "source_variable": "temperature_2m",
+      "transformation": "Value at exactly t-6 hours.",
+      "units": "°C",
+      "historical_context_hours": 6,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "temperature_2m_lag_12h",
+      "source_variable": "temperature_2m",
+      "transformation": "Value at exactly t-12 hours.",
+      "units": "°C",
+      "historical_context_hours": 12,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "temperature_2m_lag_24h",
+      "source_variable": "temperature_2m",
+      "transformation": "Value at exactly t-24 hours.",
+      "units": "°C",
+      "historical_context_hours": 24,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "temperature_2m_lag_48h",
+      "source_variable": "temperature_2m",
+      "transformation": "Value at exactly t-48 hours.",
+      "units": "°C",
+      "historical_context_hours": 48,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "temperature_2m_lag_72h",
+      "source_variable": "temperature_2m",
+      "transformation": "Value at exactly t-72 hours.",
+      "units": "°C",
+      "historical_context_hours": 72,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "temperature_2m_lag_168h",
+      "source_variable": "temperature_2m",
+      "transformation": "Value at exactly t-168 hours.",
+      "units": "°C",
+      "historical_context_hours": 168,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "relative_humidity_2m_lag_1h",
+      "source_variable": "relative_humidity_2m",
+      "transformation": "Value at exactly t-1 hours.",
+      "units": "%",
+      "historical_context_hours": 1,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "relative_humidity_2m_lag_6h",
+      "source_variable": "relative_humidity_2m",
+      "transformation": "Value at exactly t-6 hours.",
+      "units": "%",
+      "historical_context_hours": 6,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "relative_humidity_2m_lag_24h",
+      "source_variable": "relative_humidity_2m",
+      "transformation": "Value at exactly t-24 hours.",
+      "units": "%",
+      "historical_context_hours": 24,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "relative_humidity_2m_lag_72h",
+      "source_variable": "relative_humidity_2m",
+      "transformation": "Value at exactly t-72 hours.",
+      "units": "%",
+      "historical_context_hours": 72,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "relative_humidity_2m_lag_168h",
+      "source_variable": "relative_humidity_2m",
+      "transformation": "Value at exactly t-168 hours.",
+      "units": "%",
+      "historical_context_hours": 168,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "dew_point_2m_lag_1h",
+      "source_variable": "dew_point_2m",
+      "transformation": "Value at exactly t-1 hours.",
+      "units": "°C",
+      "historical_context_hours": 1,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "dew_point_2m_lag_6h",
+      "source_variable": "dew_point_2m",
+      "transformation": "Value at exactly t-6 hours.",
+      "units": "°C",
+      "historical_context_hours": 6,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "dew_point_2m_lag_24h",
+      "source_variable": "dew_point_2m",
+      "transformation": "Value at exactly t-24 hours.",
+      "units": "°C",
+      "historical_context_hours": 24,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "dew_point_2m_lag_72h",
+      "source_variable": "dew_point_2m",
+      "transformation": "Value at exactly t-72 hours.",
+      "units": "°C",
+      "historical_context_hours": 72,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "dew_point_2m_lag_168h",
+      "source_variable": "dew_point_2m",
+      "transformation": "Value at exactly t-168 hours.",
+      "units": "°C",
+      "historical_context_hours": 168,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "surface_pressure_lag_1h",
+      "source_variable": "surface_pressure",
+      "transformation": "Value at exactly t-1 hours.",
+      "units": "hPa",
+      "historical_context_hours": 1,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "surface_pressure_lag_6h",
+      "source_variable": "surface_pressure",
+      "transformation": "Value at exactly t-6 hours.",
+      "units": "hPa",
+      "historical_context_hours": 6,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "surface_pressure_lag_24h",
+      "source_variable": "surface_pressure",
+      "transformation": "Value at exactly t-24 hours.",
+      "units": "hPa",
+      "historical_context_hours": 24,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "surface_pressure_lag_72h",
+      "source_variable": "surface_pressure",
+      "transformation": "Value at exactly t-72 hours.",
+      "units": "hPa",
+      "historical_context_hours": 72,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "surface_pressure_lag_168h",
+      "source_variable": "surface_pressure",
+      "transformation": "Value at exactly t-168 hours.",
+      "units": "hPa",
+      "historical_context_hours": 168,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "pressure_msl_lag_1h",
+      "source_variable": "pressure_msl",
+      "transformation": "Value at exactly t-1 hours.",
+      "units": "hPa",
+      "historical_context_hours": 1,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "pressure_msl_lag_6h",
+      "source_variable": "pressure_msl",
+      "transformation": "Value at exactly t-6 hours.",
+      "units": "hPa",
+      "historical_context_hours": 6,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "pressure_msl_lag_24h",
+      "source_variable": "pressure_msl",
+      "transformation": "Value at exactly t-24 hours.",
+      "units": "hPa",
+      "historical_context_hours": 24,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "pressure_msl_lag_72h",
+      "source_variable": "pressure_msl",
+      "transformation": "Value at exactly t-72 hours.",
+      "units": "hPa",
+      "historical_context_hours": 72,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "pressure_msl_lag_168h",
+      "source_variable": "pressure_msl",
+      "transformation": "Value at exactly t-168 hours.",
+      "units": "hPa",
+      "historical_context_hours": 168,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "wind_speed_10m_lag_1h",
+      "source_variable": "wind_speed_10m",
+      "transformation": "Value at exactly t-1 hours.",
+      "units": "km/h",
+      "historical_context_hours": 1,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "wind_speed_10m_lag_6h",
+      "source_variable": "wind_speed_10m",
+      "transformation": "Value at exactly t-6 hours.",
+      "units": "km/h",
+      "historical_context_hours": 6,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "wind_speed_10m_lag_24h",
+      "source_variable": "wind_speed_10m",
+      "transformation": "Value at exactly t-24 hours.",
+      "units": "km/h",
+      "historical_context_hours": 24,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "wind_speed_10m_lag_72h",
+      "source_variable": "wind_speed_10m",
+      "transformation": "Value at exactly t-72 hours.",
+      "units": "km/h",
+      "historical_context_hours": 72,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "wind_speed_10m_lag_168h",
+      "source_variable": "wind_speed_10m",
+      "transformation": "Value at exactly t-168 hours.",
+      "units": "km/h",
+      "historical_context_hours": 168,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "precipitation_lag_1h",
+      "source_variable": "precipitation",
+      "transformation": "Value at exactly t-1 hours.",
+      "units": "mm",
+      "historical_context_hours": 1,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "precipitation_lag_6h",
+      "source_variable": "precipitation",
+      "transformation": "Value at exactly t-6 hours.",
+      "units": "mm",
+      "historical_context_hours": 6,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "precipitation_lag_24h",
+      "source_variable": "precipitation",
+      "transformation": "Value at exactly t-24 hours.",
+      "units": "mm",
+      "historical_context_hours": 24,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "precipitation_lag_72h",
+      "source_variable": "precipitation",
+      "transformation": "Value at exactly t-72 hours.",
+      "units": "mm",
+      "historical_context_hours": 72,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "precipitation_lag_168h",
+      "source_variable": "precipitation",
+      "transformation": "Value at exactly t-168 hours.",
+      "units": "mm",
+      "historical_context_hours": 168,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "cloud_cover_lag_1h",
+      "source_variable": "cloud_cover",
+      "transformation": "Value at exactly t-1 hours.",
+      "units": "%",
+      "historical_context_hours": 1,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "cloud_cover_lag_6h",
+      "source_variable": "cloud_cover",
+      "transformation": "Value at exactly t-6 hours.",
+      "units": "%",
+      "historical_context_hours": 6,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "cloud_cover_lag_24h",
+      "source_variable": "cloud_cover",
+      "transformation": "Value at exactly t-24 hours.",
+      "units": "%",
+      "historical_context_hours": 24,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "cloud_cover_lag_72h",
+      "source_variable": "cloud_cover",
+      "transformation": "Value at exactly t-72 hours.",
+      "units": "%",
+      "historical_context_hours": 72,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "cloud_cover_lag_168h",
+      "source_variable": "cloud_cover",
+      "transformation": "Value at exactly t-168 hours.",
+      "units": "%",
+      "historical_context_hours": 168,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "wind_direction_sin_lag_1h",
+      "source_variable": "wind_direction_10m",
+      "transformation": "Wind direction vector component at exactly t-1 hours.",
+      "units": "1",
+      "historical_context_hours": 1,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "wind_direction_sin_lag_6h",
+      "source_variable": "wind_direction_10m",
+      "transformation": "Wind direction vector component at exactly t-6 hours.",
+      "units": "1",
+      "historical_context_hours": 6,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "wind_direction_sin_lag_24h",
+      "source_variable": "wind_direction_10m",
+      "transformation": "Wind direction vector component at exactly t-24 hours.",
+      "units": "1",
+      "historical_context_hours": 24,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "wind_direction_cos_lag_1h",
+      "source_variable": "wind_direction_10m",
+      "transformation": "Wind direction vector component at exactly t-1 hours.",
+      "units": "1",
+      "historical_context_hours": 1,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "wind_direction_cos_lag_6h",
+      "source_variable": "wind_direction_10m",
+      "transformation": "Wind direction vector component at exactly t-6 hours.",
+      "units": "1",
+      "historical_context_hours": 6,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "wind_direction_cos_lag_24h",
+      "source_variable": "wind_direction_10m",
+      "transformation": "Wind direction vector component at exactly t-24 hours.",
+      "units": "1",
+      "historical_context_hours": 24,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "temperature_2m_rolling_mean_3h",
+      "source_variable": "temperature_2m",
+      "transformation": "Right-aligned trailing 3 observations through t; mean.",
+      "units": "°C",
+      "historical_context_hours": 2,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "temperature_2m_rolling_std_3h",
+      "source_variable": "temperature_2m",
+      "transformation": "Right-aligned trailing 3 observations through t; std.",
+      "units": "°C",
+      "historical_context_hours": 2,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "temperature_2m_rolling_min_3h",
+      "source_variable": "temperature_2m",
+      "transformation": "Right-aligned trailing 3 observations through t; min.",
+      "units": "°C",
+      "historical_context_hours": 2,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "temperature_2m_rolling_max_3h",
+      "source_variable": "temperature_2m",
+      "transformation": "Right-aligned trailing 3 observations through t; max.",
+      "units": "°C",
+      "historical_context_hours": 2,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "temperature_2m_rolling_mean_6h",
+      "source_variable": "temperature_2m",
+      "transformation": "Right-aligned trailing 6 observations through t; mean.",
+      "units": "°C",
+      "historical_context_hours": 5,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "temperature_2m_rolling_std_6h",
+      "source_variable": "temperature_2m",
+      "transformation": "Right-aligned trailing 6 observations through t; std.",
+      "units": "°C",
+      "historical_context_hours": 5,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "temperature_2m_rolling_min_6h",
+      "source_variable": "temperature_2m",
+      "transformation": "Right-aligned trailing 6 observations through t; min.",
+      "units": "°C",
+      "historical_context_hours": 5,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "temperature_2m_rolling_max_6h",
+      "source_variable": "temperature_2m",
+      "transformation": "Right-aligned trailing 6 observations through t; max.",
+      "units": "°C",
+      "historical_context_hours": 5,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "temperature_2m_rolling_mean_12h",
+      "source_variable": "temperature_2m",
+      "transformation": "Right-aligned trailing 12 observations through t; mean.",
+      "units": "°C",
+      "historical_context_hours": 11,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "temperature_2m_rolling_std_12h",
+      "source_variable": "temperature_2m",
+      "transformation": "Right-aligned trailing 12 observations through t; std.",
+      "units": "°C",
+      "historical_context_hours": 11,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "temperature_2m_rolling_min_12h",
+      "source_variable": "temperature_2m",
+      "transformation": "Right-aligned trailing 12 observations through t; min.",
+      "units": "°C",
+      "historical_context_hours": 11,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "temperature_2m_rolling_max_12h",
+      "source_variable": "temperature_2m",
+      "transformation": "Right-aligned trailing 12 observations through t; max.",
+      "units": "°C",
+      "historical_context_hours": 11,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "temperature_2m_rolling_mean_24h",
+      "source_variable": "temperature_2m",
+      "transformation": "Right-aligned trailing 24 observations through t; mean.",
+      "units": "°C",
+      "historical_context_hours": 23,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "temperature_2m_rolling_std_24h",
+      "source_variable": "temperature_2m",
+      "transformation": "Right-aligned trailing 24 observations through t; std.",
+      "units": "°C",
+      "historical_context_hours": 23,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "temperature_2m_rolling_min_24h",
+      "source_variable": "temperature_2m",
+      "transformation": "Right-aligned trailing 24 observations through t; min.",
+      "units": "°C",
+      "historical_context_hours": 23,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "temperature_2m_rolling_max_24h",
+      "source_variable": "temperature_2m",
+      "transformation": "Right-aligned trailing 24 observations through t; max.",
+      "units": "°C",
+      "historical_context_hours": 23,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "temperature_2m_rolling_mean_72h",
+      "source_variable": "temperature_2m",
+      "transformation": "Right-aligned trailing 72 observations through t; mean.",
+      "units": "°C",
+      "historical_context_hours": 71,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "temperature_2m_rolling_std_72h",
+      "source_variable": "temperature_2m",
+      "transformation": "Right-aligned trailing 72 observations through t; std.",
+      "units": "°C",
+      "historical_context_hours": 71,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "temperature_2m_rolling_min_72h",
+      "source_variable": "temperature_2m",
+      "transformation": "Right-aligned trailing 72 observations through t; min.",
+      "units": "°C",
+      "historical_context_hours": 71,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "temperature_2m_rolling_max_72h",
+      "source_variable": "temperature_2m",
+      "transformation": "Right-aligned trailing 72 observations through t; max.",
+      "units": "°C",
+      "historical_context_hours": 71,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "temperature_2m_rolling_mean_168h",
+      "source_variable": "temperature_2m",
+      "transformation": "Right-aligned trailing 168 observations through t; mean.",
+      "units": "°C",
+      "historical_context_hours": 167,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "temperature_2m_rolling_std_168h",
+      "source_variable": "temperature_2m",
+      "transformation": "Right-aligned trailing 168 observations through t; std.",
+      "units": "°C",
+      "historical_context_hours": 167,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "temperature_2m_rolling_min_168h",
+      "source_variable": "temperature_2m",
+      "transformation": "Right-aligned trailing 168 observations through t; min.",
+      "units": "°C",
+      "historical_context_hours": 167,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "temperature_2m_rolling_max_168h",
+      "source_variable": "temperature_2m",
+      "transformation": "Right-aligned trailing 168 observations through t; max.",
+      "units": "°C",
+      "historical_context_hours": 167,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "relative_humidity_2m_rolling_mean_24h",
+      "source_variable": "relative_humidity_2m",
+      "transformation": "Right-aligned trailing 24 observations through t; mean.",
+      "units": "%",
+      "historical_context_hours": 23,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "relative_humidity_2m_rolling_std_24h",
+      "source_variable": "relative_humidity_2m",
+      "transformation": "Right-aligned trailing 24 observations through t; std.",
+      "units": "%",
+      "historical_context_hours": 23,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "relative_humidity_2m_rolling_mean_168h",
+      "source_variable": "relative_humidity_2m",
+      "transformation": "Right-aligned trailing 168 observations through t; mean.",
+      "units": "%",
+      "historical_context_hours": 167,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "relative_humidity_2m_rolling_std_168h",
+      "source_variable": "relative_humidity_2m",
+      "transformation": "Right-aligned trailing 168 observations through t; std.",
+      "units": "%",
+      "historical_context_hours": 167,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "dew_point_2m_rolling_mean_24h",
+      "source_variable": "dew_point_2m",
+      "transformation": "Right-aligned trailing 24 observations through t; mean.",
+      "units": "°C",
+      "historical_context_hours": 23,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "dew_point_2m_rolling_std_24h",
+      "source_variable": "dew_point_2m",
+      "transformation": "Right-aligned trailing 24 observations through t; std.",
+      "units": "°C",
+      "historical_context_hours": 23,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "dew_point_2m_rolling_mean_168h",
+      "source_variable": "dew_point_2m",
+      "transformation": "Right-aligned trailing 168 observations through t; mean.",
+      "units": "°C",
+      "historical_context_hours": 167,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "dew_point_2m_rolling_std_168h",
+      "source_variable": "dew_point_2m",
+      "transformation": "Right-aligned trailing 168 observations through t; std.",
+      "units": "°C",
+      "historical_context_hours": 167,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "surface_pressure_rolling_mean_24h",
+      "source_variable": "surface_pressure",
+      "transformation": "Right-aligned trailing 24 observations through t; mean.",
+      "units": "hPa",
+      "historical_context_hours": 23,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "surface_pressure_rolling_std_24h",
+      "source_variable": "surface_pressure",
+      "transformation": "Right-aligned trailing 24 observations through t; std.",
+      "units": "hPa",
+      "historical_context_hours": 23,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "surface_pressure_rolling_mean_168h",
+      "source_variable": "surface_pressure",
+      "transformation": "Right-aligned trailing 168 observations through t; mean.",
+      "units": "hPa",
+      "historical_context_hours": 167,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "surface_pressure_rolling_std_168h",
+      "source_variable": "surface_pressure",
+      "transformation": "Right-aligned trailing 168 observations through t; std.",
+      "units": "hPa",
+      "historical_context_hours": 167,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "pressure_msl_rolling_mean_24h",
+      "source_variable": "pressure_msl",
+      "transformation": "Right-aligned trailing 24 observations through t; mean.",
+      "units": "hPa",
+      "historical_context_hours": 23,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "pressure_msl_rolling_std_24h",
+      "source_variable": "pressure_msl",
+      "transformation": "Right-aligned trailing 24 observations through t; std.",
+      "units": "hPa",
+      "historical_context_hours": 23,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "pressure_msl_rolling_mean_168h",
+      "source_variable": "pressure_msl",
+      "transformation": "Right-aligned trailing 168 observations through t; mean.",
+      "units": "hPa",
+      "historical_context_hours": 167,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "pressure_msl_rolling_std_168h",
+      "source_variable": "pressure_msl",
+      "transformation": "Right-aligned trailing 168 observations through t; std.",
+      "units": "hPa",
+      "historical_context_hours": 167,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "wind_speed_10m_rolling_mean_24h",
+      "source_variable": "wind_speed_10m",
+      "transformation": "Right-aligned trailing 24 observations through t; mean.",
+      "units": "km/h",
+      "historical_context_hours": 23,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "wind_speed_10m_rolling_std_24h",
+      "source_variable": "wind_speed_10m",
+      "transformation": "Right-aligned trailing 24 observations through t; std.",
+      "units": "km/h",
+      "historical_context_hours": 23,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "wind_speed_10m_rolling_max_24h",
+      "source_variable": "wind_speed_10m",
+      "transformation": "Right-aligned trailing 24 observations through t; max.",
+      "units": "km/h",
+      "historical_context_hours": 23,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "wind_speed_10m_rolling_mean_168h",
+      "source_variable": "wind_speed_10m",
+      "transformation": "Right-aligned trailing 168 observations through t; mean.",
+      "units": "km/h",
+      "historical_context_hours": 167,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "wind_speed_10m_rolling_std_168h",
+      "source_variable": "wind_speed_10m",
+      "transformation": "Right-aligned trailing 168 observations through t; std.",
+      "units": "km/h",
+      "historical_context_hours": 167,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "wind_speed_10m_rolling_max_168h",
+      "source_variable": "wind_speed_10m",
+      "transformation": "Right-aligned trailing 168 observations through t; max.",
+      "units": "km/h",
+      "historical_context_hours": 167,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "precipitation_rolling_sum_3h",
+      "source_variable": "precipitation",
+      "transformation": "Sum of preceding-hour totals at timestamps t-2 through t.",
+      "units": "mm",
+      "historical_context_hours": 2,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "precipitation_rolling_sum_6h",
+      "source_variable": "precipitation",
+      "transformation": "Sum of preceding-hour totals at timestamps t-5 through t.",
+      "units": "mm",
+      "historical_context_hours": 5,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "precipitation_rolling_sum_12h",
+      "source_variable": "precipitation",
+      "transformation": "Sum of preceding-hour totals at timestamps t-11 through t.",
+      "units": "mm",
+      "historical_context_hours": 11,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "precipitation_rolling_sum_24h",
+      "source_variable": "precipitation",
+      "transformation": "Sum of preceding-hour totals at timestamps t-23 through t.",
+      "units": "mm",
+      "historical_context_hours": 23,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "precipitation_rolling_sum_72h",
+      "source_variable": "precipitation",
+      "transformation": "Sum of preceding-hour totals at timestamps t-71 through t.",
+      "units": "mm",
+      "historical_context_hours": 71,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "precipitation_rolling_sum_168h",
+      "source_variable": "precipitation",
+      "transformation": "Sum of preceding-hour totals at timestamps t-167 through t.",
+      "units": "mm",
+      "historical_context_hours": 167,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "cloud_cover_rolling_mean_24h",
+      "source_variable": "cloud_cover",
+      "transformation": "Right-aligned trailing 24 observations through t; mean.",
+      "units": "%",
+      "historical_context_hours": 23,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "cloud_cover_rolling_mean_168h",
+      "source_variable": "cloud_cover",
+      "transformation": "Right-aligned trailing 168 observations through t; mean.",
+      "units": "%",
+      "historical_context_hours": 167,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "shortwave_radiation_rolling_mean_24h",
+      "source_variable": "shortwave_radiation",
+      "transformation": "Right-aligned trailing 24 observations through t; mean.",
+      "units": "W/m²",
+      "historical_context_hours": 23,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "temperature_change_3h",
+      "source_variable": "temperature_2m",
+      "transformation": "Temperature at t minus temperature at t-3 hours.",
+      "units": "°C",
+      "historical_context_hours": 3,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "surface_pressure_change_3h",
+      "source_variable": "surface_pressure",
+      "transformation": "Pressure at t minus pressure at t-3 hours.",
+      "units": "hPa",
+      "historical_context_hours": 3,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "pressure_msl_change_3h",
+      "source_variable": "pressure_msl",
+      "transformation": "Pressure at t minus pressure at t-3 hours.",
+      "units": "hPa",
+      "historical_context_hours": 3,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "temperature_change_6h",
+      "source_variable": "temperature_2m",
+      "transformation": "Temperature at t minus temperature at t-6 hours.",
+      "units": "°C",
+      "historical_context_hours": 6,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "surface_pressure_change_6h",
+      "source_variable": "surface_pressure",
+      "transformation": "Pressure at t minus pressure at t-6 hours.",
+      "units": "hPa",
+      "historical_context_hours": 6,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "pressure_msl_change_6h",
+      "source_variable": "pressure_msl",
+      "transformation": "Pressure at t minus pressure at t-6 hours.",
+      "units": "hPa",
+      "historical_context_hours": 6,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "temperature_change_24h",
+      "source_variable": "temperature_2m",
+      "transformation": "Temperature at t minus temperature at t-24 hours.",
+      "units": "°C",
+      "historical_context_hours": 24,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "surface_pressure_change_24h",
+      "source_variable": "surface_pressure",
+      "transformation": "Pressure at t minus pressure at t-24 hours.",
+      "units": "hPa",
+      "historical_context_hours": 24,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "pressure_msl_change_24h",
+      "source_variable": "pressure_msl",
+      "transformation": "Pressure at t minus pressure at t-24 hours.",
+      "units": "hPa",
+      "historical_context_hours": 24,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "hour_of_day",
+      "source_variable": "forecast_origin",
+      "transformation": "Calendar value derived from UTC forecast origin.",
+      "units": "hour (UTC)",
+      "historical_context_hours": 0,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "day_of_week",
+      "source_variable": "forecast_origin",
+      "transformation": "Calendar value derived from UTC forecast origin.",
+      "units": "day (Monday=0)",
+      "historical_context_hours": 0,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "day_of_year",
+      "source_variable": "forecast_origin",
+      "transformation": "Calendar value derived from UTC forecast origin.",
+      "units": "day",
+      "historical_context_hours": 0,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "month",
+      "source_variable": "forecast_origin",
+      "transformation": "Calendar value derived from UTC forecast origin.",
+      "units": "month",
+      "historical_context_hours": 0,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "hour_of_day_sin",
+      "source_variable": "forecast_origin",
+      "transformation": "Sine cyclic encoding with period 24.",
+      "units": "1",
+      "historical_context_hours": 0,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "hour_of_day_cos",
+      "source_variable": "forecast_origin",
+      "transformation": "Cosine cyclic encoding with period 24.",
+      "units": "1",
+      "historical_context_hours": 0,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "day_of_week_sin",
+      "source_variable": "forecast_origin",
+      "transformation": "Sine cyclic encoding with period 7.",
+      "units": "1",
+      "historical_context_hours": 0,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "day_of_week_cos",
+      "source_variable": "forecast_origin",
+      "transformation": "Cosine cyclic encoding with period 7.",
+      "units": "1",
+      "historical_context_hours": 0,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "month_sin",
+      "source_variable": "forecast_origin",
+      "transformation": "Sine cyclic encoding with period 12.",
+      "units": "1",
+      "historical_context_hours": 0,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "month_cos",
+      "source_variable": "forecast_origin",
+      "transformation": "Cosine cyclic encoding with period 12.",
+      "units": "1",
+      "historical_context_hours": 0,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "day_of_year_sin",
+      "source_variable": "forecast_origin",
+      "transformation": "Sine annual cycle using 365 or 366 days for each UTC calendar year.",
+      "units": "1",
+      "historical_context_hours": 0,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "day_of_year_cos",
+      "source_variable": "forecast_origin",
+      "transformation": "Cosine annual cycle using 365 or 366 days for each UTC calendar year.",
+      "units": "1",
+      "historical_context_hours": 0,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "season_winter",
+      "source_variable": "forecast_origin",
+      "transformation": "One-hot indicator for meteorological winter.",
+      "units": "0/1",
+      "historical_context_hours": 0,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "season_spring",
+      "source_variable": "forecast_origin",
+      "transformation": "One-hot indicator for meteorological spring.",
+      "units": "0/1",
+      "historical_context_hours": 0,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "season_summer",
+      "source_variable": "forecast_origin",
+      "transformation": "One-hot indicator for meteorological summer.",
+      "units": "0/1",
+      "historical_context_hours": 0,
+      "forecast_time_availability": "At or before forecast origin t."
+    },
+    {
+      "feature_name": "season_autumn",
+      "source_variable": "forecast_origin",
+      "transformation": "One-hot indicator for meteorological autumn.",
+      "units": "0/1",
+      "historical_context_hours": 0,
+      "forecast_time_availability": "At or before forecast origin t."
+    }
+  ],
+  "fitting_policy": "No scaling, imputation, or other dataset-fitted transform is applied."
+}

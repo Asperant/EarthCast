@@ -11,5 +11,7 @@ dist/
 # Downloaded source data and generated datasets
 data/raw/
 data/processed/
+data/prepared/
+data/derived/
 
 .DS_Store

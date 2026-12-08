@@ -1,0 +1,70 @@
+{
+  "status": "passed",
+  "source_rows": 96432,
+  "feature_count": 140,
+  "partition_validation": {
+    "train": {
+      "status": "passed",
+      "record_count": 69936,
+      "shape": [
+        69936,
+        143
+      ],
+      "feature_count": 140,
+      "missing_values": 0,
+      "infinite_values": 0,
+      "duplicate_forecast_origins": 0,
+      "target_horizon_hours": 24,
+      "target_timestamps_exact": true
+    },
+    "validation": {
+      "status": "passed",
+      "record_count": 17520,
+      "shape": [
+        17520,
+        143
+      ],
+      "feature_count": 140,
+      "missing_values": 0,
+      "infinite_values": 0,
+      "duplicate_forecast_origins": 0,
+      "target_horizon_hours": 24,
+      "target_timestamps_exact": true
+    },
+    "test": {
+      "status": "passed",
+      "record_count": 8736,
+      "shape": [
+        8736,
+        143
+      ],
+      "feature_count": 140,
+      "missing_values": 0,
+      "infinite_values": 0,
+      "duplicate_forecast_origins": 0,
+      "target_horizon_hours": 24,
+      "target_timestamps_exact": true
+    }
+  },
+  "feature_columns_numeric": true,
+  "feature_or_target_missing_values": 0,
+  "feature_or_target_infinite_values": 0,
+  "duplicate_forecast_origins": 0,
+  "target_horizon_hours": 24,
+  "target_timestamps_exact": true,
+  "all_targets_inside_assigned_split": true,
+  "source_data_modified": false,
+  "split_counts": {
+    "train": 69936,
+    "validation": 17520,
+    "test": 8736
+  },
+  "exclusions": {
+    "history_warmup": 168,
+    "train_target_crosses_validation": 24,
+    "validation_target_crosses_test": 24,
+    "target_unavailable_after_dataset_end": 24,
+    "outside_configured_splits": 0,
+    "total": 240
+  }
+}
