@@ -16,8 +16,9 @@
 | R2 | Hot Dry Clear Summer | 30.05% | 29.48% | 34.85% | 30.28 | 47.0 | 1007.4 | 10.0 | 0.006 |
 | R3 | Cool-Humid Cyclonic / Rainy | 13.77% | 14.73% | 12.95% | 14.27 | 81.8 | 1012.3 | 81.7 | 0.731 |
 
-- **Stability (`K=4`)**: Seed `42 vs 123` ARI = 1.0000, NMI = 1.0000; `2015–18` block vs full ARI = 0.9635.
+- **Stability (`K=4`)**: Seed `42 vs 123` ARI = 1.0000, NMI = 1.0000; `2015–18` block vs full ARI = 0.9635. The selected `K=4` model exhibits weak cluster separation (`Silhouette = 0.1300`), providing useful descriptive meteorological regimes rather than proof of four natural weather classes; DBSCAN density scans are consistent with a continuous feature distribution without proving an atmospheric manifold.
 - **1h Adjacent Transitions**: `69,935` valid 1h consecutive pairs (`0` boundary/gap jumps excluded).
+- **Regime-Stratified R2 Denominators (`eval_2024`)**: All-year `R2` contains `204 / 3,053` positive forecast origins (`LogReg 140F, t=0.50` all-year FNR = `94.12%`); JJA summer `R2` contains `107 / 2,167` positive forecast origins (overlapping 24-hour positive forecast origins are not independent rain events).
 
 ## 3. PCA Dimensionality Reduction (`U3_full_features`, 140 Features)
 
