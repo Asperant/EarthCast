@@ -1,0 +1,63 @@
+{
+  "task": "Task 04 \u2014 Optimization Engine and Regularized Linear Models",
+  "git_commit": "1f66758d0f57f34733ec33ad82f65e6ab6f5eb1e",
+  "horizon_hours": 24,
+  "target_column": "target_temperature_24h",
+  "seed": 42,
+  "seeds_tested": [
+    42,
+    123,
+    777
+  ],
+  "quick_mode": false,
+  "datasets": {
+    "train_path": "data/prepared/train_24h.parquet",
+    "train_sha256": "8108d9026abf47d18e50971b7455b225951d6d8ba7ba88cf228190ae40957f08",
+    "validation_path": "data/prepared/validation_24h.parquet",
+    "validation_sha256": "c41e3ad40dc67ca8c41a7c89b248bcb815afcf4d67ca2aadc2ab752d6018ab59",
+    "feature_manifest_path": "reports/features/feature-manifest.json",
+    "feature_manifest_sha256": "c0305b05e3bd6a96a029f403b9b5c2aec4953198a1fb81abd566db0786e1f80b",
+    "test_set_accessed": false
+  },
+  "grids": {
+    "learning_rate_grid": [
+      1e-05,
+      0.0001,
+      0.001,
+      0.01,
+      0.1
+    ],
+    "lambda_grid": [
+      1e-06,
+      1e-05,
+      0.0001,
+      0.001,
+      0.01,
+      0.1,
+      1.0,
+      10.0
+    ],
+    "batch_sizes": [
+      1,
+      32,
+      128,
+      512,
+      2048,
+      "full"
+    ]
+  },
+  "budgets": {
+    "full_epochs": 40,
+    "batch_gd_epochs": 80,
+    "sgd_max_examples": 69936,
+    "lasso_max_iter": 5000
+  },
+  "environment": {
+    "python": "3.10.12",
+    "platform": "Linux-6.8.0-149-generic-x86_64-with-glibc2.35",
+    "cpu_count": 12,
+    "numpy": "2.2.6",
+    "pandas": "2.3.3",
+    "scikit_learn": "1.7.2"
+  }
+}

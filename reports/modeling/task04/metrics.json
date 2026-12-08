@@ -1,0 +1,70 @@
+{
+  "best_task04_model": {
+    "model_label": "Task 04 Iterative OLS (Mini-Batch GD, Group E)",
+    "source_task": "Task 04",
+    "feature_group": "E_full_features",
+    "n_features": 140,
+    "status": "budget_exhausted",
+    "mae": 1.357726037973873,
+    "mse": 3.1445658793174527,
+    "rmse": 1.7732923840465376,
+    "r2": 0.956975599798101,
+    "mbe": -0.12508997426199273,
+    "skill_persistence": 0.23239849433395898,
+    "skill_climatology": 0.6793905750359341
+  },
+  "task03_references": {
+    "persistence": {
+      "n_samples": 17520,
+      "mae": 1.5329052511415524,
+      "mse": 4.096612442922374,
+      "rmse": 2.024009002678193,
+      "r2": 0.9439495625212888,
+      "mbe": 1.712328767123839e-05,
+      "skill_persistence": 0.0,
+      "skill_climatology": 0.5823230900441292
+    },
+    "climatology": {
+      "n_samples": 17520,
+      "mae": 2.4467371496927948,
+      "mse": 9.808089327598207,
+      "rmse": 3.131786922445109,
+      "r2": 0.865804318738536,
+      "mbe": -0.9167326188948828,
+      "skill_persistence": -1.3941950731862431,
+      "skill_climatology": 0.0
+    },
+    "ols_E_full_features": {
+      "n_samples": 17520,
+      "mae": 1.3605073322696295,
+      "mse": 3.159585766589248,
+      "rmse": 1.7775223673949219,
+      "r2": 0.9567700955518013,
+      "mbe": -0.1330117682675491,
+      "skill_persistence": 0.22873207787863992,
+      "skill_climatology": 0.6778591975402651
+    }
+  },
+  "reload_verification_max_abs_diff": {
+    "adam_E": 0.0,
+    "best_ridge_E": 0.0,
+    "best_lasso_E": 0.0
+  },
+  "generated_figures": [
+    "01_optimizer_convergence_by_epoch.png",
+    "02_optimizer_convergence_by_updates.png",
+    "03_optimizer_convergence_by_time.png",
+    "04_learning_rate_comparison.png",
+    "05_learning_rate_divergence.png",
+    "06_batch_size_comparison.png",
+    "07_gradient_norm_history.png",
+    "08_scaled_vs_unscaled_convergence.png",
+    "09_analytical_vs_iterative_solution.png",
+    "10_ridge_regularization_path.png",
+    "11_lasso_regularization_path.png",
+    "12_regularization_validation_error.png",
+    "13_coefficient_norm_comparison.png",
+    "14_lasso_feature_sparsity.png",
+    "15_task04_model_leaderboard.png"
+  ]
+}

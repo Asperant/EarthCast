@@ -1,0 +1,90 @@
+{
+  "all_passed": true,
+  "cases": [
+    {
+      "case": "unregularized_1d",
+      "n_samples": 25,
+      "n_features": 1,
+      "l2_lambda": 0.0,
+      "l1_lambda": 0.0,
+      "checked_elements": 2,
+      "excluded_nondifferentiable_elements": 0,
+      "max_abs_error": 2.4554716038238666e-08,
+      "max_rel_error": 1.0028977970899324e-08,
+      "passed": true
+    },
+    {
+      "case": "unregularized_5d",
+      "n_samples": 40,
+      "n_features": 5,
+      "l2_lambda": 0.0,
+      "l1_lambda": 0.0,
+      "checked_elements": 6,
+      "excluded_nondifferentiable_elements": 0,
+      "max_abs_error": 1.4286968053056626e-08,
+      "max_rel_error": 3.2555372987729517e-09,
+      "passed": true
+    },
+    {
+      "case": "unregularized_12d",
+      "n_samples": 50,
+      "n_features": 12,
+      "l2_lambda": 0.0,
+      "l1_lambda": 0.0,
+      "checked_elements": 13,
+      "excluded_nondifferentiable_elements": 0,
+      "max_abs_error": 2.1892105378507054e-08,
+      "max_rel_error": 1.3716266371967013e-07,
+      "passed": true
+    },
+    {
+      "case": "ridge_5d_lam_0.1",
+      "n_samples": 40,
+      "n_features": 5,
+      "l2_lambda": 0.1,
+      "l1_lambda": 0.0,
+      "checked_elements": 6,
+      "excluded_nondifferentiable_elements": 0,
+      "max_abs_error": 2.517398223211842e-08,
+      "max_rel_error": 1.955850904796947e-08,
+      "passed": true
+    },
+    {
+      "case": "ridge_12d_lam_1.0",
+      "n_samples": 50,
+      "n_features": 12,
+      "l2_lambda": 1.0,
+      "l1_lambda": 0.0,
+      "checked_elements": 13,
+      "excluded_nondifferentiable_elements": 0,
+      "max_abs_error": 2.355423101008114e-08,
+      "max_rel_error": 4.771490839820316e-08,
+      "passed": true
+    },
+    {
+      "case": "lasso_smooth_nonzero_weights",
+      "n_samples": 40,
+      "n_features": 5,
+      "l2_lambda": 0.0,
+      "l1_lambda": 0.25,
+      "checked_elements": 6,
+      "excluded_nondifferentiable_elements": 0,
+      "max_abs_error": 2.647694530288902e-08,
+      "max_rel_error": 8.89248108238161e-08,
+      "passed": true
+    },
+    {
+      "case": "lasso_kink_zero_weights_excluded",
+      "n_samples": 40,
+      "n_features": 5,
+      "l2_lambda": 0.0,
+      "l1_lambda": 0.25,
+      "checked_elements": 4,
+      "excluded_nondifferentiable_elements": 2,
+      "max_abs_error": 7.309971294944262e-09,
+      "max_rel_error": 3.963694809119292e-09,
+      "note": "Zero-valued L1 coordinates are non-differentiable and excluded from ordinary derivative checks.",
+      "passed": true
+    }
+  ]
+}

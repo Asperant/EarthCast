@@ -10,8 +10,9 @@ Given weather information available at or before a UTC forecast origin t, predic
 
 - **Completed (Task 01 & Task 02)**: Open-Meteo ERA5 hourly acquisition, source quality checks, training-period EDA, leakage-safe temporal feature engineering (140 features), and chronological dataset preparation (`train` 2015–2022, `validation` 2023–2024, `test` 2025).
 - **Completed (Task 03)**: Persistence and Historical Climatology baselines, train-only NumPy `Standardizer`, analytical NumPy OLS `LinearRegression` (`numpy.linalg.lstsq`), custom NumPy evaluation metrics, scikit-learn reference verification, feature-group and conditioning experiments, and validation error analysis.
-- **Holdout Test Policy**: The 2025 test split (`data/prepared/test_24h.parquet`) remains strictly untouched and un-evaluated.
-- **Next (Task 04)**: Iterative gradient-based optimization (GD, SGD, Adam) and regularized linear models (Ridge/Lasso) on the standardized splits.
+- **Completed (Task 04)**: Reusable NumPy optimization engine (`GradientDescent`, `Momentum`, `RMSProp`, `Adam`), central finite-difference gradient verification, `IterativeLinearRegression`, analytical SVD & iterative `RidgeRegression`, coordinate-descent `LassoRegression`, convergence/LR/batch/standardization/regularization experiments, and pre-read holdout guard hardening.
+- **Holdout Test Policy**: The 2025 test split (`data/prepared/test_24h.parquet`) remains strictly untouched and is blocked prior to file reads.
+- **Next (Task 05)**: Nonlinear models (for example, multilayer perceptrons / neural architectures) reusing the optimization engine on the same chronological splits.
 
 ## Dataset
 
@@ -42,7 +43,7 @@ earthcast-download --location "Antalya" --latitude 36.8969 --longitude 30.7133 \
   --start-date 2015-01-01 --end-date 2025-12-31
 ~~~
 
-Recreate the training-only analysis, feature table, chronological partitions, and Task 03 baseline/regression experiments:
+Recreate the training-only analysis, feature table, chronological partitions, Task 03 baselines, and Task 04 optimization & regularization experiments:
 
 ~~~bash
 earthcast-eda \
@@ -67,10 +68,22 @@ earthcast-train-baselines \
   --train-path data/prepared/train_24h.parquet \
   --val-path data/prepared/validation_24h.parquet \
   --feature-manifest reports/features/feature-manifest.json \
+  --split-manifest reports/data/split-manifest.json \
   --horizon-hours 24 \
   --output-dir reports/modeling/task03 \
   --artifacts-dir artifacts/modeling/task03
+
+earthcast-train-optimization \
+  --train-path data/prepared/train_24h.parquet \
+  --val-path data/prepared/validation_24h.parquet \
+  --feature-manifest reports/features/feature-manifest.json \
+  --split-manifest reports/data/split-manifest.json \
+  --horizon-hours 24 --seed 42 \
+  --output-dir reports/modeling/task04 \
+  --artifacts-dir artifacts/modeling/task04
 ~~~
+
+Use `--quick` with `earthcast-train-optimization` for a fast CPU smoke run.
 
 ## Task 03 Validation Results (2023–2024 Validation Split)
 
@@ -97,11 +110,38 @@ Scikit-learn `LinearRegression` and `StandardScaler` reference runs matched the 
 
 See `reports/modeling/task03/summary.md`, `leaderboard.csv`, `metrics.json`, `diagnostics.json`, `coefficients.csv`, `feature-groups.json`, and `experiment-config.json` for full diagnostics and validation error analysis.
 
+## Task 04 Optimization and Regularization Results (2023–2024 Validation Split)
+
+Task 04 introduces a reusable NumPy optimization engine (`GradientDescent`, `Momentum`, `RMSProp`, `Adam`), central finite-difference gradient verification, `IterativeLinearRegression`, SVD-based/iterative `RidgeRegression`, and coordinate-descent `LassoRegression` (all fitted on 2015–2022 training data only).
+
+| Model | Source | Group | Val RMSE (°C) | Val MAE (°C) | Val R² | Val MBE (°C) | Skill vs Pers | Skill vs Clim |
+|---|---|---|---:|---:|---:|---:|---:|---:|
+| Task 04 Iterative OLS (Mini-Batch GD) | Task 04 | `E_full_features` | 1.7733 | 1.3577 | 0.9570 | -0.1251 | +0.2324 | +0.6794 |
+| Task 04 Lasso (`λ=0.01`, `63/140` non-zero) | Task 04 | `E_full_features` | 1.7734 | 1.3558 | 0.9570 | -0.1448 | +0.2323 | +0.6794 |
+| Task 04 Ridge (`λ=0.01`, SVD) | Task 04 | `E_full_features` | 1.7738 | 1.3587 | 0.9570 | -0.1302 | +0.2319 | +0.6792 |
+| Task 03 NumPy OLS | Task 03 | `E_full_features` | 1.7775 | 1.3605 | 0.9568 | -0.1330 | +0.2287 | +0.6779 |
+| Task 04 Iterative OLS (Adam) | Task 04 | `D_historical_temperature` | 1.7944 | 1.3684 | 0.9559 | -0.1180 | +0.2140 | +0.6717 |
+| Task 04 Ridge (`λ=0.001`, SVD) | Task 04 | `D_historical_temperature` | 1.7952 | 1.3638 | 0.9559 | -0.1299 | +0.2133 | +0.6714 |
+| Task 04 Lasso (`λ=0.001`, `33/35` non-zero) | Task 04 | `D_historical_temperature` | 1.7968 | 1.3645 | 0.9558 | -0.1238 | +0.2119 | +0.6708 |
+| Task 03 NumPy OLS | Task 03 | `D_historical_temperature` | 1.7987 | 1.3660 | 0.9557 | -0.1267 | +0.2103 | +0.6701 |
+
+- **Ridge Conditioning**: At `λ=0.01` on Group E, Ridge stabilizes the ill-conditioned 140-feature design matrix (`condition_number: 15,180 → 69.41`, `||w||₂: 66.12 → 2.82`) and slightly improves validation RMSE (`1.7775 → 1.7738 °C`).
+- **Lasso Sparsity**: At `λ=0.01` on Group E, Lasso reduces active weights from `140` to `63` while achieving Validation RMSE `1.7734 °C` and MAE `1.3558 °C`.
+- **Standardization & Stability**: Train-only standardization reduces Group D/E gradient Lipschitz constants by 5+ orders of magnitude (`L_raw ≈ 1.65×10⁷` vs `L_std = 48.16` on Group E); Batch GD diverges cleanly when `lr > 2 / L`.
+
+![Optimizer convergence by updates](reports/modeling/task04/figures/02_optimizer_convergence_by_updates.png)
+
+![Regularization validation error](reports/modeling/task04/figures/12_regularization_validation_error.png)
+
+![Task 04 validation leaderboard](reports/modeling/task04/figures/15_task04_model_leaderboard.png)
+
+See `reports/modeling/task04/summary.md` and accompanying CSV/JSON reports for full optimizer, learning-rate, batch-size, standardization, and regularization tables.
+
 ## Scientific Limitations
 
 - **Retrospective Reanalysis**: ERA5 is a consistent historical reanalysis, not a real-time operational weather feed.
-- **Linearity & Multicollinearity**: OLS regression cannot capture nonlinear atmospheric dynamics. In `E_full_features` (140 features), numerical rank is `132` due to exact linear combinations (trend differences `temperature_change_{3,6,24}h`, pressure changes, and one-hot season indicators summing to 1), so individual coefficients are non-unique and must not be interpreted causally.
-- **Climate Drift / Non-Stationarity**: 2023–2024 validation temperatures were warmer on average than the 2015–2022 training period, producing negative mean bias error for Historical Climatology (`-0.9167 °C`) and linear regression (`-0.1330 °C` on Group E).
+- **Linearity & Multicollinearity**: Linear models (OLS, Ridge, Lasso) cannot capture nonlinear atmospheric dynamics. In `E_full_features` (140 features), numerical rank is `132` due to exact linear combinations, and Lasso-selected features reflect predictive correlation rather than causal meteorology.
+- **Climate Drift & Validation Selection**: 2023–2024 validation temperatures were warmer on average than 2015–2022, yielding negative MBE across linear models. Repeated validation comparisons on 2023–2024 do not constitute an independent final generalization test.
 
 ## EDA and Feature Artifacts
 
@@ -112,4 +152,4 @@ See `reports/modeling/task03/summary.md`, `leaderboard.csv`, `metrics.json`, `di
 
 ## Tests
 
-The test suite covers data acquisition, source validation, leakage-safe temporal features, chronological partitions, evaluation metrics, train-only standardization, baseline forecasters, analytical NumPy OLS regression, and end-to-end experiment reproducibility. Run it with `pytest`.
+The test suite covers data acquisition, source validation, leakage-safe temporal features, chronological partitions, pre-read holdout guards, evaluation metrics, train-only standardization, baseline forecasters, analytical OLS, reusable optimizers, finite-difference gradient checks, iterative/Ridge/Lasso regression, and end-to-end reproducibility. Run it with `pytest`.
