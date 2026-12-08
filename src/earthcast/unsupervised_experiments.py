@@ -284,6 +284,24 @@ def _describe_regime(
     return "Temperate Clear / Fair"
 
 
+def classify_regime_transitions(
+    origins: pd.DatetimeIndex, labels: np.ndarray
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Partition observations into valid transition, valid persistent, and unknown-previous masks."""
+    n = len(labels)
+    if len(origins) != n:
+        raise ValueError(f"origins length ({len(origins)}) != labels length ({n}).")
+    valid_transition = np.zeros(n, dtype=bool)
+    valid_persistent = np.zeros(n, dtype=bool)
+    if n > 1:
+        adj_mask = np.asarray((origins[1:] - origins[:-1]) == pd.Timedelta(hours=1), dtype=bool)
+        same_regime = labels[1:] == labels[:-1]
+        valid_transition[1:] = adj_mask & (~same_regime)
+        valid_persistent[1:] = adj_mask & same_regime
+    unknown_previous = ~(valid_transition | valid_persistent)
+    return valid_transition, valid_persistent, unknown_previous
+
+
 def _compute_regime_transitions(
     origins: pd.DatetimeIndex, labels: np.ndarray, k: int
 ) -> tuple[pd.DataFrame, np.ndarray, dict[str, Any]]:
@@ -1546,12 +1564,12 @@ def run_unsupervised_experiments(
             }
         )
 
-    # Transition vs persistent-regime error comparison on 2024
-    eval_adj = np.asarray((eval_origins[1:] - eval_origins[:-1]) == pd.Timedelta(hours=1), dtype=bool)
-    is_transition_2024 = np.zeros(len(eval_df), dtype=bool)
-    is_transition_2024[1:] = eval_adj & (reg_eval_labels[1:] != reg_eval_labels[:-1])
+    # Transition vs persistent-regime error comparison on 2024 (excluding unknown-previous hours)
+    is_transition_2024, is_persistent_2024, is_unknown_prev_2024 = classify_regime_transitions(
+        eval_origins, reg_eval_labels
+    )
     trans_err_2024 = evaluate_predictions(y_reg_eval[is_transition_2024], ridge_eval_p[is_transition_2024]) if np.any(is_transition_2024) else {"rmse": None, "mae": None}
-    pers_err_2024 = evaluate_predictions(y_reg_eval[~is_transition_2024], ridge_eval_p[~is_transition_2024]) if np.any(~is_transition_2024) else {"rmse": None, "mae": None}
+    pers_err_2024 = evaluate_predictions(y_reg_eval[is_persistent_2024], ridge_eval_p[is_persistent_2024]) if np.any(is_persistent_2024) else {"rmse": None, "mae": None}
 
     regime_err_df = pd.DataFrame(regime_err_rows)
     _write_json(
@@ -1566,9 +1584,10 @@ def run_unsupervised_experiments(
                 "transition_hours_count": int(np.sum(is_transition_2024)),
                 "transition_reg_rmse": trans_err_2024["rmse"],
                 "transition_reg_mae": trans_err_2024["mae"],
-                "persistent_hours_count": int(np.sum(~is_transition_2024)),
+                "persistent_hours_count": int(np.sum(is_persistent_2024)),
                 "persistent_reg_rmse": pers_err_2024["rmse"],
                 "persistent_reg_mae": pers_err_2024["mae"],
+                "unknown_previous_hours_count": int(np.sum(is_unknown_prev_2024)),
             },
         },
     )

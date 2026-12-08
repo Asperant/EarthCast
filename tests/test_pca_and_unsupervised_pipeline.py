@@ -12,6 +12,7 @@ from earthcast.experiments import load_feature_manifest
 from earthcast.models.pca import NumPyPCA, covariance_eigendecomposition_pca
 from earthcast.unsupervised_experiments import (
     _compute_regime_transitions,
+    classify_regime_transitions,
     run_unsupervised_experiments,
 )
 from earthcast.unsupervised_visualization import TASK06_FIGURE_FILES
@@ -99,6 +100,11 @@ def test_regime_transitions_respect_timestamp_gaps() -> None:
     assert meta["skipped_gap_boundaries"] == 1
     assert mat[1, 2] == pytest.approx(0.0)
     assert int(df["count"].sum()) == 3
+
+    trans_m, pers_m, unk_m = classify_regime_transitions(origins, labels)
+    np.testing.assert_array_equal(trans_m, np.array([False, False, True, False, False]))
+    np.testing.assert_array_equal(pers_m, np.array([False, True, False, False, True]))
+    np.testing.assert_array_equal(unk_m, np.array([True, False, False, True, False]))
 
 
 def _make_synthetic_frames(
@@ -307,3 +313,11 @@ def test_unsupervised_pipeline_quick_and_holdout_guard(
     assert exp_cfg["serialization_verification"]["pca_transform_max_abs_diff"] < 1e-12
     assert (artifacts_dir / "kmeans_weather_regimes.json").exists()
     assert (artifacts_dir / "pca_u3_full.json").exists()
+    reg_err = json.loads((reports_dir / "regime-error-analysis.json").read_text(encoding="utf-8"))
+    trans_block = reg_err["regime_transition_vs_persistent_2024"]
+    assert trans_block["unknown_previous_hours_count"] == 1
+    assert (
+        trans_block["transition_hours_count"]
+        + trans_block["persistent_hours_count"]
+        + trans_block["unknown_previous_hours_count"]
+    ) == 160
