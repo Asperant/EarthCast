@@ -3,9 +3,17 @@
 ## 1. Problem Formulation & Chronological Leakage Protocol
 
 - **Target (`target_rain_24h`)**: Binary indicator equal to `1` if cumulative ERA5 precipitation over `(t, t+24h]` (i.e. `sum(precipitation(t+k), k=1..24)`) is `>= 1.0 mm`, and `0` otherwise.
-- **Training Split (`2015–2022`)**: 69,936 hourly origins (21.49% rain prevalence). Used exclusively for scalers, model weights, priors, and EDA.
-- **Development Split (`2023`, `dev_2023`)**: 8,736 samples (24.76% rain prevalence). Used strictly for regularization, `K`/`C`, threshold, and calibration selection.
-- **Frozen Internal Comparison (`2024`, `eval_2024`)**: 8,760 samples (19.87% rain prevalence). Evaluated once using frozen 2023 configurations.
+- **Training Split (`2015–2022`)**: 69,936 hourly origins (15,027 positive, 54,909 negative; 21.49% rain prevalence). Used exclusively for scalers, model weights, priors, and EDA.
+- **Development Split (`2023`, `dev_2023`)**: 8,736 samples (2,163 positive, 6,573 negative; 24.76% rain prevalence). Used strictly for regularization, `K`/`C`, threshold, and calibration selection.
+- **Frozen Internal Comparison (`2024`, `eval_2024`)**: 8,760 samples (1,741 positive, 7,019 negative; 19.87% rain prevalence). Evaluated once using frozen 2023 configurations. Note: 2024 is not an untouched holdout test set because 2023–2024 was used in earlier regression tasks.
+- **Evaluation Sample & Positive-Class Reconciliation**:
+  - Combined validation Parquet (`classification_validation_24h.parquet`): **17,520 rows** (**3,912 positive**, 13,608 negative, 22.33% prevalence).
+  - Combined year-isolated evaluation (`dev_2023 + eval_2024`): **17,496 rows** (**3,904 positive**, 13,592 negative, 22.31% prevalence).
+  - Excluded boundary-crossing origins (`17,520 - 17,496 = 24` rows): the 24 hourly forecast origins on `2023-12-31T00:00:00Z..23:00:00Z` (**8 positive**, 16 negative) whose `t+1h..t+24h` target intervals cross into `2024-01-01` and are therefore omitted when isolating strictly intra-year `2023` (`dev_2023`) and `2024` (`eval_2024`).
+- **Model Identity & Selection Clarification**:
+  - **Predeclared Group D Reference (`D_full_features`, 140 features)**: Used for L2 selection (`l2_lambda=0.0001` via 2023 dev log loss), JSON artifact serialization (`logreg_*_group_d.json`, `linear_svm_*_group_d.json`), post-hoc calibration (`calibration-results.csv`), and error analysis (`error-analysis.json`).
+  - **2023-Selected Configurations**: `l2_lambda=0.0001` (Group D LogReg), `K=51 / manhattan / distance` on `n=12,000` stratified subset (Group C KNN), `var_smoothing=1e-9` (Group D GaussianNB), `l2_lambda=0.001` (Group D LinearSVM), `C=1.0` on `n=12,000` subset (RBF SVM ref), and 2023 max-F1 thresholds (`0.250` LogReg unweighted D, `0.650` LogReg balanced D, `0.275` KNN C, `0.900` GaussianNB D).
+  - **Best Observed 2024 Models**: Highest observed 2024 Average Precision (`0.8223`) and F1 (`0.7309`) were achieved by `LogReg (unweighted, C_meteo_history, t=0.50)` (`87` features; observed post-hoc on 2024 across predeclared feature groups A–D, not selected retrospectively on 2023); highest observed 2024 ROC-AUC (`0.9117`) was achieved by `LinearSVM (unweighted, D)` (`140` features).
 - **Holdout Test (`2025`)**: Strictly untouched. Never read, hashed, predicted, or evaluated.
 
 ## 2. Frozen 2024 Internal Evaluation Leaderboard

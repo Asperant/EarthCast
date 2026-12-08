@@ -143,7 +143,7 @@ See `reports/modeling/task04/summary.md` and accompanying CSV/JSON reports for f
 
 ## Task 05 Binary Precipitation Classification (`target_rain_24h`)
 
-Task 05 introduces a binary precipitation forecasting formulation (`target_rain_24h = 1` when cumulative precipitation over `(t, t+24h]` is `>= 1.0 mm`), prepared exclusively from 2015–2024 annual raw ERA5 files with zero 2025 access (`69,936` train origins, `8,736` `2023` development origins for hyperparameter/threshold/calibration selection, and `8,760` frozen `2024` internal evaluation origins).
+Task 05 introduces a binary precipitation forecasting formulation (`target_rain_24h = 1` when cumulative precipitation over `(t, t+24h]` is `>= 1.0 mm`), prepared exclusively from 2015–2024 annual raw ERA5 files with zero 2025 access (`69,936` train origins with `15,027` positives; `17,520` combined validation rows with `3,912` positives, partitioned into `8,736` intra-year `2023` development rows [`2,163` pos] + `8,760` intra-year `2024` comparison rows [`1,741` pos] = `17,496` year-isolated rows [`3,904` pos], omitting the `24` `2023-12-31` boundary-crossing origins [`8` pos, `16` neg] whose `t+1h..t+24h` targets enter `2024`). Note that `D_full_features` (`140` features) served as the predeclared reference for L2/threshold selection, serialization, calibration, and error analysis, whereas `LogReg (unweighted, C_meteo_history, t=0.50)` (`87` features) achieved the highest observed `2024` Average Precision (`0.8223`) and F1 (`0.7309`) among predeclared feature groups A–D.
 
 ### Frozen 2024 Internal Evaluation Highlights
 
