@@ -13,5 +13,6 @@ data/raw/
 data/processed/
 data/prepared/
 data/derived/
+artifacts/
 
 .DS_Store
