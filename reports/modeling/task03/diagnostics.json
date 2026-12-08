@@ -1,0 +1,1028 @@
+{
+  "regression_diagnostics": {
+    "A_temperature_only": {
+      "n_features": 1,
+      "standardized": {
+        "n_samples_seen": 69936,
+        "n_features_in": 1,
+        "fit_intercept": true,
+        "rank": 1,
+        "rank_deficiency": 0,
+        "rcond_used": 1.552891149003699e-11,
+        "singular_value_threshold": 4.1066851633265014e-09,
+        "condition_number": 1.0,
+        "full_condition_number": 1.0,
+        "max_singular_value": 264.4541548170495,
+        "min_nonzero_singular_value": 264.4541548170495,
+        "min_singular_value": 264.4541548170495,
+        "singular_values": [
+          264.4541548170495
+        ],
+        "coef_l2_norm": 8.236180426796917,
+        "intercept": 20.46377688172043
+      },
+      "unscaled": {
+        "n_samples": 69936,
+        "n_features": 1,
+        "fit_intercept": true,
+        "rcond_used": 1.552891149003699e-11,
+        "singular_value_threshold": 3.4909118340776015e-08,
+        "rank": 1,
+        "rank_deficiency": 0,
+        "max_singular_value": 2248.0080695400284,
+        "min_singular_value": 2248.0080695400284,
+        "min_nonzero_singular_value": 2248.0080695400284,
+        "effective_condition_number": 1.0,
+        "full_condition_number": 1.0,
+        "augmented_design_rank": 2,
+        "augmented_effective_condition_number": 57.847608018784875,
+        "augmented_full_condition_number": 57.847608018784875
+      }
+    },
+    "B_current_conditions": {
+      "n_features": 11,
+      "standardized": {
+        "n_samples_seen": 69936,
+        "n_features_in": 11,
+        "fit_intercept": true,
+        "rank": 11,
+        "rank_deficiency": 0,
+        "rcond_used": 1.552891149003699e-11,
+        "singular_value_threshold": 7.773118175324151e-09,
+        "condition_number": 544.8666938553355,
+        "full_condition_number": 544.8666938553355,
+        "max_singular_value": 500.55782598227916,
+        "min_nonzero_singular_value": 0.9186794341207787,
+        "min_singular_value": 0.9186794341207787,
+        "singular_values": [
+          500.55782598227916,
+          393.3805552814631,
+          355.0824556244635,
+          294.1971526124567,
+          200.17957641035295,
+          195.35220857041983,
+          173.6333431761146,
+          150.96866550984063,
+          138.820425816546,
+          30.128193564680807,
+          0.9186794341207787
+        ],
+        "coef_l2_norm": 15.088009957439592,
+        "intercept": 20.463776881720385
+      },
+      "unscaled": {
+        "n_samples": 69936,
+        "n_features": 11,
+        "fit_intercept": true,
+        "rcond_used": 1.552891149003699e-11,
+        "singular_value_threshold": 1.1942053107544102e-06,
+        "rank": 11,
+        "rank_deficiency": 0,
+        "max_singular_value": 76902.06177816045,
+        "min_singular_value": 5.4929828461429056,
+        "min_nonzero_singular_value": 5.4929828461429056,
+        "effective_condition_number": 14000.054966885613,
+        "full_condition_number": 14000.054966885613,
+        "augmented_design_rank": 12,
+        "augmented_effective_condition_number": 350494.41142629413,
+        "augmented_full_condition_number": 350494.41142629413
+      }
+    },
+    "C_current_and_calendar": {
+      "n_features": 19,
+      "standardized": {
+        "n_samples_seen": 69936,
+        "n_features_in": 19,
+        "fit_intercept": true,
+        "rank": 19,
+        "rank_deficiency": 0,
+        "rcond_used": 1.552891149003699e-11,
+        "singular_value_threshold": 9.357660483819167e-09,
+        "condition_number": 656.2563540315595,
+        "full_condition_number": 656.2563540315595,
+        "max_singular_value": 602.5960344884983,
+        "min_nonzero_singular_value": 0.9182326857280522,
+        "min_singular_value": 0.9182326857280522,
+        "singular_values": [
+          602.5960344884983,
+          432.9028763370925,
+          402.53000894082794,
+          378.00026229986753,
+          303.5962705889408,
+          266.9233025786533,
+          263.334039432322,
+          260.72407007794607,
+          199.4494944580727,
+          194.1119661974678,
+          175.29062951928344,
+          159.95604207294357,
+          140.94041231829013,
+          98.24461018921116,
+          83.09104584199952,
+          29.264962357531125,
+          28.097419456188675,
+          27.614175759773595,
+          0.9182326857280522
+        ],
+        "coef_l2_norm": 12.1225637535438,
+        "intercept": 20.4637768817204
+      },
+      "unscaled": {
+        "n_samples": 69936,
+        "n_features": 19,
+        "fit_intercept": true,
+        "rcond_used": 1.552891149003699e-11,
+        "singular_value_threshold": 1.1942081895230751e-06,
+        "rank": 19,
+        "rank_deficiency": 0,
+        "max_singular_value": 76902.24715938738,
+        "min_singular_value": 5.490300580094246,
+        "min_nonzero_singular_value": 5.490300580094246,
+        "effective_condition_number": 14006.928407199754,
+        "full_condition_number": 14006.928407199754,
+        "augmented_design_rank": 20,
+        "augmented_effective_condition_number": 375116.49414778745,
+        "augmented_full_condition_number": 375116.49414778745
+      }
+    },
+    "D_lags_temperature_history": {
+      "n_features": 27,
+      "standardized": {
+        "n_samples_seen": 69936,
+        "n_features_in": 27,
+        "fit_intercept": true,
+        "rank": 27,
+        "rank_deficiency": 0,
+        "rcond_used": 1.552891149003699e-11,
+        "singular_value_threshold": 1.4104658031187528e-08,
+        "condition_number": 990.1874008509047,
+        "full_condition_number": 990.1874008509047,
+        "max_singular_value": 908.2837544818752,
+        "min_nonzero_singular_value": 0.9172847015639195,
+        "min_singular_value": 0.9172847015639195,
+        "singular_values": [
+          908.2837544818752,
+          472.77080937489194,
+          405.72358281731044,
+          385.38294206921495,
+          312.39200483403505,
+          276.28386433338636,
+          263.5600521012112,
+          263.09365269977667,
+          205.7053880472968,
+          198.47165516306472,
+          183.6510785987062,
+          163.72373880039953,
+          145.53434759905804,
+          113.3960723089814,
+          100.95483119948273,
+          89.47154000899751,
+          74.83743484609589,
+          59.55468762882021,
+          53.32002819329259,
+          51.6159942880575,
+          37.358254695087304,
+          35.632738553923616,
+          28.08384418311692,
+          27.146745049352994,
+          23.0688382220506,
+          13.840856102523206,
+          0.9172847015639195
+        ],
+        "coef_l2_norm": 10.823415150365392,
+        "intercept": 20.463776881720406
+      },
+      "unscaled": {
+        "n_samples": 69936,
+        "n_features": 27,
+        "fit_intercept": true,
+        "rcond_used": 1.552891149003699e-11,
+        "singular_value_threshold": 1.1949578630396913e-06,
+        "rank": 27,
+        "rank_deficiency": 0,
+        "max_singular_value": 76950.52314557592,
+        "min_singular_value": 5.484651362106782,
+        "min_nonzero_singular_value": 5.484651362106782,
+        "effective_condition_number": 14030.157628108094,
+        "full_condition_number": 14030.157628108094,
+        "augmented_design_rank": 28,
+        "augmented_effective_condition_number": 390488.556262247,
+        "augmented_full_condition_number": 390488.556262247
+      }
+    },
+    "D_historical_temperature": {
+      "n_features": 35,
+      "standardized": {
+        "n_samples_seen": 69936,
+        "n_features_in": 35,
+        "fit_intercept": true,
+        "rank": 35,
+        "rank_deficiency": 0,
+        "rcond_used": 1.552891149003699e-11,
+        "singular_value_threshold": 1.7288248458960056e-08,
+        "condition_number": 1213.8254665188738,
+        "full_condition_number": 1213.8254665188738,
+        "max_singular_value": 1113.2942878869403,
+        "min_nonzero_singular_value": 0.9171782258612134,
+        "min_singular_value": 0.9171782258612134,
+        "singular_values": [
+          1113.2942878869403,
+          493.0600205778567,
+          424.7765609227789,
+          386.0735188396942,
+          335.35467220464164,
+          281.79295246909345,
+          264.5072928922035,
+          263.4241192597014,
+          239.68416099462635,
+          202.8055506331936,
+          198.92633630509587,
+          187.1457746622731,
+          166.74860676513933,
+          162.7605180409119,
+          132.2731148137509,
+          125.84023608649277,
+          101.84673516199906,
+          91.44433966867366,
+          76.74055272580208,
+          64.53633937288012,
+          54.58513780977703,
+          51.82473857965478,
+          46.91472910555335,
+          37.92856186919599,
+          35.62552739131858,
+          28.173904291767958,
+          27.834296279205482,
+          27.590930489588157,
+          25.98150292362044,
+          22.28643207759711,
+          19.763583526261165,
+          13.742087330118888,
+          12.648155339852178,
+          10.333947694929378,
+          0.9171782258612134
+        ],
+        "coef_l2_norm": 11.241978548227166,
+        "intercept": 20.463776881720406
+      },
+      "unscaled": {
+        "n_samples": 69936,
+        "n_features": 35,
+        "fit_intercept": true,
+        "rcond_used": 1.552891149003699e-11,
+        "singular_value_threshold": 1.1951000627509784e-06,
+        "rank": 35,
+        "rank_deficiency": 0,
+        "max_singular_value": 76959.68024015904,
+        "min_singular_value": 5.4840200122637,
+        "min_nonzero_singular_value": 5.4840200122637,
+        "effective_condition_number": 14033.442632969447,
+        "full_condition_number": 14033.442632969447,
+        "augmented_design_rank": 36,
+        "augmented_effective_condition_number": 406065.60946274357,
+        "augmented_full_condition_number": 406065.60946274357
+      }
+    },
+    "E_full_features": {
+      "n_features": 140,
+      "standardized": {
+        "n_samples_seen": 69936,
+        "n_features_in": 140,
+        "fit_intercept": true,
+        "rank": 132,
+        "rank_deficiency": 8,
+        "rcond_used": 1.552891149003699e-11,
+        "singular_value_threshold": 2.849987099853231e-08,
+        "condition_number": 15180.189553313414,
+        "full_condition_number": 9718540363562570.0,
+        "max_singular_value": 1835.2780886681726,
+        "min_nonzero_singular_value": 0.12089955018167625,
+        "min_singular_value": 1.8884297641538078e-13,
+        "singular_values": [
+          1835.2780886681726,
+          939.5007357975869,
+          791.9388224198074,
+          755.5229620793317,
+          610.9160169070125,
+          582.9254288753184,
+          570.2568932027638,
+          484.1945620459722,
+          451.2301847571891,
+          411.2651860726852,
+          395.70275394362613,
+          378.22217796525484,
+          368.381077918789,
+          347.71266292971774,
+          340.57313945501204,
+          323.7787887566962,
+          314.16146081172366,
+          308.57135638927747,
+          298.1396512308713,
+          289.408920609417,
+          283.57506816172827,
+          271.9760896202367,
+          264.5751859674691,
+          259.73698230601565,
+          254.1681726284231,
+          244.99005162359848,
+          241.7853096647509,
+          234.57594946691577,
+          232.04244748664954,
+          223.26774164554158,
+          219.97452409140664,
+          212.54900477237936,
+          206.3639907985486,
+          203.10950115178036,
+          202.3452835133175,
+          189.7994387173972,
+          188.9737259449542,
+          184.36861882833458,
+          180.17504599792568,
+          177.4555192307835,
+          174.3177472884311,
+          169.04225207112393,
+          166.14533689786103,
+          161.2382498497517,
+          157.38060922327625,
+          154.5820510071195,
+          150.94474476634534,
+          145.61294029735802,
+          142.09391767046088,
+          137.27877553396507,
+          133.85916200464553,
+          130.85334729399943,
+          122.97062483628105,
+          120.97616540506918,
+          113.5821430526991,
+          113.1911917140232,
+          107.54884335261657,
+          103.36475923570367,
+          101.3027082738556,
+          100.87067680798542,
+          99.33716408881602,
+          94.67525774074956,
+          92.43666706257639,
+          91.54329212145974,
+          89.61364700187406,
+          87.75689920176175,
+          86.73888757035482,
+          84.76816407933212,
+          78.66667260931129,
+          77.02658001014248,
+          75.39810693553629,
+          73.82522561112702,
+          69.63262663988246,
+          68.20285138663304,
+          63.56633520944744,
+          63.20442927291419,
+          61.595024650059706,
+          60.92229220324492,
+          59.149226501335924,
+          57.57244247916568,
+          55.690723989980704,
+          55.21387181272713,
+          52.881144365277414,
+          49.286631287649215,
+          46.67374550171858,
+          44.38275078457633,
+          42.61683724741179,
+          40.81862820652382,
+          38.83094953467063,
+          34.87368024760953,
+          32.8485665116995,
+          32.09676825093613,
+          28.38139053237341,
+          27.501651405530552,
+          26.641633150014524,
+          26.36823520109807,
+          24.89242519793863,
+          23.848472256482204,
+          23.49539133617481,
+          22.679051705836347,
+          22.583005667144324,
+          20.569796393020123,
+          18.613292667174843,
+          18.360728160165127,
+          17.89061289473979,
+          15.601552099382646,
+          15.246075050169928,
+          13.809411244294258,
+          11.99747894653778,
+          11.775809317920343,
+          11.183344279156437,
+          10.639087583096847,
+          8.822682894946281,
+          8.544763043045371,
+          8.496592335500843,
+          8.26961111340998,
+          7.338808764460341,
+          6.844667415956491,
+          6.144632091090285,
+          5.502948671485688,
+          4.100737936323699,
+          3.0819724897335994,
+          1.9853354842937607,
+          1.728135860046858,
+          1.46198270899274,
+          1.0154319221084254,
+          0.9505289506680749,
+          0.9136340960371742,
+          0.910457629418881,
+          0.7534869516077566,
+          0.23515626477027782,
+          0.12089955018167625,
+          3.909093965950611e-13,
+          1.8884297641538078e-13,
+          1.8884297641538078e-13,
+          1.8884297641538078e-13,
+          1.8884297641538078e-13,
+          1.8884297641538078e-13,
+          1.8884297641538078e-13,
+          1.8884297641538078e-13
+        ],
+        "coef_l2_norm": 66.11861889738566,
+        "intercept": 20.463776881718612
+      },
+      "unscaled": {
+        "n_samples": 69936,
+        "n_features": 140,
+        "fit_intercept": true,
+        "rcond_used": 1.552891149003699e-11,
+        "singular_value_threshold": 1.2085003798600196e-06,
+        "rank": 132,
+        "rank_deficiency": 8,
+        "max_singular_value": 77822.6072468355,
+        "min_singular_value": 1.0286539089450228e-12,
+        "min_nonzero_singular_value": 0.6014458197953174,
+        "effective_condition_number": 129392.54823205837,
+        "full_condition_number": 7.565480145469878e+16,
+        "augmented_design_rank": 133,
+        "augmented_effective_condition_number": 2156732.3589072134,
+        "augmented_full_condition_number": 1.2096273131298859e+17
+      },
+      "null_space_dependencies": [
+        {
+          "component_index": 132,
+          "singular_value": 7.426334239184989e-12,
+          "dominant_loadings": [
+            {
+              "feature": "pressure_msl_lag_24h",
+              "loading": -0.6976496406030886
+            },
+            {
+              "feature": "pressure_msl_lag_6h",
+              "loading": 0.553145921479757
+            },
+            {
+              "feature": "pressure_msl_change_24h",
+              "loading": -0.3998178779096831
+            },
+            {
+              "feature": "pressure_msl",
+              "loading": 0.14503661248744767
+            },
+            {
+              "feature": "pressure_msl_change_6h",
+              "loading": 0.1419482698619507
+            },
+            {
+              "feature": "surface_pressure",
+              "loading": 0.05652441467036792
+            }
+          ]
+        },
+        {
+          "component_index": 133,
+          "singular_value": 1.699586787738427e-13,
+          "dominant_loadings": [
+            {
+              "feature": "temperature_2m_lag_6h",
+              "loading": 0.5476620539546861
+            },
+            {
+              "feature": "surface_pressure",
+              "loading": 0.34615920896567165
+            },
+            {
+              "feature": "temperature_change_6h",
+              "loading": 0.34518880645200833
+            },
+            {
+              "feature": "temperature_2m_lag_24h",
+              "loading": -0.33086434218473637
+            },
+            {
+              "feature": "surface_pressure_lag_6h",
+              "loading": -0.3247207746217324
+            },
+            {
+              "feature": "temperature_2m_lag_3h",
+              "loading": -0.21685786233591603
+            },
+            {
+              "feature": "pressure_msl",
+              "loading": 0.1795577143824554
+            },
+            {
+              "feature": "season_summer",
+              "loading": -0.17365847535404097
+            },
+            {
+              "feature": "season_spring",
+              "loading": -0.17365847535404097
+            },
+            {
+              "feature": "season_autumn",
+              "loading": -0.17302900379867853
+            },
+            {
+              "feature": "season_winter",
+              "loading": -0.1719050302885546
+            },
+            {
+              "feature": "pressure_msl_lag_6h",
+              "loading": -0.1556281275923151
+            }
+          ]
+        },
+        {
+          "component_index": 134,
+          "singular_value": 1.699586787738427e-13,
+          "dominant_loadings": [
+            {
+              "feature": "surface_pressure",
+              "loading": 0.5671497809876052
+            },
+            {
+              "feature": "season_summer",
+              "loading": 0.30260144527001237
+            },
+            {
+              "feature": "season_spring",
+              "loading": 0.30260144527001226
+            },
+            {
+              "feature": "season_autumn",
+              "loading": 0.301504585459279
+            },
+            {
+              "feature": "season_winter",
+              "loading": 0.29954605157306746
+            },
+            {
+              "feature": "surface_pressure_lag_6h",
+              "loading": -0.2886664643680919
+            },
+            {
+              "feature": "surface_pressure_lag_24h",
+              "loading": -0.278165179044849
+            },
+            {
+              "feature": "temperature_2m_lag_24h",
+              "loading": 0.2612379446679989
+            },
+            {
+              "feature": "temperature_2m_lag_3h",
+              "loading": -0.18339591192152185
+            },
+            {
+              "feature": "surface_pressure_change_24h",
+              "loading": -0.16212557949046202
+            },
+            {
+              "feature": "temperature_2m_lag_6h",
+              "loading": -0.07777479514579017
+            },
+            {
+              "feature": "surface_pressure_change_6h",
+              "loading": -0.07431322305268963
+            }
+          ]
+        },
+        {
+          "component_index": 135,
+          "singular_value": 1.699586787738427e-13,
+          "dominant_loadings": [
+            {
+              "feature": "pressure_msl",
+              "loading": -0.5626913016551952
+            },
+            {
+              "feature": "surface_pressure_lag_6h",
+              "loading": -0.44402749380887485
+            },
+            {
+              "feature": "surface_pressure_lag_24h",
+              "loading": 0.42763354099028356
+            },
+            {
+              "feature": "pressure_msl_lag_6h",
+              "loading": 0.40589332960261776
+            },
+            {
+              "feature": "surface_pressure_change_24h",
+              "loading": 0.2492416048646871
+            },
+            {
+              "feature": "pressure_msl_lag_24h",
+              "loading": 0.1565745007140311
+            },
+            {
+              "feature": "surface_pressure_change_6h",
+              "loading": -0.11430878976946775
+            },
+            {
+              "feature": "temperature_2m_lag_3h",
+              "loading": -0.10580795027124193
+            },
+            {
+              "feature": "pressure_msl_change_6h",
+              "loading": 0.10416031945325657
+            },
+            {
+              "feature": "pressure_msl_change_24h",
+              "loading": 0.08973169477466336
+            },
+            {
+              "feature": "temperature_2m_lag_24h",
+              "loading": 0.0705706849962807
+            }
+          ]
+        },
+        {
+          "component_index": 136,
+          "singular_value": 1.699586787738427e-13,
+          "dominant_loadings": [
+            {
+              "feature": "temperature_2m_lag_24h",
+              "loading": 0.48771518194038715
+            },
+            {
+              "feature": "temperature_2m_lag_6h",
+              "loading": -0.3655098962291122
+            },
+            {
+              "feature": "season_summer",
+              "loading": -0.3056312300292362
+            },
+            {
+              "feature": "season_spring",
+              "loading": -0.30563123002923615
+            },
+            {
+              "feature": "season_autumn",
+              "loading": -0.304523387953912
+            },
+            {
+              "feature": "season_winter",
+              "loading": -0.302545244326202
+            },
+            {
+              "feature": "surface_pressure_lag_6h",
+              "loading": -0.2491813765929825
+            },
+            {
+              "feature": "temperature_change_6h",
+              "loading": -0.23037916159180089
+            },
+            {
+              "feature": "pressure_msl",
+              "loading": 0.20224539037573885
+            },
+            {
+              "feature": "surface_pressure",
+              "loading": 0.18490229632012503
+            },
+            {
+              "feature": "pressure_msl_lag_6h",
+              "loading": -0.140865127142319
+            },
+            {
+              "feature": "temperature_2m_lag_3h",
+              "loading": -0.1220920232664186
+            }
+          ]
+        },
+        {
+          "component_index": 137,
+          "singular_value": 1.699586787738427e-13,
+          "dominant_loadings": [
+            {
+              "feature": "surface_pressure_lag_24h",
+              "loading": 0.4922440183908339
+            },
+            {
+              "feature": "pressure_msl",
+              "loading": 0.4349197070997651
+            },
+            {
+              "feature": "surface_pressure",
+              "loading": -0.3323216310515816
+            },
+            {
+              "feature": "surface_pressure_change_24h",
+              "loading": 0.28689912593072175
+            },
+            {
+              "feature": "pressure_msl_lag_6h",
+              "loading": -0.27799549855970107
+            },
+            {
+              "feature": "temperature_2m_lag_3h",
+              "loading": -0.23191091509101322
+            },
+            {
+              "feature": "season_summer",
+              "loading": 0.18748395770801882
+            },
+            {
+              "feature": "season_spring",
+              "loading": 0.18748395770801868
+            },
+            {
+              "feature": "season_autumn",
+              "loading": 0.1868043719969073
+            },
+            {
+              "feature": "season_winter",
+              "loading": 0.18559091551799156
+            },
+            {
+              "feature": "surface_pressure_lag_6h",
+              "loading": -0.16034960795199235
+            },
+            {
+              "feature": "pressure_msl_lag_24h",
+              "loading": -0.15672566287998047
+            }
+          ]
+        },
+        {
+          "component_index": 138,
+          "singular_value": 1.699586787738427e-13,
+          "dominant_loadings": [
+            {
+              "feature": "temperature_2m_lag_3h",
+              "loading": -0.644516893461994
+            },
+            {
+              "feature": "temperature_2m_lag_24h",
+              "loading": 0.3889986372028138
+            },
+            {
+              "feature": "surface_pressure_lag_6h",
+              "loading": 0.36896606128885184
+            },
+            {
+              "feature": "temperature_2m_lag_6h",
+              "loading": 0.2556390580133172
+            },
+            {
+              "feature": "temperature_change_3h",
+              "loading": -0.234886510203483
+            },
+            {
+              "feature": "surface_pressure",
+              "loading": -0.1952972754824977
+            },
+            {
+              "feature": "surface_pressure_lag_24h",
+              "loading": -0.17358132738345589
+            },
+            {
+              "feature": "pressure_msl",
+              "loading": -0.16774835536215904
+            },
+            {
+              "feature": "temperature_change_6h",
+              "loading": 0.16112809109362525
+            },
+            {
+              "feature": "pressure_msl_lag_6h",
+              "loading": 0.13112677624968705
+            },
+            {
+              "feature": "surface_pressure_change_24h",
+              "loading": -0.10117000764581544
+            },
+            {
+              "feature": "temperature_change_24h",
+              "loading": 0.09608759586929264
+            }
+          ]
+        },
+        {
+          "component_index": 139,
+          "singular_value": 4.526294934814761e-14,
+          "dominant_loadings": [
+            {
+              "feature": "temperature_2m",
+              "loading": -0.8470054988009992
+            },
+            {
+              "feature": "temperature_2m_lag_24h",
+              "loading": 0.3144145724474374
+            },
+            {
+              "feature": "temperature_2m_lag_3h",
+              "loading": 0.2942655305828192
+            },
+            {
+              "feature": "temperature_2m_lag_6h",
+              "loading": 0.23848046050890784
+            },
+            {
+              "feature": "temperature_change_6h",
+              "loading": 0.15031310811248375
+            },
+            {
+              "feature": "temperature_change_3h",
+              "loading": 0.10724157000835971
+            },
+            {
+              "feature": "temperature_change_24h",
+              "loading": 0.0776643861530918
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "scaler_comparison": {
+    "A_temperature_only": {
+      "max_abs_mean_diff": 0.0,
+      "max_abs_scale_diff": 0.0,
+      "max_abs_train_transform_diff": 0.0,
+      "max_abs_val_transform_diff": 0.0
+    },
+    "B_current_conditions": {
+      "max_abs_mean_diff": 0.0,
+      "max_abs_scale_diff": 0.0,
+      "max_abs_train_transform_diff": 0.0,
+      "max_abs_val_transform_diff": 0.0
+    },
+    "C_current_and_calendar": {
+      "max_abs_mean_diff": 0.0,
+      "max_abs_scale_diff": 0.0,
+      "max_abs_train_transform_diff": 0.0,
+      "max_abs_val_transform_diff": 0.0
+    },
+    "D_lags_temperature_history": {
+      "max_abs_mean_diff": 0.0,
+      "max_abs_scale_diff": 0.0,
+      "max_abs_train_transform_diff": 0.0,
+      "max_abs_val_transform_diff": 0.0
+    },
+    "D_historical_temperature": {
+      "max_abs_mean_diff": 0.0,
+      "max_abs_scale_diff": 0.0,
+      "max_abs_train_transform_diff": 0.0,
+      "max_abs_val_transform_diff": 0.0
+    },
+    "E_full_features": {
+      "max_abs_mean_diff": 0.0,
+      "max_abs_scale_diff": 0.0,
+      "max_abs_train_transform_diff": 0.0,
+      "max_abs_val_transform_diff": 0.0
+    }
+  },
+  "numpy_vs_sklearn": {
+    "A_temperature_only": {
+      "rank_numpy": 1,
+      "rank_sklearn": 1,
+      "max_abs_train_pred_diff": 0.0,
+      "max_abs_val_pred_diff": 0.0,
+      "max_abs_train_residual_diff": 0.0,
+      "max_abs_coef_diff": 0.0,
+      "abs_intercept_diff": 0.0,
+      "abs_val_rmse_diff": 0.0,
+      "abs_val_mae_diff": 0.0,
+      "numpy_train_sec": 0.002305971007444896,
+      "sklearn_train_sec": 0.003514797004754655,
+      "numpy_infer_sec": 0.0001183279964607209,
+      "sklearn_infer_sec": 0.0003050619998248294
+    },
+    "B_current_conditions": {
+      "rank_numpy": 11,
+      "rank_sklearn": 11,
+      "max_abs_train_pred_diff": 0.0,
+      "max_abs_val_pred_diff": 0.0,
+      "max_abs_train_residual_diff": 0.0,
+      "max_abs_coef_diff": 0.0,
+      "abs_intercept_diff": 0.0,
+      "abs_val_rmse_diff": 0.0,
+      "abs_val_mae_diff": 0.0,
+      "numpy_train_sec": 0.019744042001548223,
+      "sklearn_train_sec": 0.05153042799793184,
+      "numpy_infer_sec": 0.0008523970027454197,
+      "sklearn_infer_sec": 0.00470721599413082
+    },
+    "C_current_and_calendar": {
+      "rank_numpy": 19,
+      "rank_sklearn": 19,
+      "max_abs_train_pred_diff": 0.0,
+      "max_abs_val_pred_diff": 0.0,
+      "max_abs_train_residual_diff": 0.0,
+      "max_abs_coef_diff": 0.0,
+      "abs_intercept_diff": 0.0,
+      "abs_val_rmse_diff": 0.0,
+      "abs_val_mae_diff": 0.0,
+      "numpy_train_sec": 0.07152251299703494,
+      "sklearn_train_sec": 0.08018197100318503,
+      "numpy_infer_sec": 0.0023966140142874792,
+      "sklearn_infer_sec": 0.0019904600048903376
+    },
+    "D_lags_temperature_history": {
+      "rank_numpy": 27,
+      "rank_sklearn": 27,
+      "max_abs_train_pred_diff": 0.0,
+      "max_abs_val_pred_diff": 0.0,
+      "max_abs_train_residual_diff": 0.0,
+      "max_abs_coef_diff": 0.0,
+      "abs_intercept_diff": 0.0,
+      "abs_val_rmse_diff": 0.0,
+      "abs_val_mae_diff": 0.0,
+      "numpy_train_sec": 0.08386708999751136,
+      "sklearn_train_sec": 0.0929361659946153,
+      "numpy_infer_sec": 0.002383651997661218,
+      "sklearn_infer_sec": 0.01194317699992098
+    },
+    "D_historical_temperature": {
+      "rank_numpy": 35,
+      "rank_sklearn": 35,
+      "max_abs_train_pred_diff": 0.0,
+      "max_abs_val_pred_diff": 0.0,
+      "max_abs_train_residual_diff": 0.0,
+      "max_abs_coef_diff": 0.0,
+      "abs_intercept_diff": 0.0,
+      "abs_val_rmse_diff": 0.0,
+      "abs_val_mae_diff": 0.0,
+      "numpy_train_sec": 0.12069356399297249,
+      "sklearn_train_sec": 0.12603858900547493,
+      "numpy_infer_sec": 0.013170760008506477,
+      "sklearn_infer_sec": 0.017922859988175333
+    },
+    "E_full_features": {
+      "rank_numpy": 132,
+      "rank_sklearn": 132,
+      "max_abs_train_pred_diff": 2.8421709430404007e-13,
+      "max_abs_val_pred_diff": 2.1316282072803006e-13,
+      "max_abs_train_residual_diff": 2.8421709430404007e-13,
+      "max_abs_coef_diff": 7.390921208383361e-12,
+      "abs_intercept_diff": 0.0,
+      "abs_val_rmse_diff": 2.4424906541753444e-15,
+      "abs_val_mae_diff": 1.3322676295501878e-15,
+      "numpy_train_sec": 1.5329234620003263,
+      "sklearn_train_sec": 2.100140360998921,
+      "numpy_infer_sec": 0.020395536994328722,
+      "sklearn_infer_sec": 0.0727939200005494
+    }
+  },
+  "sklearn_metric_comparison": {
+    "A_temperature_only": {
+      "abs_mae_diff": 0.0,
+      "abs_mse_diff": 0.0,
+      "abs_rmse_diff": 0.0,
+      "abs_r2_diff": 0.0
+    },
+    "B_current_conditions": {
+      "abs_mae_diff": 0.0,
+      "abs_mse_diff": 0.0,
+      "abs_rmse_diff": 0.0,
+      "abs_r2_diff": 0.0
+    },
+    "C_current_and_calendar": {
+      "abs_mae_diff": 0.0,
+      "abs_mse_diff": 0.0,
+      "abs_rmse_diff": 0.0,
+      "abs_r2_diff": 0.0
+    },
+    "D_lags_temperature_history": {
+      "abs_mae_diff": 0.0,
+      "abs_mse_diff": 0.0,
+      "abs_rmse_diff": 0.0,
+      "abs_r2_diff": 0.0
+    },
+    "D_historical_temperature": {
+      "abs_mae_diff": 0.0,
+      "abs_mse_diff": 0.0,
+      "abs_rmse_diff": 0.0,
+      "abs_r2_diff": 0.0
+    },
+    "E_full_features": {
+      "abs_mae_diff": 0.0,
+      "abs_mse_diff": 0.0,
+      "abs_rmse_diff": 0.0,
+      "abs_r2_diff": 0.0
+    }
+  },
+  "environment": {
+    "python": "3.10.12",
+    "platform": "Linux-6.8.0-149-generic-x86_64-with-glibc2.35",
+    "processor": "x86_64",
+    "cpu_count": 12,
+    "numpy": "2.2.6",
+    "pandas": "2.3.3",
+    "scikit_learn": "1.7.2"
+  }
+}

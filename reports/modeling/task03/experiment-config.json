@@ -1,0 +1,49 @@
+{
+  "task": "Task 03 \u2014 Baseline Forecasting and Linear Regression From Scratch",
+  "git_commit": "fe0f5ea27e4c1fc188084729dafeb3119201f491",
+  "horizon_hours": 24,
+  "target_column": "target_temperature_24h",
+  "datasets": {
+    "train_path": "data/prepared/train_24h.parquet",
+    "train_sha256": "8108d9026abf47d18e50971b7455b225951d6d8ba7ba88cf228190ae40957f08",
+    "validation_path": "data/prepared/validation_24h.parquet",
+    "validation_sha256": "c41e3ad40dc67ca8c41a7c89b248bcb815afcf4d67ca2aadc2ab752d6018ab59",
+    "feature_manifest_path": "reports/features/feature-manifest.json",
+    "feature_manifest_sha256": "c0305b05e3bd6a96a029f403b9b5c2aec4953198a1fb81abd566db0786e1f80b",
+    "test_set_accessed": false
+  },
+  "splits": {
+    "train": {
+      "n_samples": 69936,
+      "first_origin_utc": "2015-01-08T00:00:00+00:00",
+      "last_origin_utc": "2022-12-30T23:00:00+00:00",
+      "first_target_utc": "2015-01-09T00:00:00+00:00",
+      "last_target_utc": "2022-12-31T23:00:00+00:00"
+    },
+    "validation": {
+      "n_samples": 17520,
+      "first_origin_utc": "2023-01-01T00:00:00+00:00",
+      "last_origin_utc": "2024-12-30T23:00:00+00:00",
+      "first_target_utc": "2023-01-02T00:00:00+00:00",
+      "last_target_utc": "2024-12-31T23:00:00+00:00"
+    }
+  },
+  "numerical_config": {
+    "dtype": "float64",
+    "solver": "numpy.linalg.lstsq",
+    "rcond": "max(M, N) * finfo(float64).eps",
+    "standardization": "train_only_population_std",
+    "random_seed": null,
+    "deterministic": true
+  },
+  "environment": {
+    "python": "3.10.12",
+    "platform": "Linux-6.8.0-149-generic-x86_64-with-glibc2.35",
+    "processor": "x86_64",
+    "cpu_count": 12,
+    "numpy": "2.2.6",
+    "pandas": "2.3.3",
+    "scikit_learn": "1.7.2"
+  },
+  "timing_methodology": "Single cold wall-clock pass via time.perf_counter() per model fit and validation inference."
+}
