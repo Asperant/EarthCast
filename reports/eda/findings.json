@@ -1,0 +1,66 @@
+{
+  "analysis_period_utc": {
+    "start": "2015-01-01T00:00:00+00:00",
+    "end": "2022-12-31T23:00:00+00:00"
+  },
+  "training_record_count": 70128,
+  "variable_count": 10,
+  "temperature": {
+    "mean_c": 20.43112166324435,
+    "median_c": 19.7,
+    "std_c": 8.508931529086365,
+    "minimum_c": -2.0,
+    "maximum_c": 44.1,
+    "minimum_timestamp_utc": "2016-01-02T22:00:00+00:00",
+    "maximum_timestamp_utc": "2017-06-30T13:00:00+00:00"
+  },
+  "temperature_profile": {
+    "warmest_mean_month": 7,
+    "coldest_mean_month": 1,
+    "warmest_mean_season": "Summer",
+    "coldest_mean_season": "Winter",
+    "warmest_mean_utc_hour": 12,
+    "coldest_mean_utc_hour": 2,
+    "annual_mean_linear_slope_c_per_year": 0.1315219396857611
+  },
+  "strongest_temperature_pearson_correlations": {
+    "dew point 2m": 0.6488469494534225,
+    "pressure msl": -0.6293278391542303,
+    "surface pressure": -0.6108978154002986,
+    "relative humidity 2m": -0.6035074686435886,
+    "shortwave radiation": 0.5486401328960265
+  },
+  "temperature_autocorrelation": {
+    "1": 0.9900390225206596,
+    "24": 0.9695091040759605,
+    "168": 0.9061707477558105
+  },
+  "precipitation": {
+    "wet_hour_count": 9226,
+    "wet_hour_fraction": 0.131559434177504,
+    "dry_hour_fraction": 0.868440565822496,
+    "wet_hour_mean_mm": 0.8675373943203988,
+    "total_mm": 8003.9,
+    "maximum_hourly_mm": 13.0,
+    "maximum_hourly_timestamp_utc": "2015-10-23T09:00:00+00:00"
+  },
+  "wind_direction_circular": {
+    "mean_direction_deg": 346.4563315333714,
+    "resultant_length": 0.333314875348148,
+    "non_calm_observation_count": 70105,
+    "correlation_treatment": "Pearson correlations use sine and cosine components; direction degrees are excluded."
+  },
+  "seasonal_decomposition": {
+    "method": "Classical additive seasonal_decompose",
+    "sampling_frequency": "Monthly mean temperature from hourly training observations",
+    "period": 12,
+    "two_sided_trend": true,
+    "training_only": true
+  },
+  "limitations": [
+    "ERA5 is a gridded reanalysis product, not an Antalya station observation.",
+    "One 0.25-degree grid cell cannot represent all local elevation, coastline, or urban effects.",
+    "EDA and feature choices are restricted to the 2015-2022 training period.",
+    "Associations are descriptive and do not establish causation."
+  ]
+}
