@@ -20,6 +20,12 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest>=8"]
+ensembles = [
+    "xgboost-cpu>=3.0,<4",
+    "lightgbm>=4.5,<5",
+    "catboost>=1.2,<2",
+    "shap>=0.46,<1",
+]
 
 [project.scripts]
 earthcast-download = "earthcast.cli:main"
@@ -32,6 +38,7 @@ earthcast-train-optimization = "earthcast.optimization_experiments:main"
 earthcast-prepare-classification = "earthcast.classification_data:main"
 earthcast-train-classification = "earthcast.classification_experiments:main"
 earthcast-train-unsupervised = "earthcast.unsupervised_experiments:main"
+earthcast-train-ensembles = "earthcast.ensemble_experiments:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
