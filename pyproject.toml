@@ -31,6 +31,7 @@ earthcast-train-baselines = "earthcast.experiments:main"
 earthcast-train-optimization = "earthcast.optimization_experiments:main"
 earthcast-prepare-classification = "earthcast.classification_data:main"
 earthcast-train-classification = "earthcast.classification_experiments:main"
+earthcast-train-unsupervised = "earthcast.unsupervised_experiments:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
