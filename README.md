@@ -114,19 +114,19 @@ See `reports/modeling/task03/summary.md`, `leaderboard.csv`, `metrics.json`, `di
 
 Task 04 introduces a reusable NumPy optimization engine (`GradientDescent`, `Momentum`, `RMSProp`, `Adam`), central finite-difference gradient verification, `IterativeLinearRegression`, SVD-based/iterative `RidgeRegression`, and coordinate-descent `LassoRegression` (all fitted on 2015–2022 training data only).
 
-| Model | Source | Group | Val RMSE (°C) | Val MAE (°C) | Val R² | Val MBE (°C) | Skill vs Pers | Skill vs Clim |
-|---|---|---|---:|---:|---:|---:|---:|---:|
-| Task 04 Iterative OLS (Mini-Batch GD) | Task 04 | `E_full_features` | 1.7733 | 1.3577 | 0.9570 | -0.1251 | +0.2324 | +0.6794 |
-| Task 04 Lasso (`λ=0.01`, `63/140` non-zero) | Task 04 | `E_full_features` | 1.7734 | 1.3558 | 0.9570 | -0.1448 | +0.2323 | +0.6794 |
-| Task 04 Ridge (`λ=0.01`, SVD) | Task 04 | `E_full_features` | 1.7738 | 1.3587 | 0.9570 | -0.1302 | +0.2319 | +0.6792 |
-| Task 03 NumPy OLS | Task 03 | `E_full_features` | 1.7775 | 1.3605 | 0.9568 | -0.1330 | +0.2287 | +0.6779 |
-| Task 04 Iterative OLS (Adam) | Task 04 | `D_historical_temperature` | 1.7944 | 1.3684 | 0.9559 | -0.1180 | +0.2140 | +0.6717 |
-| Task 04 Ridge (`λ=0.001`, SVD) | Task 04 | `D_historical_temperature` | 1.7952 | 1.3638 | 0.9559 | -0.1299 | +0.2133 | +0.6714 |
-| Task 04 Lasso (`λ=0.001`, `33/35` non-zero) | Task 04 | `D_historical_temperature` | 1.7968 | 1.3645 | 0.9558 | -0.1238 | +0.2119 | +0.6708 |
-| Task 03 NumPy OLS | Task 03 | `D_historical_temperature` | 1.7987 | 1.3660 | 0.9557 | -0.1267 | +0.2103 | +0.6701 |
+| Model | Source | Group | Status | Val RMSE (°C) | Val MAE (°C) | Val R² | Val MBE (°C) | Skill vs Pers | Skill vs Clim |
+|---|---|---|---|---:|---:|---:|---:|---:|---:|
+| Task 04 Iterative OLS (Mini-Batch GD) | Task 04 | `E_full_features` | `budget_exhausted` | 1.7733 | 1.3577 | 0.9570 | -0.1251 | +0.2324 | +0.6794 |
+| Task 04 Lasso (`λ=0.01`, `63/140` non-zero) | Task 04 | `E_full_features` | `max_iter` | 1.7734 | 1.3558 | 0.9570 | -0.1448 | +0.2323 | +0.6794 |
+| Task 04 Ridge (`λ=0.01`, SVD) | Task 04 | `E_full_features` | `converged` | 1.7738 | 1.3587 | 0.9570 | -0.1302 | +0.2319 | +0.6792 |
+| Task 03 NumPy OLS | Task 03 | `E_full_features` | `analytical` | 1.7775 | 1.3605 | 0.9568 | -0.1330 | +0.2287 | +0.6779 |
+| Task 04 Iterative OLS (Adam) | Task 04 | `D_historical_temperature` | `budget_exhausted` | 1.7944 | 1.3684 | 0.9559 | -0.1180 | +0.2140 | +0.6717 |
+| Task 04 Ridge (`λ=0.001`, SVD) | Task 04 | `D_historical_temperature` | `converged` | 1.7952 | 1.3638 | 0.9559 | -0.1299 | +0.2133 | +0.6714 |
+| Task 04 Lasso (`λ=0.001`, `33/35` non-zero) | Task 04 | `D_historical_temperature` | `max_iter` | 1.7968 | 1.3645 | 0.9558 | -0.1238 | +0.2119 | +0.6708 |
+| Task 03 NumPy OLS | Task 03 | `D_historical_temperature` | `analytical` | 1.7987 | 1.3660 | 0.9557 | -0.1267 | +0.2103 | +0.6701 |
 
-- **Ridge Conditioning**: At `λ=0.01` on Group E, Ridge stabilizes the ill-conditioned 140-feature design matrix (`condition_number: 15,180 → 69.41`, `||w||₂: 66.12 → 2.82`) and slightly improves validation RMSE (`1.7775 → 1.7738 °C`).
-- **Lasso Sparsity**: At `λ=0.01` on Group E, Lasso reduces active weights from `140` to `63` while achieving Validation RMSE `1.7734 °C` and MAE `1.3558 °C`.
+- **Ridge Conditioning**: At `λ=0.01` on Group E (`status=converged` via SVD), Ridge stabilizes the ill-conditioned 140-feature design matrix (`condition_number: 15,180 → 69.41`, `||w||₂: 66.12 → 2.82`) and slightly improves validation RMSE (`1.7775 → 1.7738 °C`).
+- **Lasso Sparsity (Budget-Limited)**: At `λ=0.01` on Group E, coordinate descent hit `max_iter=5000` (`status=max_iter`, usable approximation rather than full KKT convergence), reducing active weights from `140` to `63` with Validation RMSE `1.7734 °C` and MAE `1.3558 °C`.
 - **Standardization & Stability**: Train-only standardization reduces Group D/E gradient Lipschitz constants by 5+ orders of magnitude (`L_raw ≈ 1.65×10⁷` vs `L_std = 48.16` on Group E); Batch GD diverges cleanly when `lr > 2 / L`.
 
 ![Optimizer convergence by updates](reports/modeling/task04/figures/02_optimizer_convergence_by_updates.png)

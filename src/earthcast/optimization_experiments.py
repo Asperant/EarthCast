@@ -399,13 +399,13 @@ def _write_task04_summary(
         "",
         "## Task 03 vs Task 04 Validation Leaderboard",
         "",
-        "| Model | Source | Group | Val RMSE (°C) | Val MAE (°C) | Val R² | Val MBE (°C) | Skill vs Pers | Skill vs Clim |",
-        "|---|---|---|---:|---:|---:|---:|---:|---:|",
+        "| Model | Source | Group | Status | Val RMSE (°C) | Val MAE (°C) | Val R² | Val MBE (°C) | Skill vs Pers | Skill vs Clim |",
+        "|---|---|---|---|---:|---:|---:|---:|---:|---:|",
     ]
 
     for _, row in leaderboard_df.loc[leaderboard_df["status"] != "diverged"].sort_values("rmse").iterrows():
         lines.append(
-            f"| {row['model_label']} | {row['source_task']} | `{row['feature_group']}` | "
+            f"| {row['model_label']} | {row['source_task']} | `{row['feature_group']}` | `{row['status']}` | "
             f"{row['rmse']:.6f} | {row['mae']:.6f} | {row['r2']:.6f} | {row['mbe']:+.6f} | "
             f"{row['skill_persistence']:+.6f} | {row['skill_climatology']:+.6f} |"
         )
@@ -415,9 +415,9 @@ def _write_task04_summary(
             "",
             "## Key Measured Findings",
             "",
-            f"- **Best Task 04 Validation Model**: `{best_t4['model_label']}` achieved Validation RMSE = **{best_t4['rmse']:.6f} °C**, MAE = **{best_t4['mae']:.6f} °C**, R² = **{best_t4['r2']:.6f}** (vs Task 03 NumPy OLS Group E RMSE = **{ols_e['rmse']:.6f} °C**).",
-            f"- **Best Ridge Model**: `{ridge_best['feature_group']}` at `lambda={ridge_best['lambda']:g}` -> Validation RMSE = **{ridge_best['val_rmse']:.6f} °C**, L2 norm = `{ridge_best['l2_norm']:.4f}`, condition number = `{ridge_best['condition_number']:.2f}`.",
-            f"- **Best Lasso Model**: `{lasso_best['feature_group']}` at `lambda={lasso_best['lambda']:g}` -> Validation RMSE = **{lasso_best['val_rmse']:.6f} °C**, non-zero weights = `{int(lasso_best['n_nonzero'])} / {int(lasso_best['n_features'])}`.",
+            f"- **Best Task 04 Validation Model**: `{best_t4['model_label']}` (`status={best_t4['status']}`) achieved Validation RMSE = **{best_t4['rmse']:.6f} °C**, MAE = **{best_t4['mae']:.6f} °C**, R² = **{best_t4['r2']:.6f}** (vs Task 03 NumPy OLS Group E RMSE = **{ols_e['rmse']:.6f} °C**).",
+            f"- **Best Ridge Model**: `{ridge_best['feature_group']}` at `lambda={ridge_best['lambda']:g}` (`converged={ridge_best['converged']}`) -> Validation RMSE = **{ridge_best['val_rmse']:.6f} °C**, L2 norm = `{ridge_best['l2_norm']:.4f}`, condition number = `{ridge_best['condition_number']:.2f}`.",
+            f"- **Best Lasso Model**: `{lasso_best['feature_group']}` at `lambda={lasso_best['lambda']:g}` (`converged={lasso_best['converged']}`, `reason={lasso_best['convergence_reason']}`) -> Validation RMSE = **{lasso_best['val_rmse']:.6f} °C**, non-zero weights = `{int(lasso_best['n_nonzero'])} / {int(lasso_best['n_features'])}`.",
             f"- **Learning-Rate Stability & Divergence**: `{div_count}` runs diverged cleanly and were halted without replacement across the learning-rate grid (exceeding `2 / L` for Batch GD or destabilizing Adam).",
             "- **Standardization**: Train-only standardization reduces Group D/E Lipschitz constants by orders of magnitude, enabling larger stable step sizes and dramatically faster convergence.",
             "",
