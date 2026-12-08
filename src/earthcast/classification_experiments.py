@@ -71,7 +71,7 @@ from earthcast.optimization.momentum import Momentum
 from earthcast.optimization.rmsprop import RMSProp
 from earthcast.preprocessing import Standardizer
 
-DEFAULT_FEATURE_MANIFEST = Path("reports/eda/feature-manifest.json")
+DEFAULT_FEATURE_MANIFEST = Path("reports/features/feature-manifest.json")
 DEFAULT_REPORTS_DIR = Path("reports/modeling/task05")
 DEFAULT_ARTIFACTS_DIR = Path("artifacts/modeling/task05")
 
