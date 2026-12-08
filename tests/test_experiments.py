@@ -123,3 +123,88 @@ def test_load_feature_manifest_rejects_target_leakage(tmp_path) -> None:
     bad_path.write_text(json.dumps(manifest), encoding="utf-8")
     with pytest.raises(ValueError, match="forbidden columns"):
         load_feature_manifest(bad_path)
+
+
+def test_holdout_guard_rejects_before_pd_read_parquet(tmp_path, monkeypatch) -> None:
+    train_path, val_path, manifest_path = _write_synthetic_splits(tmp_path)
+    fake_test = tmp_path / "test_24h.parquet"
+    fake_test.write_bytes(val_path.read_bytes())
+    symlink_test = tmp_path / "benign_alias.parquet"
+    symlink_test.symlink_to(fake_test)
+
+    read_calls: list[Path] = []
+
+    def fail_if_read(path, *args, **kwargs):
+        read_calls.append(Path(path))
+        raise AssertionError(f"pd.read_parquet must not be called for rejected path: {path}")
+
+    monkeypatch.setattr(pd, "read_parquet", fail_if_read)
+
+    # 1. Direct test filename
+    with pytest.raises(ValueError, match="Held-out test dataset"):
+        run_experiments(
+            train_path=train_path,
+            val_path=fake_test,
+            manifest_path=manifest_path,
+            output_dir=tmp_path / "out",
+            artifacts_dir=tmp_path / "art",
+            generate_figures=False,
+        )
+
+    # 2. Symlink pointing to test file
+    with pytest.raises(ValueError, match="Held-out test dataset"):
+        run_experiments(
+            train_path=train_path,
+            val_path=symlink_test,
+            manifest_path=manifest_path,
+            output_dir=tmp_path / "out",
+            artifacts_dir=tmp_path / "art",
+            generate_figures=False,
+        )
+
+    # 3. Identical train and validation paths
+    with pytest.raises(ValueError, match="distinct datasets"):
+        run_experiments(
+            train_path=train_path,
+            val_path=train_path,
+            manifest_path=manifest_path,
+            output_dir=tmp_path / "out",
+            artifacts_dir=tmp_path / "art",
+            generate_figures=False,
+        )
+
+    assert read_calls == []
+
+
+def test_holdout_guard_rejects_2025_rows_and_manifest_mismatch(tmp_path) -> None:
+    train_path, val_path, manifest_path = _write_synthetic_splits(tmp_path)
+
+    # Inject 2025 timestamps into a benignly named validation file
+    val_df = pd.read_parquet(val_path)
+    shift = pd.Timestamp("2025-01-01T00:00:00Z") - pd.to_datetime(val_df["forecast_origin"].iloc[0], utc=True)
+    val_df["forecast_origin"] = pd.to_datetime(val_df["forecast_origin"], utc=True) + shift
+    val_df["target_timestamp"] = pd.to_datetime(val_df["target_timestamp"], utc=True) + shift
+    sneaky_val = tmp_path / "validation_custom.parquet"
+    val_df.to_parquet(sneaky_val, index=False)
+
+    with pytest.raises(ValueError, match="forbidden holdout year"):
+        run_experiments(
+            train_path=train_path,
+            val_path=sneaky_val,
+            manifest_path=manifest_path,
+            output_dir=tmp_path / "out",
+            artifacts_dir=tmp_path / "art",
+            generate_figures=False,
+        )
+
+    # SHA-256 fingerprint mismatch is rejected before reading
+    with pytest.raises(ValueError, match="SHA-256 mismatch"):
+        run_experiments(
+            train_path=train_path,
+            val_path=val_path,
+            manifest_path=manifest_path,
+            output_dir=tmp_path / "out",
+            artifacts_dir=tmp_path / "art",
+            generate_figures=False,
+            expected_train_sha256="0" * 64,
+        )

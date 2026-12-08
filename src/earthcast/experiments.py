@@ -34,6 +34,7 @@ from earthcast.visualization import generate_all_figures
 DEFAULT_TRAIN_PATH = Path("data/prepared/train_24h.parquet")
 DEFAULT_VAL_PATH = Path("data/prepared/validation_24h.parquet")
 DEFAULT_MANIFEST_PATH = Path("reports/features/feature-manifest.json")
+DEFAULT_SPLIT_MANIFEST_PATH = Path("reports/data/split-manifest.json")
 DEFAULT_OUTPUT_DIR = Path("reports/modeling/task03")
 DEFAULT_ARTIFACTS_DIR = Path("artifacts/modeling/task03")
 
@@ -206,22 +207,103 @@ def _git_head_commit() -> str | None:
         return None
 
 
-def _validate_split_paths_and_frames(
+def load_split_manifest(split_manifest_path: Path | str) -> dict[str, Any]:
+    """Load split manifest JSON defining chronological partition bounds and output files."""
+    payload = json.loads(Path(split_manifest_path).read_text(encoding="utf-8"))
+    if "splits" not in payload or "output_files" not in payload:
+        raise ValueError("Split manifest is missing required 'splits' or 'output_files' keys.")
+    return payload
+
+
+def _has_forbidden_split_token(path: Path) -> bool:
+    name = path.name.lower()
+    return "test" in name or "holdout" in name
+
+
+def validate_input_paths_before_read(
     train_path: Path,
     val_path: Path,
+    *,
+    split_manifest: dict[str, Any] | None = None,
+    expected_train_sha256: str | None = None,
+    expected_val_sha256: str | None = None,
+) -> tuple[Path, Path]:
+    """Validate dataset paths, symlinks, and manifest identity before any file read."""
+    train_resolved = train_path.resolve(strict=False)
+    val_resolved = val_path.resolve(strict=False)
+
+    for raw_path, resolved_path in ((train_path, train_resolved), (val_path, val_resolved)):
+        if _has_forbidden_split_token(raw_path) or _has_forbidden_split_token(resolved_path):
+            raise ValueError(
+                f"Held-out test dataset path '{raw_path}' cannot be loaded."
+            )
+
+    if train_resolved == val_resolved:
+        raise ValueError("Training and validation paths must point to distinct datasets.")
+
+    # Always block canonical holdout path even when split_manifest is not explicitly supplied.
+    active_manifest = split_manifest
+    if active_manifest is None and DEFAULT_SPLIT_MANIFEST_PATH.exists():
+        active_manifest = load_split_manifest(DEFAULT_SPLIT_MANIFEST_PATH)
+
+    if active_manifest is not None:
+        test_rel = active_manifest.get("output_files", {}).get("test")
+        if test_rel:
+            test_resolved = Path(test_rel).resolve(strict=False)
+            if train_resolved == test_resolved or val_resolved == test_resolved:
+                raise ValueError("Held-out test dataset path resolved via split manifest is blocked.")
+
+    if split_manifest is not None:
+        expected_files = split_manifest.get("output_files", {})
+        expected_train = expected_files.get("train")
+        expected_val = expected_files.get("validation")
+        if expected_train:
+            expected_train_resolved = Path(expected_train).resolve(strict=False)
+            if train_resolved.name != expected_train_resolved.name:
+                raise ValueError(
+                    f"Training dataset filename '{train_resolved.name}' does not match "
+                    f"split manifest '{expected_train_resolved.name}'."
+                )
+        if expected_val:
+            expected_val_resolved = Path(expected_val).resolve(strict=False)
+            if val_resolved.name != expected_val_resolved.name:
+                raise ValueError(
+                    f"Validation dataset filename '{val_resolved.name}' does not match "
+                    f"split manifest '{expected_val_resolved.name}'."
+                )
+
+    if not train_resolved.exists():
+        raise FileNotFoundError(f"Training dataset not found: {train_path}")
+    if not val_resolved.exists():
+        raise FileNotFoundError(f"Validation dataset not found: {val_path}")
+
+    if expected_train_sha256 is not None:
+        actual_train_sha = _sha256_file(train_resolved)
+        if actual_train_sha != expected_train_sha256:
+            raise ValueError(
+                f"Training dataset SHA-256 mismatch: {actual_train_sha} != {expected_train_sha256}"
+            )
+    if expected_val_sha256 is not None:
+        actual_val_sha = _sha256_file(val_resolved)
+        if actual_val_sha != expected_val_sha256:
+            raise ValueError(
+                f"Validation dataset SHA-256 mismatch: {actual_val_sha} != {expected_val_sha256}"
+            )
+
+    return train_resolved, val_resolved
+
+
+def validate_split_frames(
     train_df: pd.DataFrame,
     val_df: pd.DataFrame,
     *,
     horizon_hours: int,
     target_column: str,
     allowlist: list[str],
+    split_manifest: dict[str, Any] | None = None,
+    forbidden_years: tuple[int, ...] = (2025,),
 ) -> None:
-    """Enforce chronological non-overlap, allowlist schema, and test-set exclusion."""
-    if "test" in train_path.name.lower() or "test" in val_path.name.lower():
-        raise ValueError("Held-out test dataset must never be loaded in Task 03.")
-    if train_path.resolve() == val_path.resolve():
-        raise ValueError("Training and validation paths must point to distinct datasets.")
-
+    """Validate loaded split schemas, horizon alignment, boundaries, and holdout exclusion."""
     required_cols = {"forecast_origin", "target_timestamp", target_column, *allowlist}
     for name, frame in (("train", train_df), ("validation", val_df)):
         if frame.empty:
@@ -235,6 +317,14 @@ def _validate_split_paths_and_frames(
             raise ValueError(f"{name} forecast_origin must be strictly increasing and unique.")
         if not ((targets - origins) == pd.Timedelta(hours=horizon_hours)).all():
             raise ValueError(f"{name} target_timestamp does not match {horizon_hours}h horizon.")
+        if forbidden_years:
+            bad_origin_years = sorted(set(origins.dt.year.unique()).intersection(forbidden_years))
+            bad_target_years = sorted(set(targets.dt.year.unique()).intersection(forbidden_years))
+            if bad_origin_years or bad_target_years:
+                raise ValueError(
+                    f"{name} dataset contains forbidden holdout year observations: "
+                    f"origins={bad_origin_years}, targets={bad_target_years}."
+                )
         numeric_matrix = frame[allowlist].to_numpy(dtype=np.float64)
         target_vec = frame[target_column].to_numpy(dtype=np.float64)
         if not np.isfinite(numeric_matrix).all() or not np.isfinite(target_vec).all():
@@ -243,12 +333,38 @@ def _validate_split_paths_and_frames(
     train_origins = pd.to_datetime(train_df["forecast_origin"], utc=True)
     train_targets = pd.to_datetime(train_df["target_timestamp"], utc=True)
     val_origins = pd.to_datetime(val_df["forecast_origin"], utc=True)
+    val_targets = pd.to_datetime(val_df["target_timestamp"], utc=True)
     if set(train_origins).intersection(set(val_origins)):
         raise ValueError("Training and validation forecast origins must be disjoint.")
     if train_targets.max() >= val_origins.min():
         raise ValueError(
             "Chronological boundary violation: training targets must precede validation origins."
         )
+
+    if split_manifest is not None:
+        manifest_horizon = int(split_manifest["forecast_horizon_hours"])
+        manifest_target = str(split_manifest["target"])
+        if horizon_hours != manifest_horizon or target_column != manifest_target:
+            raise ValueError(
+                f"Experiment target/horizon ({target_column}, {horizon_hours}h) does not match "
+                f"split manifest ({manifest_target}, {manifest_horizon}h)."
+            )
+        for split_name, origins, targets, frame in (
+            ("train", train_origins, train_targets, train_df),
+            ("validation", val_origins, val_targets, val_df),
+        ):
+            spec = split_manifest["splits"][split_name]
+            bound_start = pd.Timestamp(spec["origin_start_inclusive_utc"])
+            bound_end = pd.Timestamp(spec["origin_end_exclusive_utc"])
+            expected_count = int(spec["usable_sample_count"])
+            if len(frame) != expected_count:
+                raise ValueError(
+                    f"{split_name} sample count ({len(frame)}) does not match split manifest ({expected_count})."
+                )
+            if origins.min() < bound_start or origins.max() >= bound_end:
+                raise ValueError(f"{split_name} forecast origins exceed split manifest boundaries.")
+            if targets.min() < bound_start or targets.max() >= bound_end:
+                raise ValueError(f"{split_name} target timestamps exceed split manifest boundaries.")
 
 
 def _season_label(month: int) -> str:
@@ -460,7 +576,7 @@ def _write_summary_markdown(
             f"- **Improvement over Baselines**: Relative to Persistence (RMSE = {pers_row['rmse']:.4f} °C) and Historical Climatology (RMSE = {clim_row['rmse']:.4f} °C), the best linear model achieved MSE skill scores of **{best_row['skill_persistence']:+.4f}** and **{best_row['skill_climatology']:+.4f}**, respectively.",
             f"- **Multicollinearity and Rank Deficiency (Experiment E)**: With all {exp_e_diag['n_features']} features, numerical rank is **{exp_e_diag['standardized']['rank']} / {exp_e_diag['n_features']}** (rank deficiency: {exp_e_diag['standardized']['rank_deficiency']}). Standardization reduces the effective condition number from `{exp_e_diag['unscaled']['effective_condition_number']:.3e}` (unscaled centered) to `{exp_e_diag['standardized']['condition_number']:.3e}`.",
             f"- **NumPy vs scikit-learn Agreement**: Across all feature groups, `Standardizer` matches `StandardScaler` (`max_abs_val_transform_diff = {scaler_e['max_abs_val_transform_diff']:.3e}` on Group E) and `NumPyLinearRegression` matches `sklearn.linear_model.LinearRegression` predictions (`max_abs_val_pred_diff = {sk_e['max_abs_val_pred_diff']:.3e}` on Group E, rank {sk_e['rank_numpy']} vs {sk_e['rank_sklearn']}).",
-            f"- **Train-Validation Generalization**: Best model Training RMSE is {best_row['train_rmse']:.4f} °C vs Validation RMSE {best_row['rmse']:.4f} °C, while Validation MBE is `{best_row['mbe']:+.4f} °C`.",
+            f"- **Train-Validation Generalization**: Best model Training RMSE is {best_row['train_rmse']:.4f} °C vs Validation RMSE {best_row['rmse']:.4f} °C, while Validation MBE is `{best_row['mbe']:+.4f} °C`. Lower validation RMSE than training RMSE reflects inter-period variance differences between 2015–2022 and 2023–2024 rather than proving the absence of overfitting.",
             f"- **Residual Autocorrelation**: Validation residuals of `{best_row['feature_group']}` exhibit lag-1h correlation `{err['residual_autocorrelation']['best_regression'].get('1', float('nan')):.4f}` and lag-24h correlation `{err['residual_autocorrelation']['best_regression'].get('24', float('nan')):.4f}`.",
             "",
             "## Feature Groups",
@@ -488,12 +604,27 @@ def run_experiments(
     train_path: Path = DEFAULT_TRAIN_PATH,
     val_path: Path = DEFAULT_VAL_PATH,
     manifest_path: Path = DEFAULT_MANIFEST_PATH,
+    split_manifest_path: Path | None = None,
     output_dir: Path = DEFAULT_OUTPUT_DIR,
     artifacts_dir: Path = DEFAULT_ARTIFACTS_DIR,
     horizon_hours: int = 24,
     generate_figures: bool = True,
+    forbidden_years: tuple[int, ...] = (2025,),
+    expected_train_sha256: str | None = None,
+    expected_val_sha256: str | None = None,
 ) -> dict[str, Any]:
     """Execute the full Task 03 modeling, reference comparison, diagnostics, and reporting pipeline."""
+    split_manifest = (
+        load_split_manifest(split_manifest_path) if split_manifest_path is not None else None
+    )
+    train_resolved, val_resolved = validate_input_paths_before_read(
+        train_path,
+        val_path,
+        split_manifest=split_manifest,
+        expected_train_sha256=expected_train_sha256,
+        expected_val_sha256=expected_val_sha256,
+    )
+
     manifest = load_feature_manifest(manifest_path)
     manifest_horizon = int(manifest["target"]["forecast_horizon_hours"])
     if horizon_hours != manifest_horizon:
@@ -504,16 +635,16 @@ def run_experiments(
     allowlist = [item["feature_name"] for item in manifest["features"]]
     feature_groups = build_feature_groups(manifest)
 
-    train_df = pd.read_parquet(train_path)
-    val_df = pd.read_parquet(val_path)
-    _validate_split_paths_and_frames(
-        train_path,
-        val_path,
+    train_df = pd.read_parquet(train_resolved)
+    val_df = pd.read_parquet(val_resolved)
+    validate_split_frames(
         train_df,
         val_df,
         horizon_hours=horizon_hours,
         target_column=target_column,
         allowlist=allowlist,
+        split_manifest=split_manifest,
+        forbidden_years=forbidden_years,
     )
 
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -1214,6 +1345,12 @@ def build_parser() -> argparse.ArgumentParser:
         default=DEFAULT_MANIFEST_PATH,
         help="Feature manifest JSON allowlist.",
     )
+    parser.add_argument(
+        "--split-manifest",
+        type=Path,
+        default=DEFAULT_SPLIT_MANIFEST_PATH,
+        help="Split manifest JSON defining split bounds and excluded test file.",
+    )
     parser.add_argument("--horizon-hours", type=int, default=24, help="Forecast horizon in hours.")
     parser.add_argument("--output-dir", type=Path, default=DEFAULT_OUTPUT_DIR, help="Tracked report output directory.")
     parser.add_argument(
@@ -1234,6 +1371,7 @@ def main() -> int:
             train_path=args.train_path,
             val_path=args.val_path,
             manifest_path=args.feature_manifest,
+            split_manifest_path=args.split_manifest,
             output_dir=args.output_dir,
             artifacts_dir=args.artifacts_dir,
             horizon_hours=args.horizon_hours,

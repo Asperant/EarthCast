@@ -34,7 +34,7 @@
 - **Improvement over Baselines**: Relative to Persistence (RMSE = 2.0240 °C) and Historical Climatology (RMSE = 3.1318 °C), the best linear model achieved MSE skill scores of **+0.2287** and **+0.6779**, respectively.
 - **Multicollinearity and Rank Deficiency (Experiment E)**: With all 140 features, numerical rank is **132 / 140** (rank deficiency: 8). Standardization reduces the effective condition number from `1.294e+05` (unscaled centered) to `1.518e+04`.
 - **NumPy vs scikit-learn Agreement**: Across all feature groups, `Standardizer` matches `StandardScaler` (`max_abs_val_transform_diff = 0.000e+00` on Group E) and `NumPyLinearRegression` matches `sklearn.linear_model.LinearRegression` predictions (`max_abs_val_pred_diff = 2.132e-13` on Group E, rank 132 vs 132).
-- **Train-Validation Generalization**: Best model Training RMSE is 1.8046 °C vs Validation RMSE 1.7775 °C, while Validation MBE is `-0.1330 °C`.
+- **Train-Validation Generalization**: Best model Training RMSE is 1.8046 °C vs Validation RMSE 1.7775 °C, while Validation MBE is `-0.1330 °C`. Lower validation RMSE than training RMSE reflects inter-period variance differences between 2015–2022 and 2023–2024 rather than proving the absence of overfitting.
 - **Residual Autocorrelation**: Validation residuals of `E_full_features` exhibit lag-1h correlation `0.9405` and lag-24h correlation `-0.0313`.
 
 ## Feature Groups
