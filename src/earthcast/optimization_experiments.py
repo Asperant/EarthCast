@@ -457,13 +457,32 @@ def run_optimization_experiments(
     quick: bool = False,
     generate_figures: bool = True,
     forbidden_years: tuple[int, ...] = (2025,),
+    expected_train_sha256: str | None = None,
+    expected_val_sha256: str | None = None,
 ) -> dict[str, Any]:
     """Execute Task 04 gradient checks, optimizer benchmarks, regularization sweeps, and reporting."""
     split_manifest = (
         load_split_manifest(split_manifest_path) if split_manifest_path is not None else None
     )
+    from earthcast.experiments import TRUSTED_REGRESSION_FINGERPRINTS
+
+    resolved_train_sha = (
+        expected_train_sha256
+        if expected_train_sha256 is not None
+        else (TRUSTED_REGRESSION_FINGERPRINTS["train"] if split_manifest is not None else None)
+    )
+    resolved_val_sha = (
+        expected_val_sha256
+        if expected_val_sha256 is not None
+        else (TRUSTED_REGRESSION_FINGERPRINTS["validation"] if split_manifest is not None else None)
+    )
     train_resolved, val_resolved = validate_input_paths_before_read(
-        train_path, val_path, split_manifest=split_manifest
+        train_path,
+        val_path,
+        split_manifest=split_manifest,
+        expected_train_sha256=resolved_train_sha,
+        expected_val_sha256=resolved_val_sha,
+        require_canonical_paths=split_manifest is not None,
     )
 
     manifest = load_feature_manifest(manifest_path)

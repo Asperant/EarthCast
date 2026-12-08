@@ -207,6 +207,12 @@ def _git_head_commit() -> str | None:
         return None
 
 
+TRUSTED_REGRESSION_FINGERPRINTS: dict[str, str] = {
+    "train": "8108d9026abf47d18e50971b7455b225951d6d8ba7ba88cf228190ae40957f08",
+    "validation": "c41e3ad40dc67ca8c41a7c89b248bcb815afcf4d67ca2aadc2ab752d6018ab59",
+}
+
+
 def load_split_manifest(split_manifest_path: Path | str) -> dict[str, Any]:
     """Load split manifest JSON defining chronological partition bounds and output files."""
     payload = json.loads(Path(split_manifest_path).read_text(encoding="utf-8"))
@@ -227,8 +233,9 @@ def validate_input_paths_before_read(
     split_manifest: dict[str, Any] | None = None,
     expected_train_sha256: str | None = None,
     expected_val_sha256: str | None = None,
+    require_canonical_paths: bool = False,
 ) -> tuple[Path, Path]:
-    """Validate dataset paths, symlinks, and manifest identity before any file read."""
+    """Validate dataset paths, symlinks, canonical identity, and SHA-256 before any file read."""
     train_resolved = train_path.resolve(strict=False)
     val_resolved = val_path.resolve(strict=False)
 
@@ -259,6 +266,11 @@ def validate_input_paths_before_read(
         expected_val = expected_files.get("validation")
         if expected_train:
             expected_train_resolved = Path(expected_train).resolve(strict=False)
+            if require_canonical_paths and train_resolved != expected_train_resolved:
+                raise ValueError(
+                    f"Training dataset path '{train_resolved}' does not match canonical "
+                    f"split manifest path '{expected_train_resolved}'."
+                )
             if train_resolved.name != expected_train_resolved.name:
                 raise ValueError(
                     f"Training dataset filename '{train_resolved.name}' does not match "
@@ -266,6 +278,11 @@ def validate_input_paths_before_read(
                 )
         if expected_val:
             expected_val_resolved = Path(expected_val).resolve(strict=False)
+            if require_canonical_paths and val_resolved != expected_val_resolved:
+                raise ValueError(
+                    f"Validation dataset path '{val_resolved}' does not match canonical "
+                    f"split manifest path '{expected_val_resolved}'."
+                )
             if val_resolved.name != expected_val_resolved.name:
                 raise ValueError(
                     f"Validation dataset filename '{val_resolved.name}' does not match "
@@ -617,12 +634,23 @@ def run_experiments(
     split_manifest = (
         load_split_manifest(split_manifest_path) if split_manifest_path is not None else None
     )
+    resolved_train_sha = (
+        expected_train_sha256
+        if expected_train_sha256 is not None
+        else (TRUSTED_REGRESSION_FINGERPRINTS["train"] if split_manifest is not None else None)
+    )
+    resolved_val_sha = (
+        expected_val_sha256
+        if expected_val_sha256 is not None
+        else (TRUSTED_REGRESSION_FINGERPRINTS["validation"] if split_manifest is not None else None)
+    )
     train_resolved, val_resolved = validate_input_paths_before_read(
         train_path,
         val_path,
         split_manifest=split_manifest,
-        expected_train_sha256=expected_train_sha256,
-        expected_val_sha256=expected_val_sha256,
+        expected_train_sha256=resolved_train_sha,
+        expected_val_sha256=resolved_val_sha,
+        require_canonical_paths=split_manifest is not None,
     )
 
     manifest = load_feature_manifest(manifest_path)

@@ -208,3 +208,21 @@ def test_holdout_guard_rejects_2025_rows_and_manifest_mismatch(tmp_path) -> None
             generate_figures=False,
             expected_train_sha256="0" * 64,
         )
+
+    # Canonical path check rejects impostor files with matching filenames
+    from earthcast.experiments import validate_input_paths_before_read
+
+    fake_manifest = {
+        "output_files": {
+            "train": "data/prepared/train_24h.parquet",
+            "validation": "data/prepared/validation_24h.parquet",
+            "test": "data/prepared/test_24h.parquet",
+        }
+    }
+    with pytest.raises(ValueError, match="canonical split manifest path"):
+        validate_input_paths_before_read(
+            train_path,
+            val_path,
+            split_manifest=fake_manifest,
+            require_canonical_paths=True,
+        )
