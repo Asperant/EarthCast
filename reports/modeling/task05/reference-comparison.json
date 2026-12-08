@@ -1,0 +1,50 @@
+{
+  "logistic_unweighted_group_d": {
+    "C_sklearn": 0.1429878746282315,
+    "max_prob_abs_diff_2024": 0.1488796684438779,
+    "mean_prob_abs_diff_2024": 0.01273838235009024,
+    "max_weight_abs_diff": 0.4074729998846756,
+    "our_roc_auc": 0.907390451403792,
+    "sklearn_roc_auc": 0.9072395522156607,
+    "our_pr_auc": 0.815316808244402,
+    "sklearn_pr_auc": 0.8137466895882706
+  },
+  "logistic_balanced_group_d": {
+    "C_sklearn": 0.1429878746282315,
+    "max_prob_abs_diff_2024": 0.2075631886900975,
+    "mean_prob_abs_diff_2024": 0.020340318545025448,
+    "our_roc_auc": 0.907608371435242,
+    "sklearn_roc_auc": 0.9066616508780344,
+    "our_pr_auc": 0.810221610229196,
+    "sklearn_pr_auc": 0.8069046642981514
+  },
+  "gaussian_nb_group_d": {
+    "var_smoothing": 1e-09,
+    "max_prob_abs_diff_2024": 6.550315845288424e-14,
+    "our_roc_auc": 0.8460856104121749,
+    "sklearn_roc_auc": 0.8460856104121749
+  },
+  "knn_best_group_c_subset": {
+    "n_neighbors": 51,
+    "metric": "manhattan",
+    "weights": "distance",
+    "subset_size": 12000,
+    "max_prob_abs_diff_2024": 4.440892098500626e-16,
+    "our_pr_auc": 0.7741870729830607,
+    "sklearn_pr_auc": 0.7741870729830607
+  },
+  "linear_svm_unweighted_group_d": {
+    "C_sklearn": 0.014298787462823152,
+    "our_roc_auc": 0.9117154643599275,
+    "sklearn_roc_auc": 0.912274789712898,
+    "our_pr_auc": 0.8191235503532968,
+    "sklearn_pr_auc": 0.8196636692338215
+  },
+  "metrics_consistency_check_2024": {
+    "roc_auc_abs_diff": 0.0,
+    "pr_auc_abs_diff": 0.0,
+    "brier_abs_diff": 0.0,
+    "log_loss_abs_diff": 0.0,
+    "f1_abs_diff": 0.0
+  }
+}

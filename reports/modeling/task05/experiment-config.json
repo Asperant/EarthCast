@@ -1,0 +1,59 @@
+{
+  "provenance": {
+    "git_commit": "389361a050c4301196fb74f7641daf2b71b22937",
+    "git_tracked_tree_clean": true,
+    "git_tracked_dirty_files": [],
+    "git_diff_sha256": null,
+    "python_version": "3.10.12",
+    "numpy_version": "2.2.6",
+    "pandas_version": "2.3.3",
+    "scikit_learn_version": "1.7.2"
+  },
+  "datasets": {
+    "train_path": "/home/asrin/Desktop/EarthCast/data/prepared/classification_train_24h.parquet",
+    "train_sha256": "f813873401c420ed2a9d7b458f38120c5d38744ced3f4467042bfbdfa6c186c7",
+    "val_path": "/home/asrin/Desktop/EarthCast/data/prepared/classification_validation_24h.parquet",
+    "val_sha256": "62ef13e317fcb8990053b1c752fd0feaf1113d40db2f8b0090e79367112449dc",
+    "canonical_paths_enforced": true
+  },
+  "hyperparameters": {
+    "quick_mode": false,
+    "seed": 42,
+    "best_l2_lambda": 0.0001,
+    "best_knn_cfg": {
+      "n_neighbors": 51,
+      "metric": "manhattan",
+      "weights": "distance"
+    },
+    "knn_subset_size": 12000,
+    "best_svm_l2": 0.001,
+    "best_rbf_c": 1.0,
+    "gnb_var_smoothing": 1e-09
+  },
+  "config_sha256": "e2bcf5371d2303c24042f3a0b8a5ea4d6521f7d70db24dab3f458919ef0ac74f",
+  "serialization_verification": {
+    "logreg_group_d_max_prob_abs_diff": 0.0,
+    "linear_svm_group_d_max_score_abs_diff": 0.0
+  },
+  "generated_figures": [
+    "01_class_distribution.png",
+    "02_monthly_rain_prevalence.png",
+    "03_diurnal_rain_prevalence.png",
+    "04_rain_feature_correlations.png",
+    "05_logistic_convergence.png",
+    "06_regularization_effect.png",
+    "07_knn_k_selection.png",
+    "08_svm_margin_and_c_selection.png",
+    "09_feature_group_comparison.png",
+    "10_imbalance_strategy_comparison.png",
+    "11_threshold_precision_recall_tradeoff.png",
+    "12_roc_curves_comparison.png",
+    "13_precision_recall_curves_comparison.png",
+    "14_confusion_matrices_top_models.png",
+    "15_calibration_reliability_diagrams.png",
+    "16_error_analysis_by_season_and_rainfall.png",
+    "17_logistic_top_coefficients.png",
+    "18_classification_model_leaderboard.png"
+  ],
+  "holdout_policy": "2025 data was never read, hashed, predicted, or evaluated."
+}

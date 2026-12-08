@@ -11,8 +11,9 @@ Given weather information available at or before a UTC forecast origin t, predic
 - **Completed (Task 01 & Task 02)**: Open-Meteo ERA5 hourly acquisition, source quality checks, training-period EDA, leakage-safe temporal feature engineering (140 features), and chronological dataset preparation (`train` 2015–2022, `validation` 2023–2024, `test` 2025).
 - **Completed (Task 03)**: Persistence and Historical Climatology baselines, train-only NumPy `Standardizer`, analytical NumPy OLS `LinearRegression` (`numpy.linalg.lstsq`), custom NumPy evaluation metrics, scikit-learn reference verification, feature-group and conditioning experiments, and validation error analysis.
 - **Completed (Task 04)**: Reusable NumPy optimization engine (`GradientDescent`, `Momentum`, `RMSProp`, `Adam`), central finite-difference gradient verification, `IterativeLinearRegression`, analytical SVD & iterative `RidgeRegression`, coordinate-descent `LassoRegression`, convergence/LR/batch/standardization/regularization experiments, and pre-read holdout guard hardening.
-- **Holdout Test Policy**: The 2025 test split (`data/prepared/test_24h.parquet`) remains strictly untouched and is blocked prior to file reads.
-- **Next (Task 05)**: Nonlinear models (for example, multilayer perceptrons / neural architectures) reusing the optimization engine on the same chronological splits.
+- **Completed (Task 05)**: Leakage-safe 24h binary rain event classification (`target_rain_24h`, `>= 1.0 mm` over `(t, t+24h]`), classification baselines, NumPy `LogisticRegression`, `KNNClassifier`, `GaussianNaiveBayes`, and hinge-loss `LinearSVM` evaluated under chronological `2015–2022` train -> `2023` dev selection -> `2024` frozen comparison, plus calibration and error analysis.
+- **Holdout Test Policy**: The 2025 test split (`data/prepared/test_24h.parquet`, raw `2025` JSON, and full-period 2015–2025 tables) remains strictly untouched and is blocked prior to file reads.
+- **Next (Task 06)**: Tree-based ensembles and nonlinear tabular/neural architectures under the same strict holdout protocol.
 
 ## Dataset
 
@@ -81,9 +82,12 @@ earthcast-train-optimization \
   --horizon-hours 24 --seed 42 \
   --output-dir reports/modeling/task04 \
   --artifacts-dir artifacts/modeling/task04
+
+earthcast-prepare-classification --overwrite
+earthcast-train-classification
 ~~~
 
-Use `--quick` with `earthcast-train-optimization` for a fast CPU smoke run.
+Use `--quick` with `earthcast-train-optimization` or `earthcast-train-classification` for a fast CPU smoke run.
 
 ## Task 03 Validation Results (2023–2024 Validation Split)
 
@@ -137,19 +141,55 @@ Task 04 introduces a reusable NumPy optimization engine (`GradientDescent`, `Mom
 
 See `reports/modeling/task04/summary.md` and accompanying CSV/JSON reports for full optimizer, learning-rate, batch-size, standardization, and regularization tables.
 
+## Task 05 Binary Precipitation Classification (`target_rain_24h`)
+
+Task 05 introduces a binary precipitation forecasting formulation (`target_rain_24h = 1` when cumulative precipitation over `(t, t+24h]` is `>= 1.0 mm`), prepared exclusively from 2015–2024 annual raw ERA5 files with zero 2025 access (`69,936` train origins, `8,736` `2023` development origins for hyperparameter/threshold/calibration selection, and `8,760` frozen `2024` internal evaluation origins).
+
+### Frozen 2024 Internal Evaluation Highlights
+
+| Model | Features | Train Scope | Thr | 2023 PR-AUC | 2024 ROC-AUC | 2024 PR-AUC | 2024 F1 | 2024 Brier | Status |
+|---|---|---|---:|---:|---:|---:|---:|---:|---|
+| Logistic Regression (`unweighted`) | `C_meteo_history` (87) | `full_train` | 0.500 | 0.8068 | 0.9112 | **0.8223** | **0.7309** | **0.0735** | `max_epochs_reached` |
+| Linear SVM (`unweighted`, hinge) | `D_full_features` (140) | `full_train` | 0.000 | 0.8225 | **0.9117** | 0.8191 | 0.7133 | N/A | `max_epochs_reached` |
+| Logistic Regression (`unweighted`) | `B_current_and_calendar` (19) | `full_train` | 0.500 | 0.7977 | 0.9104 | 0.8179 | 0.7299 | 0.0746 | `max_epochs_reached` |
+| Logistic Regression (`unweighted`) | `D_full_features` (140) | `full_train` | 0.500 | 0.8169 | 0.9074 | 0.8153 | 0.7290 | 0.0755 | `max_epochs_reached` |
+| RBF SVM Reference (`sklearn`, `C=1.0`) | `C_meteo_history` (87) | `n=12,000` subset | 0.000 | 0.8215 | 0.8995 | 0.8147 | 0.7140 | N/A | `libsvm_exact` |
+| Logistic Regression (`balanced`, tuned) | `D_full_features` (140) | `full_train` | 0.650 | 0.8135 | 0.9076 | 0.8102 | 0.7129 | 0.1077 | `max_epochs_reached` |
+| Gaussian Naive Bayes | `B_current_and_calendar` (19) | `full_train` | 0.500 | 0.7529 | 0.8808 | 0.7826 | 0.7012 | 0.0991 | `closed_form` |
+| KNN (`K=51`, Manhattan, distance) | `C_meteo_history` (87) | `n=12,000` subset | 0.500 | 0.7523 | 0.8833 | 0.7742 | 0.6667 | 0.0856 | `nonparametric` |
+| 24h Precip Persistence Baseline | `precipitation_rolling_sum_24h` | `full_train` | 1.0 mm | — | N/A | N/A | 0.5945 | N/A | `rule_based` |
+| Calendar (`Month, Hour`) Baseline | `Calendar` | `full_train` | 0.500 | 0.3565 | 0.7771 | 0.4253 | 0.2131 | 0.1334 | `closed_form` |
+| Historical Prevalence Baseline | `None` | `full_train` | 0.500 | 0.2476 | 0.5000 | 0.1987 | 0.0000 | 0.1595 | `closed_form` |
+| Majority Class Baseline | `None` | `full_train` | 0.500 | N/A | N/A | N/A | 0.0000 | N/A | `closed_form` |
+
+- **Seasonality & Imbalance**: Rain prevalence averages `21.49%` in `2015–2022` (`50.16%` in January vs `0.47%` in August), `24.76%` in `2023`, and `19.87%` in `2024`.
+- **Calibration (2023-only fitted -> 2024 evaluated)**: Uncalibrated Group D `LogisticRegression` is already well calibrated (`ECE = 0.0278`, `Brier = 0.0755`, `log_loss = 0.2724`); 2023 Platt sigmoid calibration corrects balanced `LogisticRegression` (`ECE: 0.1080 -> 0.0289`) and conditionally overconfident `GaussianNaiveBayes` (`log_loss: 4.4570 -> 0.3794`, `ECE: 0.2110 -> 0.0487`).
+- **Verification**: Central finite-difference relative gradient errors are `5.17e-09` (unweighted LogReg), `7.11e-09` (balanced LogReg), and `3.89e-09` (LinearSVM away from hinge kink); custom metrics match `sklearn.metrics` with `0.0` diff, and JSON reload prediction parity is `0.0` `max_abs_diff`.
+
+![Task 05 class distribution](reports/modeling/task05/figures/01_class_distribution.png)
+
+![Frozen 2024 Precision-Recall curves](reports/modeling/task05/figures/13_precision_recall_curves_comparison.png)
+
+![Calibration reliability diagrams](reports/modeling/task05/figures/15_calibration_reliability_diagrams.png)
+
+![Frozen 2024 classification leaderboard](reports/modeling/task05/figures/18_classification_model_leaderboard.png)
+
+See `reports/modeling/task05/summary.md`, `leaderboard.csv`, `metrics.json`, `calibration-results.csv`, `error-analysis.json`, and `experiment-config.json` for full 2023/2024 splits, threshold sweeps, and seasonal/intensity error breakdowns.
+
 ## Scientific Limitations
 
 - **Retrospective Reanalysis**: ERA5 is a consistent historical reanalysis, not a real-time operational weather feed.
-- **Linearity & Multicollinearity**: Linear models (OLS, Ridge, Lasso) cannot capture nonlinear atmospheric dynamics. In `E_full_features` (140 features), numerical rank is `132` due to exact linear combinations, and Lasso-selected features reflect predictive correlation rather than causal meteorology.
-- **Climate Drift & Validation Selection**: 2023–2024 validation temperatures were warmer on average than 2015–2022, yielding negative MBE across linear models. Repeated validation comparisons on 2023–2024 do not constitute an independent final generalization test.
+- **Linearity, Independence & Multicollinearity**: Linear models (`OLS`, `Ridge`, `Lasso`, `LogisticRegression`, `LinearSVM`) cannot capture complex nonlinear convective dynamics; `GaussianNaiveBayes` suffers probability overconfidence (`ECE = 0.2110` uncalibrated on Group D) due to conditional independence assumptions across 140 collinear features.
+- **Subset Compute Bound & Optimization Budget**: `KNNClassifier` and reference `RBF SVM` used a deterministic stratified `n=12,000` training subset (`2015–2022`) due to `O(N_train * N_eval)` distance/kernel scaling, and mini-batch iterative models (`Adam` / coordinate descent) report explicit budget-limited `max_epochs_reached` / `max_iter` convergence states alongside converged closed-form solutions.
+- **Climate Drift & Repeated Validation**: 2023–2024 validation periods show inter-annual temperature and rain-prevalence shifts (`24.76%` in 2023 vs `19.87%` in 2024); the 2025 holdout remains strictly untouched for final generalization assessment.
 
 ## EDA and Feature Artifacts
 
 - Training-only EDA reports and figures are in `reports/eda/`.
 - Feature definitions, units, availability, and lookback are recorded in `reports/features/feature-manifest.json`.
-- Split counts, bounds, source metadata, and exclusions are recorded in `reports/data/split-manifest.json`.
+- Split counts, bounds, source metadata, and exclusions are recorded in `reports/data/split-manifest.json` and `reports/modeling/task05/classification-split-manifest.json`.
 - Preparation validation is in `reports/data/quality-report.json`.
 
 ## Tests
 
-The test suite covers data acquisition, source validation, leakage-safe temporal features, chronological partitions, pre-read holdout guards, evaluation metrics, train-only standardization, baseline forecasters, analytical OLS, reusable optimizers, finite-difference gradient checks, iterative/Ridge/Lasso regression, and end-to-end reproducibility. Run it with `pytest`.
+The test suite covers data acquisition, source validation, leakage-safe temporal features, chronological partitions, pre-read holdout guards, evaluation metrics, train-only standardization, regression/classification baselines, analytical OLS, reusable optimizers, finite-difference gradient checks, iterative/Ridge/Lasso regression, `LogisticRegression`, `KNNClassifier`, `GaussianNaiveBayes`, `LinearSVM`, calibration/metrics parity, and end-to-end reproducibility. Run it with `pytest`.

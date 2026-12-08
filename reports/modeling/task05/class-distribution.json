@@ -1,0 +1,430 @@
+{
+  "analysis_scope": "Monthly, diurnal, seasonal, and correlation statistics computed exclusively on 2015-2022 training data.",
+  "splits": {
+    "train_2015_2022": {
+      "sample_count": 69936,
+      "positive_count": 15027,
+      "negative_count": 54909,
+      "positive_prevalence": 0.2148678792038435,
+      "imbalance_ratio_neg_to_pos": 3.6540227590337393,
+      "mean_24h_precip_mm": 2.7342141386410432,
+      "p95_24h_precip_mm": 17.6,
+      "max_24h_precip_mm": 127.10000000000001
+    },
+    "dev_2023": {
+      "sample_count": 8736,
+      "positive_count": 2163,
+      "negative_count": 6573,
+      "positive_prevalence": 0.24759615384615385,
+      "imbalance_ratio_neg_to_pos": 3.0388349514563107,
+      "mean_24h_precip_mm": 3.0217032967032966,
+      "p95_24h_precip_mm": 18.3,
+      "max_24h_precip_mm": 102.9
+    },
+    "eval_2024": {
+      "sample_count": 8760,
+      "positive_count": 1741,
+      "negative_count": 7019,
+      "positive_prevalence": 0.19874429223744292,
+      "imbalance_ratio_neg_to_pos": 4.031591039632395,
+      "mean_24h_precip_mm": 2.4820776255707764,
+      "p95_24h_precip_mm": 17.099999999999998,
+      "max_24h_precip_mm": 60.499999999999986
+    },
+    "validation_2023_2024_combined": {
+      "sample_count": 17496,
+      "positive_count": 3904,
+      "negative_count": 13592,
+      "positive_prevalence": 0.22313671696387746,
+      "imbalance_ratio_neg_to_pos": 3.4815573770491803,
+      "mean_24h_precip_mm": 2.7515203475080017,
+      "p95_24h_precip_mm": 17.525000000000002,
+      "max_24h_precip_mm": 102.9
+    }
+  },
+  "train_monthly_prevalence": [
+    {
+      "month": 1,
+      "sample_count": 5784,
+      "positive_count": 2901,
+      "prevalence": 0.5015560165975104,
+      "mean_precip_24h_mm": 7.8182918395574
+    },
+    {
+      "month": 2,
+      "sample_count": 5424,
+      "positive_count": 2296,
+      "prevalence": 0.42330383480825956,
+      "mean_precip_24h_mm": 4.651603982300886
+    },
+    {
+      "month": 3,
+      "sample_count": 5952,
+      "positive_count": 2219,
+      "prevalence": 0.37281586021505375,
+      "mean_precip_24h_mm": 3.724983198924731
+    },
+    {
+      "month": 4,
+      "sample_count": 5760,
+      "positive_count": 966,
+      "prevalence": 0.16770833333333332,
+      "mean_precip_24h_mm": 1.338940972222222
+    },
+    {
+      "month": 5,
+      "sample_count": 5952,
+      "positive_count": 986,
+      "prevalence": 0.16565860215053763,
+      "mean_precip_24h_mm": 1.2226646505376344
+    },
+    {
+      "month": 6,
+      "sample_count": 5760,
+      "positive_count": 506,
+      "prevalence": 0.08784722222222222,
+      "mean_precip_24h_mm": 0.3979513888888889
+    },
+    {
+      "month": 7,
+      "sample_count": 5952,
+      "positive_count": 74,
+      "prevalence": 0.01243279569892473,
+      "mean_precip_24h_mm": 0.033467741935483866
+    },
+    {
+      "month": 8,
+      "sample_count": 5952,
+      "positive_count": 28,
+      "prevalence": 0.004704301075268817,
+      "mean_precip_24h_mm": 0.03991935483870968
+    },
+    {
+      "month": 9,
+      "sample_count": 5760,
+      "positive_count": 262,
+      "prevalence": 0.04548611111111111,
+      "mean_precip_24h_mm": 0.7319965277777778
+    },
+    {
+      "month": 10,
+      "sample_count": 5952,
+      "positive_count": 857,
+      "prevalence": 0.14398521505376344,
+      "mean_precip_24h_mm": 2.552604166666667
+    },
+    {
+      "month": 11,
+      "sample_count": 5760,
+      "positive_count": 1526,
+      "prevalence": 0.26493055555555556,
+      "mean_precip_24h_mm": 4.366649305555555
+    },
+    {
+      "month": 12,
+      "sample_count": 5928,
+      "positive_count": 2406,
+      "prevalence": 0.4058704453441296,
+      "mean_precip_24h_mm": 6.1264676113360315
+    }
+  ],
+  "train_diurnal_prevalence": [
+    {
+      "hour_utc": 0,
+      "sample_count": 2914,
+      "prevalence": 0.21173644474948525,
+      "mean_precip_24h_mm": 2.7342141386410432
+    },
+    {
+      "hour_utc": 1,
+      "sample_count": 2914,
+      "prevalence": 0.21242278654770075,
+      "mean_precip_24h_mm": 2.7342141386410432
+    },
+    {
+      "hour_utc": 2,
+      "sample_count": 2914,
+      "prevalence": 0.21379547014413178,
+      "mean_precip_24h_mm": 2.7342141386410432
+    },
+    {
+      "hour_utc": 3,
+      "sample_count": 2914,
+      "prevalence": 0.21379547014413178,
+      "mean_precip_24h_mm": 2.7342141386410432
+    },
+    {
+      "hour_utc": 4,
+      "sample_count": 2914,
+      "prevalence": 0.2151681537405628,
+      "mean_precip_24h_mm": 2.7342141386410432
+    },
+    {
+      "hour_utc": 5,
+      "sample_count": 2914,
+      "prevalence": 0.2151681537405628,
+      "mean_precip_24h_mm": 2.7342141386410432
+    },
+    {
+      "hour_utc": 6,
+      "sample_count": 2914,
+      "prevalence": 0.2151681537405628,
+      "mean_precip_24h_mm": 2.7342141386410432
+    },
+    {
+      "hour_utc": 7,
+      "sample_count": 2914,
+      "prevalence": 0.21551132463967054,
+      "mean_precip_24h_mm": 2.7342141386410432
+    },
+    {
+      "hour_utc": 8,
+      "sample_count": 2914,
+      "prevalence": 0.2151681537405628,
+      "mean_precip_24h_mm": 2.734214138641043
+    },
+    {
+      "hour_utc": 9,
+      "sample_count": 2914,
+      "prevalence": 0.2151681537405628,
+      "mean_precip_24h_mm": 2.7342141386410432
+    },
+    {
+      "hour_utc": 10,
+      "sample_count": 2914,
+      "prevalence": 0.21791352093342484,
+      "mean_precip_24h_mm": 2.7342141386410432
+    },
+    {
+      "hour_utc": 11,
+      "sample_count": 2914,
+      "prevalence": 0.22100205902539466,
+      "mean_precip_24h_mm": 2.7342141386410432
+    },
+    {
+      "hour_utc": 12,
+      "sample_count": 2914,
+      "prevalence": 0.22031571722717913,
+      "mean_precip_24h_mm": 2.7342141386410432
+    },
+    {
+      "hour_utc": 13,
+      "sample_count": 2914,
+      "prevalence": 0.21997254632807137,
+      "mean_precip_24h_mm": 2.7342141386410432
+    },
+    {
+      "hour_utc": 14,
+      "sample_count": 2914,
+      "prevalence": 0.21654083733699384,
+      "mean_precip_24h_mm": 2.7342141386410432
+    },
+    {
+      "hour_utc": 15,
+      "sample_count": 2914,
+      "prevalence": 0.21413864104323954,
+      "mean_precip_24h_mm": 2.7342141386410432
+    },
+    {
+      "hour_utc": 16,
+      "sample_count": 2914,
+      "prevalence": 0.213452299245024,
+      "mean_precip_24h_mm": 2.7342141386410432
+    },
+    {
+      "hour_utc": 17,
+      "sample_count": 2914,
+      "prevalence": 0.21173644474948525,
+      "mean_precip_24h_mm": 2.7342141386410432
+    },
+    {
+      "hour_utc": 18,
+      "sample_count": 2914,
+      "prevalence": 0.21448181194234728,
+      "mean_precip_24h_mm": 2.7342141386410432
+    },
+    {
+      "hour_utc": 19,
+      "sample_count": 2914,
+      "prevalence": 0.21413864104323954,
+      "mean_precip_24h_mm": 2.7342141386410432
+    },
+    {
+      "hour_utc": 20,
+      "sample_count": 2914,
+      "prevalence": 0.213452299245024,
+      "mean_precip_24h_mm": 2.7342141386410432
+    },
+    {
+      "hour_utc": 21,
+      "sample_count": 2914,
+      "prevalence": 0.21173644474948525,
+      "mean_precip_24h_mm": 2.7342141386410432
+    },
+    {
+      "hour_utc": 22,
+      "sample_count": 2914,
+      "prevalence": 0.21413864104323954,
+      "mean_precip_24h_mm": 2.7342141386410432
+    },
+    {
+      "hour_utc": 23,
+      "sample_count": 2914,
+      "prevalence": 0.21070693205216198,
+      "mean_precip_24h_mm": 2.734214138641043
+    }
+  ],
+  "train_seasonal_prevalence": [
+    {
+      "season": "Winter (DJF)",
+      "sample_count": 17136,
+      "prevalence": 0.44368580765639587,
+      "mean_precip_24h_mm": 6.2306839402427645
+    },
+    {
+      "season": "Spring (MAM)",
+      "sample_count": 17664,
+      "prevalence": 0.23612998188405798,
+      "mean_precip_24h_mm": 2.1037533967391306
+    },
+    {
+      "season": "Summer (JJA)",
+      "sample_count": 17664,
+      "prevalence": 0.034420289855072464,
+      "mean_precip_24h_mm": 0.154495018115942
+    },
+    {
+      "season": "Autumn (SON)",
+      "sample_count": 17472,
+      "prevalence": 0.15138507326007325,
+      "mean_precip_24h_mm": 2.550440705128205
+    }
+  ],
+  "top_feature_correlations": [
+    {
+      "feature": "cloud_cover",
+      "pearson_corr": 0.5697218183814453,
+      "abs_corr": 0.5697218183814453
+    },
+    {
+      "feature": "cloud_cover_lag_1h",
+      "pearson_corr": 0.558668081234864,
+      "abs_corr": 0.558668081234864
+    },
+    {
+      "feature": "cloud_cover_rolling_mean_24h",
+      "pearson_corr": 0.5465474849521869,
+      "abs_corr": 0.5465474849521869
+    },
+    {
+      "feature": "cloud_cover_lag_6h",
+      "pearson_corr": 0.505843283733255,
+      "abs_corr": 0.505843283733255
+    },
+    {
+      "feature": "relative_humidity_2m_rolling_mean_24h",
+      "pearson_corr": 0.48056498737598885,
+      "abs_corr": 0.48056498737598885
+    },
+    {
+      "feature": "temperature_2m_rolling_std_24h",
+      "pearson_corr": -0.4640635446941177,
+      "abs_corr": 0.4640635446941177
+    },
+    {
+      "feature": "shortwave_radiation_rolling_mean_24h",
+      "pearson_corr": -0.459550771692567,
+      "abs_corr": 0.459550771692567
+    },
+    {
+      "feature": "relative_humidity_2m",
+      "pearson_corr": 0.43511233897877527,
+      "abs_corr": 0.43511233897877527
+    },
+    {
+      "feature": "precipitation_rolling_sum_6h",
+      "pearson_corr": 0.4317980569733612,
+      "abs_corr": 0.4317980569733612
+    },
+    {
+      "feature": "precipitation_rolling_sum_3h",
+      "pearson_corr": 0.43167750221770373,
+      "abs_corr": 0.43167750221770373
+    },
+    {
+      "feature": "relative_humidity_2m_lag_1h",
+      "pearson_corr": 0.42916873259096266,
+      "abs_corr": 0.42916873259096266
+    },
+    {
+      "feature": "precipitation",
+      "pearson_corr": 0.4272100544988235,
+      "abs_corr": 0.4272100544988235
+    },
+    {
+      "feature": "precipitation_rolling_sum_12h",
+      "pearson_corr": 0.42621843651008323,
+      "abs_corr": 0.42621843651008323
+    },
+    {
+      "feature": "temperature_2m_rolling_max_24h",
+      "pearson_corr": -0.4195340588042325,
+      "abs_corr": 0.4195340588042325
+    },
+    {
+      "feature": "precipitation_lag_1h",
+      "pearson_corr": 0.411832628624431,
+      "abs_corr": 0.411832628624431
+    },
+    {
+      "feature": "temperature_2m_rolling_max_72h",
+      "pearson_corr": -0.40633012310309274,
+      "abs_corr": 0.40633012310309274
+    },
+    {
+      "feature": "temperature_2m_rolling_max_12h",
+      "pearson_corr": -0.403540600741141,
+      "abs_corr": 0.403540600741141
+    },
+    {
+      "feature": "precipitation_rolling_sum_24h",
+      "pearson_corr": 0.40211225989928795,
+      "abs_corr": 0.40211225989928795
+    },
+    {
+      "feature": "temperature_2m_rolling_max_168h",
+      "pearson_corr": -0.4017614898413409,
+      "abs_corr": 0.4017614898413409
+    },
+    {
+      "feature": "cloud_cover_rolling_mean_168h",
+      "pearson_corr": 0.40168537728602244,
+      "abs_corr": 0.40168537728602244
+    },
+    {
+      "feature": "relative_humidity_2m_lag_6h",
+      "pearson_corr": 0.40168034192157737,
+      "abs_corr": 0.40168034192157737
+    },
+    {
+      "feature": "temperature_2m_rolling_std_12h",
+      "pearson_corr": -0.3907122571574066,
+      "abs_corr": 0.3907122571574066
+    },
+    {
+      "feature": "temperature_2m_rolling_mean_168h",
+      "pearson_corr": -0.38460447964428035,
+      "abs_corr": 0.38460447964428035
+    },
+    {
+      "feature": "month_cos",
+      "pearson_corr": 0.3838826754345062,
+      "abs_corr": 0.3838826754345062
+    },
+    {
+      "feature": "temperature_2m_rolling_min_168h",
+      "pearson_corr": -0.3747556906921313,
+      "abs_corr": 0.3747556906921313
+    }
+  ]
+}

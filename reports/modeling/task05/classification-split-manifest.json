@@ -1,0 +1,127 @@
+{
+  "source_period_utc": {
+    "start": "2015-01-01T00:00:00+00:00",
+    "end": "2024-12-31T23:00:00+00:00",
+    "record_count": 87672
+  },
+  "source_files": [
+    {
+      "year": 2015,
+      "path": "data/raw/antalya_era5_2015-01-01_2025-12-31/2015-01-01_2015-12-31.json",
+      "sha256": "4c841400659501a77901af615d2ad43851bee2a85bea455533a7685fe82ffbe5",
+      "record_count": 8760
+    },
+    {
+      "year": 2016,
+      "path": "data/raw/antalya_era5_2015-01-01_2025-12-31/2016-01-01_2016-12-31.json",
+      "sha256": "edf924f675d7525a15d010bb13dcb88dc29d7c0335397fda11bc32b06c8727ac",
+      "record_count": 8784
+    },
+    {
+      "year": 2017,
+      "path": "data/raw/antalya_era5_2015-01-01_2025-12-31/2017-01-01_2017-12-31.json",
+      "sha256": "05a0cafca1dbfd26476e8bc8edd52800dd3939e778eb4ed8cffbed108752c114",
+      "record_count": 8760
+    },
+    {
+      "year": 2018,
+      "path": "data/raw/antalya_era5_2015-01-01_2025-12-31/2018-01-01_2018-12-31.json",
+      "sha256": "809bc2aec9d1aea8945775e717c56980ec2681f54f1b98c0d4ee2f8f2e7616ad",
+      "record_count": 8760
+    },
+    {
+      "year": 2019,
+      "path": "data/raw/antalya_era5_2015-01-01_2025-12-31/2019-01-01_2019-12-31.json",
+      "sha256": "2ff2aaa3d74ff08f790d3858ac76352e418b180db80cc579447a316088fff5da",
+      "record_count": 8760
+    },
+    {
+      "year": 2020,
+      "path": "data/raw/antalya_era5_2015-01-01_2025-12-31/2020-01-01_2020-12-31.json",
+      "sha256": "61cc3b9f56eeb23a59f2c8b8b1b63d7c10480b90a6ddcb8b75ff46ffe80d5259",
+      "record_count": 8784
+    },
+    {
+      "year": 2021,
+      "path": "data/raw/antalya_era5_2015-01-01_2025-12-31/2021-01-01_2021-12-31.json",
+      "sha256": "5e4aed20526c6eb0fb9b450db273e5fdc51bb1f6ceac3a374f69d20ee1b8197d",
+      "record_count": 8760
+    },
+    {
+      "year": 2022,
+      "path": "data/raw/antalya_era5_2015-01-01_2025-12-31/2022-01-01_2022-12-31.json",
+      "sha256": "4b1ba93211154e29fac14d0f954279d860425853cc2848245e0acfbf08085445",
+      "record_count": 8760
+    },
+    {
+      "year": 2023,
+      "path": "data/raw/antalya_era5_2015-01-01_2025-12-31/2023-01-01_2023-12-31.json",
+      "sha256": "e0db073c08e5bdf1083e264cec1d5cc33232096502612d2a39df41f93ba029bc",
+      "record_count": 8760
+    },
+    {
+      "year": 2024,
+      "path": "data/raw/antalya_era5_2015-01-01_2025-12-31/2024-01-01_2024-12-31.json",
+      "sha256": "f490e6693a6269980a9f5cdcb76004fe5aff3abac18c448b2ff922d5098ba22f",
+      "record_count": 8784
+    }
+  ],
+  "holdout_policy": "2025 raw source and 2025 test partition were never read, hashed, or generated.",
+  "horizon_hours": 24,
+  "rain_threshold_mm": 1.0,
+  "target": "target_rain_24h",
+  "diagnostic_sum_column": "target_precipitation_sum_24h",
+  "feature_count": 140,
+  "splits": {
+    "train": {
+      "origin_start_inclusive_utc": "2015-01-01T00:00:00+00:00",
+      "origin_end_exclusive_utc": "2023-01-01T00:00:00+00:00",
+      "usable_sample_count": 69936,
+      "shape": [
+        69936,
+        144
+      ],
+      "positive_count": 15027,
+      "negative_count": 54909,
+      "positive_prevalence": 0.2148678792038435,
+      "first_forecast_origin_utc": "2015-01-08T00:00:00+00:00",
+      "last_forecast_origin_utc": "2022-12-30T23:00:00+00:00",
+      "first_target_timestamp_utc": "2015-01-09T00:00:00+00:00",
+      "last_target_timestamp_utc": "2022-12-31T23:00:00+00:00",
+      "target_interval_within_split": true
+    },
+    "validation": {
+      "origin_start_inclusive_utc": "2023-01-01T00:00:00+00:00",
+      "origin_end_exclusive_utc": "2025-01-01T00:00:00+00:00",
+      "usable_sample_count": 17520,
+      "shape": [
+        17520,
+        144
+      ],
+      "positive_count": 3912,
+      "negative_count": 13608,
+      "positive_prevalence": 0.2232876712328767,
+      "first_forecast_origin_utc": "2023-01-01T00:00:00+00:00",
+      "last_forecast_origin_utc": "2024-12-30T23:00:00+00:00",
+      "first_target_timestamp_utc": "2023-01-02T00:00:00+00:00",
+      "last_target_timestamp_utc": "2024-12-31T23:00:00+00:00",
+      "target_interval_within_split": true
+    }
+  },
+  "output_files": {
+    "train": {
+      "path": "data/prepared/classification_train_24h.parquet",
+      "sha256": "f813873401c420ed2a9d7b458f38120c5d38744ced3f4467042bfbdfa6c186c7"
+    },
+    "validation": {
+      "path": "data/prepared/classification_validation_24h.parquet",
+      "sha256": "62ef13e317fcb8990053b1c752fd0feaf1113d40db2f8b0090e79367112449dc"
+    }
+  },
+  "regression_origin_alignment": {
+    "train_origins_exact_match": true,
+    "validation_origins_exact_match": true,
+    "train_count_diff": 0,
+    "validation_count_diff": 0
+  }
+}

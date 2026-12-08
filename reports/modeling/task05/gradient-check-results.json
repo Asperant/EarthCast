@@ -1,0 +1,18 @@
+{
+  "logistic_unweighted": {
+    "max_abs_error": 1.0964892882547872e-10,
+    "max_rel_error": 5.166811301859166e-09,
+    "checked_elements": 13
+  },
+  "logistic_balanced": {
+    "max_abs_error": 7.136363722182182e-11,
+    "max_rel_error": 7.109938253751375e-09,
+    "checked_elements": 13
+  },
+  "linear_svm_away_from_kink": {
+    "min_distance_to_hinge_kink": 0.7541176817648207,
+    "max_abs_error": 1.7447787659108371e-10,
+    "max_rel_error": 3.888302707736238e-09,
+    "checked_elements": 13
+  }
+}

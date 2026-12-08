@@ -1,0 +1,123 @@
+{
+  "analyzed_model": "LogReg (unweighted, Group D, threshold=0.250 from 2023 dev)",
+  "by_season": [
+    {
+      "season": "Winter (DJF)",
+      "count": 2160,
+      "tn": 772,
+      "fp": 321,
+      "fn": 91,
+      "tp": 976,
+      "fp_rate": 0.2936870997255261,
+      "fn_rate": 0.08528584817244611,
+      "precision": 0.7525057825751735,
+      "recall": 0.9147141518275539,
+      "f1": 0.8257191201353637
+    },
+    {
+      "season": "Spring (MAM)",
+      "count": 2208,
+      "tn": 1606,
+      "fp": 319,
+      "fn": 99,
+      "tp": 184,
+      "fp_rate": 0.1657142857142857,
+      "fn_rate": 0.3498233215547703,
+      "precision": 0.3658051689860835,
+      "recall": 0.6501766784452296,
+      "f1": 0.4681933842239186
+    },
+    {
+      "season": "Summer (JJA)",
+      "count": 2208,
+      "tn": 2100,
+      "fp": 1,
+      "fn": 102,
+      "tp": 5,
+      "fp_rate": 0.00047596382674916705,
+      "fn_rate": 0.9532710280373832,
+      "precision": 0.8333333333333334,
+      "recall": 0.04672897196261682,
+      "f1": 0.08849557522123894
+    },
+    {
+      "season": "Autumn (SON)",
+      "count": 2184,
+      "tn": 1775,
+      "fp": 125,
+      "fn": 101,
+      "tp": 183,
+      "fp_rate": 0.06578947368421052,
+      "fn_rate": 0.35563380281690143,
+      "precision": 0.5941558441558441,
+      "recall": 0.6443661971830986,
+      "f1": 0.6182432432432432
+    }
+  ],
+  "by_rainfall_bin": [
+    {
+      "rainfall_bin": "0 mm (Dry)",
+      "count": 5731,
+      "error_rate": 0.08532542313732333,
+      "mean_pred_prob": 0.07367816678407312
+    },
+    {
+      "rainfall_bin": "(0, 1) mm (Trace)",
+      "count": 1288,
+      "error_rate": 0.21506211180124224,
+      "mean_pred_prob": 0.15044997993332118
+    },
+    {
+      "rainfall_bin": "[1, 5) mm (Light)",
+      "count": 687,
+      "error_rate": 0.4294032023289665,
+      "mean_pred_prob": 0.39436113959394353
+    },
+    {
+      "rainfall_bin": "[5, 20) mm (Moderate)",
+      "count": 673,
+      "error_rate": 0.1426448736998514,
+      "mean_pred_prob": 0.7353225127315672
+    },
+    {
+      "rainfall_bin": ">= 20 mm (Heavy)",
+      "count": 381,
+      "error_rate": 0.005249343832020997,
+      "mean_pred_prob": 0.88502465272303
+    }
+  ],
+  "quadrant_meteorological_means": {
+    "TP": {
+      "count": 1348,
+      "mean_rh": 82.37017804154303,
+      "mean_cloud_cover": 82.99629080118694,
+      "mean_surface_pressure": 1009.443768545994,
+      "mean_current_precip_mm": 0.6262611275964391,
+      "mean_actual_24h_precip_mm": 14.63338278931751
+    },
+    "FP": {
+      "count": 766,
+      "mean_rh": 71.42297650130548,
+      "mean_cloud_cover": 59.28981723237598,
+      "mean_surface_pressure": 1008.3546997389035,
+      "mean_current_precip_mm": 0.045300261096605746,
+      "mean_actual_24h_precip_mm": 0.14595300261096608
+    },
+    "FN": {
+      "count": 393,
+      "mean_rh": 59.8117048346056,
+      "mean_cloud_cover": 32.92875318066158,
+      "mean_surface_pressure": 1005.0198473282443,
+      "mean_current_precip_mm": 0.01984732824427481,
+      "mean_actual_24h_precip_mm": 4.008651399491094
+    },
+    "TN": {
+      "count": 6253,
+      "mean_rh": 49.867903406364945,
+      "mean_cloud_cover": 17.49160403006557,
+      "mean_surface_pressure": 1005.564145210299,
+      "mean_current_precip_mm": 0.0033903726211418524,
+      "mean_actual_24h_precip_mm": 0.05277466815928354
+    }
+  }
+}
