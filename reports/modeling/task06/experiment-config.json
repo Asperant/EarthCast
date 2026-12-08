@@ -1,0 +1,110 @@
+{
+  "provenance": {
+    "git_commit": "baf3dde428ed84116f64bca82446564460b3061d",
+    "git_tracked_tree_clean": true,
+    "git_tracked_dirty_files": [],
+    "git_diff_sha256": null,
+    "python_version": "3.10.12",
+    "numpy_version": "2.2.6",
+    "pandas_version": "2.3.3",
+    "scikit_learn_version": "1.7.2"
+  },
+  "datasets": {
+    "reg_train_path": "/home/asrin/Desktop/EarthCast/data/prepared/train_24h.parquet",
+    "reg_train_sha256": "8108d9026abf47d18e50971b7455b225951d6d8ba7ba88cf228190ae40957f08",
+    "reg_val_path": "/home/asrin/Desktop/EarthCast/data/prepared/validation_24h.parquet",
+    "reg_val_sha256": "c41e3ad40dc67ca8c41a7c89b248bcb815afcf4d67ca2aadc2ab752d6018ab59",
+    "cls_train_path": "/home/asrin/Desktop/EarthCast/data/prepared/classification_train_24h.parquet",
+    "cls_train_sha256": "f813873401c420ed2a9d7b458f38120c5d38744ced3f4467042bfbdfa6c186c7",
+    "cls_val_path": "/home/asrin/Desktop/EarthCast/data/prepared/classification_validation_24h.parquet",
+    "cls_val_sha256": "62ef13e317fcb8990053b1c752fd0feaf1113d40db2f8b0090e79367112449dc",
+    "sample_counts": {
+      "train_2015_2022": 69936,
+      "dev_2023": 8736,
+      "eval_2024": 8760,
+      "year_isolated_combined": 17496
+    }
+  },
+  "hyperparameters_and_budgets": {
+    "quick_mode": false,
+    "seed": 42,
+    "selected_k": 4,
+    "silhouette_sample_size": 4000,
+    "dbscan_subset_size": 4000,
+    "hierarchical_subset_size": 1200,
+    "knn_subset_size": 10000,
+    "pca_var_thresholds": {
+      "80%": 16,
+      "90%": 29,
+      "95%": 42,
+      "99%": 67
+    },
+    "best_pca_reg_k": 132,
+    "best_pca_reg_alpha": 0.01
+  },
+  "config_sha256": "a7c7501dd0ec492b2e5b021cf106ad7143bafd9b08c8e973ba6dad92a10bc72d",
+  "computational_budget": {
+    "total_elapsed_sec": 683.9976996180048,
+    "peak_traced_memory_mb": 1151.7418994903564,
+    "non_converged_kmeans_runs": 0,
+    "transition_accounting": {
+      "adjacent_1h_pairs": 69935,
+      "skipped_gap_boundaries": 0,
+      "duration_hours_by_regime": {
+        "0": {
+          "run_count": 815,
+          "mean_hours": 25.828220858895705,
+          "median_hours": 12.0,
+          "max_hours": 637
+        },
+        "1": {
+          "run_count": 496,
+          "mean_hours": 36.778225806451616,
+          "median_hours": 13.0,
+          "max_hours": 542
+        },
+        "2": {
+          "run_count": 399,
+          "mean_hours": 52.664160401002505,
+          "median_hours": 11.0,
+          "max_hours": 2106
+        },
+        "3": {
+          "run_count": 304,
+          "mean_hours": 31.68092105263158,
+          "median_hours": 15.0,
+          "max_hours": 189
+        }
+      }
+    }
+  },
+  "serialization_verification": {
+    "kmeans_transform_max_abs_diff": 0.0,
+    "pca_transform_max_abs_diff": 0.0
+  },
+  "generated_figures": [
+    "01_kmeans_elbow_method.png",
+    "02_clustering_quality_comparison.png",
+    "03_kmeans_initialization_comparison.png",
+    "04_cluster_stability.png",
+    "05_weather_regimes_pca_projection.png",
+    "06_weather_regime_profiles.png",
+    "07_cluster_size_distribution.png",
+    "08_monthly_weather_regime_prevalence.png",
+    "09_weather_regime_transition_matrix.png",
+    "10_weather_regime_timeseries.png",
+    "11_dbscan_k_distance.png",
+    "12_dbscan_cluster_and_noise_analysis.png",
+    "13_hierarchical_dendrogram.png",
+    "14_pca_scree_plot.png",
+    "15_pca_cumulative_explained_variance.png",
+    "16_pca_component_loadings.png",
+    "17_pca_reconstruction_error.png",
+    "18_pca_regression_performance.png",
+    "19_pca_classification_performance.png",
+    "20_cluster_feature_augmentation.png",
+    "21_regime_based_temperature_errors.png",
+    "22_regime_based_classification_errors.png"
+  ],
+  "holdout_policy": "2025 data was never opened, hashed, predicted, or evaluated."
+}

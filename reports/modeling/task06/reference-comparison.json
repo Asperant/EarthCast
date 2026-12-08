@@ -1,0 +1,23 @@
+{
+  "kmeans_controlled_identical_init": {
+    "ari_vs_sklearn": 1.0,
+    "nmi_vs_sklearn": 1.0,
+    "inertia_rel_diff": 6.385301450114525e-16
+  },
+  "pca_35_vs_sklearn": {
+    "max_explained_variance_ratio_diff": 3.885780586188048e-16,
+    "subspace_projection_frobenius_diff": 3.0533635417677495e-14,
+    "reconstruction_mse_2024_abs_diff": 5.551115123125783e-17
+  },
+  "pca_u1_cov_eig_vs_svd": {
+    "max_explained_variance_diff": 5.773159728050814e-15,
+    "top5_subspace_frobenius_diff": 1.1733809620094684e-14
+  },
+  "clustering_metrics_vs_sklearn": {
+    "silhouette_abs_diff": 2.876560101228165e-11,
+    "davies_bouldin_abs_diff": 0.0,
+    "calinski_harabasz_rel_diff": 5.15528888627201e-16
+  },
+  "dbscan_max_ari_vs_sklearn": 1.0,
+  "hierarchical_max_merge_dist_diff_vs_scipy": 5.684341886080802e-14
+}

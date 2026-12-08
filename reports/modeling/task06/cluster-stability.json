@@ -1,0 +1,35 @@
+{
+  "selected_k": 4,
+  "comparisons": [
+    {
+      "comparison": "Seed 42 vs Seed 123 (full train)",
+      "ari": 1.0,
+      "nmi": 1.0
+    },
+    {
+      "comparison": "Seed 42 vs Seed 777 (full train)",
+      "ari": 1.0,
+      "nmi": 1.0
+    },
+    {
+      "comparison": "Seed 123 vs Seed 777 (full train)",
+      "ari": 1.0,
+      "nmi": 1.0
+    },
+    {
+      "comparison": "Block 1 (2015\u201318) vs Full Centroids",
+      "ari": 0.963548692078677,
+      "nmi": 0.9382925045669201
+    },
+    {
+      "comparison": "Block 2 (2019\u201322) vs Full Centroids",
+      "ari": 0.9578218753686715,
+      "nmi": 0.9315398914000926
+    },
+    {
+      "comparison": "Time-Stratified 1/6 vs Full",
+      "ari": 0.9779137523739172,
+      "nmi": 0.9614694160637985
+    }
+  ]
+}

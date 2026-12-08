@@ -1,0 +1,105 @@
+{
+  "evaluation_period": "eval_2024 (8,760 samples)",
+  "temperature_model": "RidgeRegression(alpha=0.01, U3_140F)",
+  "classification_model": "LogisticRegression(l2=1e-4, U3_140F, t=0.50)",
+  "by_regime": [
+    {
+      "regime_id": 0,
+      "regime_name": "Temperate Clear / Fair",
+      "count": 2581,
+      "pos_count": 250,
+      "pos_prevalence": 0.09686168151879117,
+      "reg_rmse": 1.8277472137299453,
+      "reg_mae": 1.3904676632372044,
+      "reg_mbe": -0.2681098180732601,
+      "cls_ap": 0.520186207999853,
+      "cls_precision": 0.547486033519553,
+      "cls_recall": 0.392,
+      "cls_f1": 0.4568764568764569,
+      "cls_fpr": 0.03474903474903475,
+      "cls_fnr": 0.608,
+      "cls_brier": 0.06911538449283586
+    },
+    {
+      "regime_id": 1,
+      "regime_name": "Cool Crisp Dry",
+      "count": 1992,
+      "pos_count": 411,
+      "pos_prevalence": 0.2063253012048193,
+      "reg_rmse": 1.6129883453381573,
+      "reg_mae": 1.2239265293060027,
+      "reg_mbe": -0.1774864446212953,
+      "cls_ap": 0.715529941119309,
+      "cls_precision": 0.8015267175572519,
+      "cls_recall": 0.5109489051094891,
+      "cls_f1": 0.6240713224368499,
+      "cls_fpr": 0.03289057558507274,
+      "cls_fnr": 0.48905109489051096,
+      "cls_brier": 0.1012071586164017
+    },
+    {
+      "regime_id": 2,
+      "regime_name": "Hot Dry Clear Summer",
+      "count": 3053,
+      "pos_count": 204,
+      "pos_prevalence": 0.06681952178185391,
+      "reg_rmse": 1.84798365013093,
+      "reg_mae": 1.4340236665682853,
+      "reg_mbe": -0.4046491585424821,
+      "cls_ap": 0.2859790105863234,
+      "cls_precision": 0.6,
+      "cls_recall": 0.058823529411764705,
+      "cls_f1": 0.10714285714285714,
+      "cls_fpr": 0.002808002808002808,
+      "cls_fnr": 0.9411764705882353,
+      "cls_brier": 0.05675716677278449
+    },
+    {
+      "regime_id": 3,
+      "regime_name": "Cool-Humid Cyclonic / Rainy",
+      "count": 1134,
+      "pos_count": 876,
+      "pos_prevalence": 0.7724867724867724,
+      "reg_rmse": 1.9560332114603423,
+      "reg_mae": 1.4664167281314746,
+      "reg_mbe": 0.050782529679143915,
+      "cls_ap": 0.9674526523023644,
+      "cls_precision": 0.8771367521367521,
+      "cls_recall": 0.9372146118721462,
+      "cls_f1": 0.9061810154525386,
+      "cls_fpr": 0.44573643410852715,
+      "cls_fnr": 0.06278538812785388,
+      "cls_brier": 0.10161050234363445
+    }
+  ],
+  "summer_2024_rain_by_regime": {
+    "0": {
+      "regime_name": "Temperate Clear / Fair",
+      "summer_total_hours": 41,
+      "summer_rain_events": 0
+    },
+    "1": {
+      "regime_name": "Cool Crisp Dry",
+      "summer_total_hours": 0,
+      "summer_rain_events": 0
+    },
+    "2": {
+      "regime_name": "Hot Dry Clear Summer",
+      "summer_total_hours": 2167,
+      "summer_rain_events": 107
+    },
+    "3": {
+      "regime_name": "Cool-Humid Cyclonic / Rainy",
+      "summer_total_hours": 0,
+      "summer_rain_events": 0
+    }
+  },
+  "regime_transition_vs_persistent_2024": {
+    "transition_hours_count": 285,
+    "transition_reg_rmse": 1.8223470788876017,
+    "transition_reg_mae": 1.3801361111169546,
+    "persistent_hours_count": 8475,
+    "persistent_reg_rmse": 1.8053773642827673,
+    "persistent_reg_mae": 1.3775233884670817
+  }
+}

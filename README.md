@@ -12,8 +12,9 @@ Given weather information available at or before a UTC forecast origin t, predic
 - **Completed (Task 03)**: Persistence and Historical Climatology baselines, train-only NumPy `Standardizer`, analytical NumPy OLS `LinearRegression` (`numpy.linalg.lstsq`), custom NumPy evaluation metrics, scikit-learn reference verification, feature-group and conditioning experiments, and validation error analysis.
 - **Completed (Task 04)**: Reusable NumPy optimization engine (`GradientDescent`, `Momentum`, `RMSProp`, `Adam`), central finite-difference gradient verification, `IterativeLinearRegression`, analytical SVD & iterative `RidgeRegression`, coordinate-descent `LassoRegression`, convergence/LR/batch/standardization/regularization experiments, and pre-read holdout guard hardening.
 - **Completed (Task 05)**: Leakage-safe 24h binary rain event classification (`target_rain_24h`, `>= 1.0 mm` over `(t, t+24h]`), classification baselines, NumPy `LogisticRegression`, `KNNClassifier`, `GaussianNaiveBayes`, and hinge-loss `LinearSVM` evaluated under chronological `2015–2022` train -> `2023` dev selection -> `2024` frozen comparison, plus calibration and error analysis.
+- **Completed (Task 06)**: From-scratch NumPy `KMeans`, `DBSCAN`, `AgglomerativeClustering`, `NumPyPCA`, and clustering metrics; unsupervised weather regime discovery (`K=4` calendar-free regimes), PCA compression (`80/90/95/99%` variance at `k=16/29/42/67`), downstream PCA forecasting, cluster feature augmentation, and regime-stratified error analysis.
 - **Holdout Test Policy**: The 2025 test split (`data/prepared/test_24h.parquet`, raw `2025` JSON, and full-period 2015–2025 tables) remains strictly untouched and is blocked prior to file reads.
-- **Next (Task 06)**: Tree-based ensembles and nonlinear tabular/neural architectures under the same strict holdout protocol.
+- **Next (Task 07)**: Tree-based ensembles and nonlinear tabular architectures under the same strict holdout protocol.
 
 ## Dataset
 
@@ -85,9 +86,10 @@ earthcast-train-optimization \
 
 earthcast-prepare-classification --overwrite
 earthcast-train-classification
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 earthcast-train-unsupervised
 ~~~
 
-Use `--quick` with `earthcast-train-optimization` or `earthcast-train-classification` for a fast CPU smoke run.
+Use `--quick` with `earthcast-train-optimization`, `earthcast-train-classification`, or `earthcast-train-unsupervised` for a fast CPU smoke run.
 
 ## Task 03 Validation Results (2023–2024 Validation Split)
 
@@ -176,12 +178,48 @@ Task 05 introduces a binary precipitation forecasting formulation (`target_rain_
 
 See `reports/modeling/task05/summary.md`, `leaderboard.csv`, `metrics.json`, `calibration-results.csv`, `error-analysis.json`, and `experiment-config.json` for full 2023/2024 splits, threshold sweeps, and seasonal/intensity error breakdowns.
 
+## Task 06 Unsupervised Weather Regime Discovery & PCA Dimensionality Reduction
+
+Task 06 implements from-scratch NumPy clustering (`KMeans`, `DBSCAN`, `AgglomerativeClustering`), principal component analysis (`NumPyPCA` via SVD plus covariance-eigendecomposition parity), and internal/external clustering metrics (`within_cluster_sum_of_squares`, `silhouette_score`, `davies_bouldin_score`, `calinski_harabasz_score`, ARI, NMI). All unsupervised transformers and clustering models are fitted exclusively on `2015–2022` training observations (`69,936` origins), tuned on intra-year `dev_2023` (`8,736` origins), and compared on frozen intra-year `eval_2024` (`8,760` origins) with zero 2025 access.
+
+### Discovered Weather Regimes (`K=4`, `U4_calendar_free_full`, 124 Features)
+
+Using calendar-free meteorological features (`U4`, excluding `16` hour/day/month/season indicators) to isolate synoptic and thermodynamic states rather than clock labels, `K=4` was selected under predeclared training eligibility (`K >= 4`, `min_cluster_fraction >= 0.03`, `converged = True`, max Silhouette = `0.1300`):
+
+| Regime | Name | Train % | 2023 % | 2024 % | Temp (°C) | RH (%) | MSLP (hPa) | Cloud (%) | Precip (mm/h) |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| `R0` | `Temperate Clear / Fair` | 30.10% | 31.88% | 29.46% | 21.11 | 60.5 | 1013.5 | 27.0 | 0.019 |
+| `R1` | `Cool Crisp Dry` | 26.08% | 23.91% | 22.74% | 11.66 | 63.0 | 1019.6 | 33.3 | 0.022 |
+| `R2` | `Hot Dry Clear Summer` | 30.05% | 29.48% | 34.85% | 30.28 | 47.0 | 1007.4 | 10.0 | 0.006 |
+| `R3` | `Cool-Humid Cyclonic / Rainy` | 13.77% | 14.73% | 12.95% | 14.27 | 81.8 | 1012.3 | 81.7 | 0.731 |
+
+- **Stability & Transitions**: `KMeans` (`K=4`) achieves exact seed parity (`ARI = 1.0000`, `NMI = 1.0000` across seeds `42`, `123`, `777`), chronological half-period stability (`ARI = 0.9635` for `2015–18`, `0.9578` for `2019–22`), and `1/6` stratified subsample stability (`ARI = 0.9779`). Across `69,935` consecutive `1h` training pairs (`0` gaps), regime persistence ranges from `96.13%` (`R0`) to `98.10%` (`R2`), with seasonal evolution routed via `R0` (`0.0%` direct `R1` ↔ `R2` transitions).
+- **Density & Hierarchical Findings**: `DBSCAN` (`ARI = 1.0` vs `sklearn`) identifies core modes (`U1_11D`, `eps=1.06`, `min_samples=30` yields `2` clusters, `61.35%` noise, Silhouette `0.4530`), showing that Antalya ERA5 states form a continuous manifold rather than well-separated density islands. Ward agglomerative clustering on `1,200` stratified `U4-PCA10` samples matches `scipy` linkage merge distances within `5.68e-14` (`ARI = 1.0` vs `sklearn`).
+
+### PCA Dimensionality Reduction & Downstream Forecasting (`U3_full_features`, 140 Features)
+
+- **Variance & Numerical Rank**: Standardized `NumPyPCA` captures `80%` variance at `k=16`, `90%` at `k=29`, `95%` at `k=42`, and `99%` at `k=67`. Singular values drop sharply at rank `132 / 140` (`dev_2023` reconstruction MSE falls to `2.67e-30` at `k=132`), confirming the exact rank-deficiency observed in Task 03/04.
+- **Downstream `eval_2024` Performance**:
+  - **24h Temperature Regression**: `Ridge (alpha=0.01)` on `PCA(132)` matches full `140F` Ridge (`RMSE = 1.8059 °C`, `R² = 0.9572`), while combining `PCA(132)` with one-hot regime and centroid-distance features (`D_pca_plus_regime`) reaches `1.8036 °C`.
+  - **24h Rain Classification**: `LogisticRegression` on `PCA(75)` improves `2024` `PR-AUC` from `0.8128` (`140F`) to `0.8212` (`F1 = 0.7138` tuned, `0.7351` at `t=0.50`), and `D_pca_plus_regime` reaches `PR-AUC = 0.8199` (`F1 = 0.7228`). By contrast, `GaussianNaiveBayes` degrades monotonically beyond `k=5` (`PR-AUC: 0.7161 -> 0.6127`) as low-variance orthogonal tails accumulate under diagonal-covariance assumptions.
+- **Regime-Stratified Errors (`eval_2024`)**: Temperature error peaks in `R3 Cool-Humid Cyclonic / Rainy` (`RMSE = 1.9560 °C`) and is lowest in `R1 Cool Crisp Dry` (`1.6130 °C`). Rain detection is strongest in `R3` (`AP = 0.9675`, `F1 = 0.9062`) and weakest in `R2 Hot Dry Clear Summer` (`AP = 0.2860`, `FNR = 94.1%`), where linear models miss sporadic convective summer rainfall.
+
+![Weather regime profiles](reports/modeling/task06/figures/06_weather_regime_profiles.png)
+
+![Monthly weather regime distribution](reports/modeling/task06/figures/08_monthly_weather_regime_prevalence.png)
+
+![PCA cumulative explained variance](reports/modeling/task06/figures/15_pca_cumulative_explained_variance.png)
+
+![PCA downstream classification performance](reports/modeling/task06/figures/19_pca_classification_performance.png)
+
+See `reports/modeling/task06/summary.md` and accompanying CSV/JSON tables under `reports/modeling/task06/` for full regime transitions, loadings, stability, and downstream sweeps.
+
 ## Scientific Limitations
 
 - **Retrospective Reanalysis**: ERA5 is a consistent historical reanalysis, not a real-time operational weather feed.
-- **Linearity, Independence & Multicollinearity**: Linear models (`OLS`, `Ridge`, `Lasso`, `LogisticRegression`, `LinearSVM`) cannot capture complex nonlinear convective dynamics; `GaussianNaiveBayes` suffers probability overconfidence (`ECE = 0.2110` uncalibrated on Group D) due to conditional independence assumptions across 140 collinear features.
-- **Subset Compute Bound & Optimization Budget**: `KNNClassifier` and reference `RBF SVM` used a deterministic stratified `n=12,000` training subset (`2015–2022`) due to `O(N_train * N_eval)` distance/kernel scaling, and mini-batch iterative models (`Adam` / coordinate descent) report explicit budget-limited `max_epochs_reached` / `max_iter` convergence states alongside converged closed-form solutions.
-- **Climate Drift & Repeated Validation**: 2023–2024 validation periods show inter-annual temperature and rain-prevalence shifts (`24.76%` in 2023 vs `19.87%` in 2024); the 2025 holdout remains strictly untouched for final generalization assessment.
+- **Linearity, Independence & Multicollinearity**: Linear models (`OLS`, `Ridge`, `Lasso`, `LogisticRegression`, `LinearSVM`) cannot capture complex nonlinear convective dynamics (e.g., `94.1%` FNR for `R2` summer convective rain); `GaussianNaiveBayes` suffers probability overconfidence (`ECE = 0.2110` uncalibrated on Group D) due to conditional independence assumptions across 140 collinear features.
+- **Continuous Atmospheric Manifold & Subset Bounds**: Clustering quality metrics (`Silhouette <= 0.2452` across full `U4` `KMeans`) reflect smooth atmospheric transitions rather than discrete separated clusters. `KNNClassifier`, `RBF SVM`, `DBSCAN`, and `AgglomerativeClustering` used deterministic chronological/stratified subsets (`n=10,000`, `12,000`, `4,000`, and `1,200`) due to `O(N^2)` distance/linkage scaling, and mini-batch iterative models (`Adam` / coordinate descent) report explicit budget-limited `max_epochs_reached` / `max_iter` states alongside closed-form solutions.
+- **Climate Drift & Repeated Validation**: 2023–2024 validation periods show inter-annual temperature, regime-share (`R2` `30.05%` in train vs `34.85%` in 2024), and rain-prevalence (`24.76%` in 2023 vs `19.87%` in 2024) shifts; the 2025 holdout remains strictly untouched for final generalization assessment.
 
 ## EDA and Feature Artifacts
 
@@ -192,4 +230,4 @@ See `reports/modeling/task05/summary.md`, `leaderboard.csv`, `metrics.json`, `ca
 
 ## Tests
 
-The test suite covers data acquisition, source validation, leakage-safe temporal features, chronological partitions, pre-read holdout guards, evaluation metrics, train-only standardization, regression/classification baselines, analytical OLS, reusable optimizers, finite-difference gradient checks, iterative/Ridge/Lasso regression, `LogisticRegression`, `KNNClassifier`, `GaussianNaiveBayes`, `LinearSVM`, calibration/metrics parity, and end-to-end reproducibility. Run it with `pytest`.
+The test suite covers data acquisition, source validation, leakage-safe temporal features, chronological partitions, pre-read holdout guards, evaluation metrics, train-only standardization, regression/classification baselines, analytical OLS, reusable optimizers, finite-difference gradient checks, iterative/Ridge/Lasso regression, `LogisticRegression`, `KNNClassifier`, `GaussianNaiveBayes`, `LinearSVM`, `KMeans`, `DBSCAN`, `AgglomerativeClustering`, `NumPyPCA`, clustering metrics parity, calibration/metrics parity, and end-to-end reproducibility. Run it with `pytest`.

@@ -1,0 +1,9 @@
+task,representation_key,representation_label,n_features,selected_hyperparam,dev_2023_primary_metric,eval_2024_primary_metric,eval_2024_secondary_metric,eval_2024_r2_or_roc
+temperature_regression,A_original_140,A: Original 140,140,alpha=0.01,1.7406083524883431,1.8059319707033559,1.3776083914300057,0.9571710152344665
+precipitation_classification,A_original_140,A: Original 140,140,"l2=0.0001, thr=0.250",0.8154257296971779,0.8127971496103302,0.6998214741137465,0.9084548471413321
+temperature_regression,B_orig_plus_onehot,B: Orig + Cluster OneHot,144,alpha=0.01,1.739752527167091,1.805106091695456,1.376785130206752,0.9572101789151104
+precipitation_classification,B_orig_plus_onehot,B: Orig + Cluster OneHot,144,"l2=0.0001, thr=0.250",0.8190539631017291,0.8139983420700982,0.7001018329938901,0.9090435503731196
+temperature_regression,C_orig_plus_distances,C: Orig + Centroid Dists,144,alpha=0.001,1.744019467710791,1.8133520626071828,1.3818578209104613,0.9568183465009276
+precipitation_classification,C_orig_plus_distances,C: Orig + Centroid Dists,144,"l2=0.0001, thr=0.275",0.8175125987241171,0.8117408408934867,0.7054812483608707,0.9050146893485713
+temperature_regression,D_pca_plus_regime,D: PCA(132) + Regime,140,alpha=0.01,1.743034146576992,1.8036267835906066,1.3737456807961148,0.9572802838159936
+precipitation_classification,D_pca_plus_regime,D: PCA(132) + Regime,140,"l2=0.001, thr=0.300",0.8191998835480411,0.8198503947405715,0.7227668845315904,0.9094834820625957
