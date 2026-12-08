@@ -1,54 +1,94 @@
 # EarthCast
 
-EarthCast is a Python project for meteorological data acquisition and future forecasting research, from classical machine learning to CNN, LSTM, and Transformer models. Model training is outside the current project stage.
+EarthCast is a Python research project for meteorological data engineering and weather forecasting. The current dataset task prepares retrospective ERA5 inputs for later comparison of classical statistical methods and deep learning architectures. Model training has not started.
 
-## Setup
+## Forecasting problem
 
-The project supports Python 3.10 and newer. Create an environment and install the project with its test dependency:
+Given weather information available at or before a UTC forecast origin t, predict 2 m air temperature exactly 24 hours later. The target column is target_temperature_24h. Both the forecast origin and target timestamp are preserved. The horizon is configurable for later experiments.
 
-```bash
+## Current status
+
+- Completed: Open-Meteo ERA5 hourly acquisition, source quality checks, training-period EDA, temporal features, chronological dataset preparation, and leakage tests.
+- Planned: persistence and climatology baselines, linear regression, model evaluation, then neural and spatiotemporal architectures.
+
+## Dataset
+
+The source is the Open-Meteo Historical Weather API using the ERA5 reanalysis model. The requested Antalya coordinates are 36.8969° N, 30.7133° E; the API returned the ERA5 grid cell at 37.0° N, 30.75° E and 53 m elevation. ERA5 is a gridded reanalysis, not an exact Antalya station measurement or a real-time forecast. The returned source is attributed under CC BY 4.0.
+
+The hourly observations cover 2015-01-01 through 2025-12-31 in UTC. Precipitation is the preceding-hour sum; shortwave radiation is the preceding-hour mean; the other source weather values are instantaneous at their timestamps. Source variables and units are recorded in reports/data/split-manifest.json and reports/features/feature-manifest.json.
+
+Raw downloads, processed source data, and generated Parquet datasets are local artifacts excluded from Git. Small numerical reports and EDA figures are tracked.
+
+## Installation
+
+The project supports Python 3.10 and newer. The implementation was run with Python 3.10.12.
+
+~~~bash
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install --upgrade pip
 python -m pip install -e ".[dev]"
-```
+pytest
+~~~
 
-Run the test suite with `pytest`.
+## Reproduction
 
-## Historical weather data
+Download source data only when the local ERA5 dataset is absent:
 
-The downloader uses the [Open-Meteo Historical Weather API](https://open-meteo.com/en/docs/historical-weather-api) and explicitly selects ERA5. ERA5 is hourly reanalysis at 0.25° (about 25 km) resolution. Reanalysis combines observations with numerical weather models; these values are not direct station observations or forecasts. Open-Meteo describes ERA5 as available from 1940 and updated with a five-day delay.
-
-The default request is for Antalya, Türkiye (36.8969° N, 30.7133° E), from 2015-01-01 through 2025-12-31 inclusive. Open-Meteo selects a grid cell and returns its coordinates; those may differ from the requested city coordinates and are recorded in metadata.
-
-| Stored column | API variable | Unit | Time meaning |
-| --- | --- | --- | --- |
-| `temperature_2m` | `temperature_2m` | °C | Instantaneous, 2 m air temperature |
-| `relative_humidity_2m` | `relative_humidity_2m` | % | Instantaneous, 2 m relative humidity |
-| `dew_point_2m` | `dew_point_2m` | °C | Instantaneous, 2 m dew point |
-| `precipitation` | `precipitation` | mm | Sum for the preceding hour |
-| `surface_pressure` | `surface_pressure` | hPa | Instantaneous surface pressure |
-| `pressure_msl` | `pressure_msl` | hPa | Instantaneous mean sea level pressure |
-| `wind_speed_10m` | `wind_speed_10m` | km/h | Instantaneous wind speed at 10 m |
-| `wind_direction_10m` | `wind_direction_10m` | ° | Instantaneous wind direction at 10 m |
-| `cloud_cover` | `cloud_cover` | % | Instantaneous total cloud cover |
-| `shortwave_radiation` | `shortwave_radiation` | W/m² | Mean shortwave radiation for the preceding hour |
-
-The source JSON response for each calendar-year request is kept under `data/raw/`. Processed hourly data is written to `data/processed/` as Parquet, with JSON metadata and a quality report alongside it. Timestamps are stored as UTC. The quality report detects missing values, duplicate rows and timestamps, unsorted times, hourly gaps, and values outside broad physical bounds. Validation reports issues without removing or correcting values.
-
-Data files are excluded from Git. The source data is provided by Open-Meteo from ECMWF ERA5 and is licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); retain attribution when sharing derived data.
-
-Download the default dataset:
-
-```bash
-earthcast-download
-```
-
-Change the location or date range with command-line options:
-
-```bash
+~~~bash
 earthcast-download --location "Antalya" --latitude 36.8969 --longitude 30.7133 \
   --start-date 2015-01-01 --end-date 2025-12-31
-```
+~~~
 
-Use `earthcast-download --help` to see all options. Existing outputs are protected; pass `--overwrite` to replace them deliberately.
+Recreate the training-only analysis, feature table, and chronological partitions:
+
+~~~bash
+earthcast-eda \
+  --input data/processed/antalya_era5_2015-01-01_2025-12-31.parquet \
+  --output-dir reports/eda
+
+earthcast-features \
+  --input data/processed/antalya_era5_2015-01-01_2025-12-31.parquet \
+  --output data/derived/features_24h.parquet \
+  --horizon-hours 24 --overwrite
+
+earthcast-prepare \
+  --input data/processed/antalya_era5_2015-01-01_2025-12-31.parquet \
+  --output-dir data/prepared \
+  --horizon-hours 24 --overwrite
+
+earthcast-validate \
+  --input data/prepared/train_24h.parquet --split train
+earthcast-validate \
+  --input data/prepared/validation_24h.parquet --split validation
+earthcast-validate \
+  --input data/prepared/test_24h.parquet --split test
+~~~
+
+The prepared partitions are training inputs for future modeling. Use these split files rather than the intermediate unsplit feature table when evaluating a model. No global scaling, imputation, or model training is performed.
+
+## EDA
+
+EDA uses only the 2015-2022 training period. The generated analysis describes annual and daily temperature patterns, autocorrelation, precipitation frequency, feature distributions, and weather-variable correlations. The statistics and relationships are descriptive and do not establish causation; see the generated report for the measured values.
+
+Seasonal decomposition uses the classical additive method on monthly mean temperature, with a period of 12 calendar months and a two-sided trend. It is descriptive and restricted to training data.
+
+![Training-period temperature series](reports/eda/figures/01_temperature_time_series.png)
+
+![Monthly temperature distribution](reports/eda/figures/02_monthly_temperature_distribution.png)
+
+![Training-period correlation heatmap](reports/eda/figures/04_correlation_heatmap.png)
+
+The remaining figures and generated summaries are in reports/eda/. See reports/eda/summary.md, findings.json, statistics.csv, and correlations.csv.
+
+## Feature and split artifacts
+
+- Feature definitions, units, availability, and lookback are recorded in reports/features/feature-manifest.json.
+- Split counts, bounds, source metadata, and exclusions are recorded in reports/data/split-manifest.json.
+- Preparation validation is in reports/data/quality-report.json.
+- The largest required historical context is 168 hours. Rolling windows are trailing, right-aligned, and include observations through the forecast origin. Wind direction is represented by sine/cosine components; direction components are zero at calm timestamps.
+- Train, validation, and test boundaries apply to both the forecast origin and target timestamp. Historical observations from earlier periods remain available as context at later origins.
+
+## Tests
+
+The test suite covers existing acquisition and source validation behavior plus deterministic feature alignment, UTC handling, target horizons, chronology, split boundaries, and future-data leakage. Run it with pytest.
