@@ -48,6 +48,11 @@ earthcast-train-ensembles = "earthcast.ensemble_experiments:main"
 earthcast-verify-autodiff = "earthcast.autodiff_experiments:main"
 earthcast-train-mlp = "earthcast.neural_experiments:main"
 earthcast-train-regularized-mlp = "earthcast.advanced_neural_experiments:main"
+earthcast-download-regional = "earthcast.regional.cli:download_main"
+earthcast-prepare-regional = "earthcast.regional.cli:prepare_main"
+earthcast-validate-regional = "earthcast.regional.cli:validate_main"
+earthcast-analyze-regional = "earthcast.regional.cli:analyze_main"
+earthcast-benchmark-regional-loader = "earthcast.regional.cli:benchmark_loader_main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
