@@ -35,6 +35,16 @@ from earthcast.nn.module import Module
 from earthcast.nn.normalization import BatchNorm1d, LayerNorm
 from earthcast.nn.parameter import Parameter
 from earthcast.nn.residual import ResidualBlock
+from earthcast.nn.schedulers import (
+    CosineAnnealingLR,
+    ExponentialLR,
+    LRScheduler,
+    LinearWarmupLR,
+    ReduceLROnPlateau,
+    StepLR,
+    WarmupCosineLR,
+    make_scheduler,
+)
 from earthcast.nn.sequential import Sequential
 from earthcast.nn.training import (
     Trainer,
@@ -50,23 +60,30 @@ from earthcast.nn.training import (
 
 __all__ = [
     "BatchNorm1d",
+    "CosineAnnealingLR",
     "Dropout",
+    "ExponentialLR",
     "GELU",
     "INITIALIZATION_METHODS",
     "Identity",
+    "LRScheduler",
     "LayerNorm",
     "LeakyReLU",
     "Linear",
+    "LinearWarmupLR",
     "Module",
     "Parameter",
     "ReLU",
+    "ReduceLROnPlateau",
     "ResidualBlock",
     "Sequential",
     "SiLU",
     "Sigmoid",
     "Softplus",
+    "StepLR",
     "Tanh",
     "Trainer",
+    "WarmupCosineLR",
     "build_adamw_weight_decays",
     "build_mlp_backbone",
     "compute_activation_diagnostics",
@@ -81,6 +98,7 @@ __all__ = [
     "load_inference_checkpoint",
     "load_training_checkpoint",
     "make_activation",
+    "make_scheduler",
     "no_grad",
     "normal_init",
     "predict_batched",
