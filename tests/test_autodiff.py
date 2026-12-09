@@ -419,3 +419,33 @@ def test_gradient_accumulation_overflow_is_rejected_atomically() -> None:
     assert float(w2.grad) == 1e308
 
 
+def test_optimizer_step_rejects_duplicate_and_invalid_updates_atomically() -> None:
+    p1 = Tensor([1.0, 2.0], requires_grad=True)
+    p2 = Tensor([3.0], requires_grad=True)
+    loss = (p1 ** 2).sum() + (p2 ** 2).sum()
+    loss.backward()
+
+    opt = Adam(learning_rate=0.1)
+    optimizer_step([p1, p2], opt)
+    assert opt.update_count == 1
+    p1_before = p1.numpy()
+    p2_before = p2.numpy()
+
+    # Duplicate Tensor identity must be rejected before altering optimizer state or p1/p2
+    loss2 = (p1 ** 2).sum() + (p2 ** 2).sum()
+    loss2.backward()
+    with pytest.raises(ValueError, match="Duplicate Tensor reference"):
+        optimizer_step([p1, p2, p1], opt)
+    assert opt.update_count == 1
+    np.testing.assert_allclose(p1.data, p1_before, atol=0.0, rtol=0.0)
+    np.testing.assert_allclose(p2.data, p2_before, atol=0.0, rtol=0.0)
+
+    # Missing grad on second parameter must not partially update first parameter or optimizer state
+    p2.zero_grad()
+    with pytest.raises(ValueError, match="grad=None"):
+        optimizer_step([p1, p2], opt)
+    assert opt.update_count == 1
+    np.testing.assert_allclose(p1.data, p1_before, atol=0.0, rtol=0.0)
+
+
+
