@@ -70,6 +70,12 @@ def write_task11_summary_markdown(
     span_lbl = f"{ap['train_start_utc'][:4]}–{ap['train_end_utc'][:4]}"
     is_complete = bool((storage_report or {}).get("dataset_complete_for_planned_span", False))
     expected_full = int((storage_report or {}).get("expected_full_steps", 87672))
+    n_timesteps = int(qa_report["temporal_qa"]["n_timesteps"])
+    status_str = (
+        "COMPLETE (2015–2024)"
+        if is_complete
+        else f"PARTIAL DUE TO PROVIDER DAILY QUOTA ({n_timesteps:,} / {expected_full:,} planned hours; pending 2020–2024 resumes cleanly after quota reset)"
+    )
 
     lines = [
         "# EarthCast Task 11 — Regional Meteorological Data Engineering & Spatiotemporal Infrastructure",
@@ -81,7 +87,7 @@ def write_task11_summary_markdown(
         "- **Strict 2025 Holdout Policy**: `holdout_2025_accessed = False`. Acquisition and validation hard-reject dates `>= 2025-01-01` prior to any provider access.",
         "",
         "## 2. Storage, Coverage & Data Quality Verification",
-        f"- **Dataset Completion Status**: `{'COMPLETE (2015–2024)' if is_complete else f'PARTIAL DUE TO PROVIDER DAILY QUOTA ({qa_report[\"temporal_qa\"][\"n_timesteps\"]:,} / {expected_full:,} planned hours; pending 2020–2024 resumes cleanly after quota reset)'}`.",
+        f"- **Dataset Completion Status**: `{status_str}`.",
         f"- **Verified Acquired Temporal Span**: `{qa_report['temporal_qa']['first_timestamp_utc']}` to `{qa_report['temporal_qa']['last_timestamp_utc']}` (`{qa_report['temporal_qa']['n_timesteps']:,}` hourly steps, `{qa_report['temporal_qa']['missing_hourly_gaps']}` gaps, `{qa_report['spatial_qa']['unique_pairs']}/{qa_report['spatial_qa']['n_cells']}` unique spatial cells).",
         f"- **Storage Format**: Chunked Xarray/Zarr v2 (`float32`, chunks `{(storage_report or {}).get('chunks', {}).get('weather', 'unknown')}`, `blosc_zstd`), compressed size `{((storage_report or {}).get('compressed_disk_bytes', 0) / (1024*1024)):.2f} MiB` vs `{((storage_report or {}).get('uncompressed_bytes', 0) / (1024*1024)):.2f} MiB` uncompressed.",
         f"- **Static Features**: `static_features.shape = (3, {g.grid_height}, {g.grid_width})` (`latitude`, `longitude`, `elevation_m`). Fractional CDS `land_sea_mask` is explicitly marked unavailable without CDS authentication.",
