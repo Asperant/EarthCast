@@ -360,3 +360,40 @@ def test_optimizer_adapter_multistep_and_adam_equivalence() -> None:
     w_bad = Tensor([1.0, 2.0], requires_grad=True)
     with pytest.raises(ValueError, match="grad=None"):
         collect_gradients([w_bad])
+
+
+def test_stale_computational_graph_rejected_without_partial_grads() -> None:
+    # Exact Section 3A scalar test case
+    x = Tensor(2.0, requires_grad=True)
+    y = x ** 2
+    y.backward()
+    opt = GradientDescent(learning_rate=0.1)
+    optimizer_step([x], opt)
+    x.zero_grad()
+    with pytest.raises(RuntimeError, match="stale"):
+        y.backward()
+    assert x.grad is None
+
+    # Shared intermediate graph becomes stale after parameter update
+    xs = Tensor(3.0, requires_grad=True)
+    a = xs * xs
+    ys = a + a
+    ys.backward()
+    optimizer_step([xs], GradientDescent(learning_rate=0.05))
+    xs.zero_grad()
+    with pytest.raises(RuntimeError, match="stale"):
+        ys.backward()
+    assert xs.grad is None
+
+    # Matmul + bias graph: updating W only must reject backward without partially mutating b.grad
+    X = Tensor([[1.0, 2.0], [3.0, 4.0]], requires_grad=False)
+    W = Tensor([[0.5], [-0.5]], requires_grad=True)
+    b = Tensor([0.1], requires_grad=True)
+    loss = ((X @ W) + b).sum()
+    loss.backward()
+    b_grad_before = b.grad.copy()
+    optimizer_step([W], GradientDescent(learning_rate=0.1))
+    with pytest.raises(RuntimeError, match="stale"):
+        loss.backward()
+    np.testing.assert_allclose(b.grad, b_grad_before, atol=0.0, rtol=0.0)
+

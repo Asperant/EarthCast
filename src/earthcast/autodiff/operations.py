@@ -106,6 +106,7 @@ def _make_node(
         data,
         requires_grad=req,
         _children=children if req else (),
+        _child_versions=tuple(c._version for c in children) if req else (),
         _op=op if req else "",
         _backward=backward_fn if req else None,
     )

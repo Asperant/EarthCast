@@ -93,6 +93,18 @@ def reverse_mode_backward(root: Tensor, gradient: np.ndarray | float | None = No
         upstream = upstream.copy()
 
     topo = topological_order(root)
+    for node in topo:
+        if node._children:
+            if len(node._child_versions) != len(node._children):
+                raise RuntimeError("Computational graph operand version metadata is inconsistent.")
+            for child, expected_ver in zip(node._children, node._child_versions):
+                if child._version != expected_ver:
+                    raise RuntimeError(
+                        f"Computational graph is stale at op={node._op or 'node'}: "
+                        f"operand version {child._version} != recorded forward version {expected_ver}. "
+                        "Recompute the forward pass after parameter updates before calling backward()."
+                    )
+
     grad_buffers: dict[int, np.ndarray] = {id(root): upstream}
 
     for node in reversed(topo):

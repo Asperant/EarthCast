@@ -51,6 +51,7 @@ class Tensor:
         requires_grad: bool = False,
         *,
         _children: tuple[Tensor, ...] = (),
+        _child_versions: tuple[int, ...] | None = None,
         _op: str = "",
         _backward: Callable[[np.ndarray, dict[int, np.ndarray]], None] | None = None,
         label: str | None = None,
@@ -59,6 +60,11 @@ class Tensor:
         self.requires_grad: bool = bool(requires_grad)
         self._grad: np.ndarray | None = None
         self._children: tuple[Tensor, ...] = tuple(_children)
+        self._child_versions: tuple[int, ...] = (
+            tuple(c._version for c in self._children)
+            if _child_versions is None
+            else tuple(int(v) for v in _child_versions)
+        )
         self._op: str = str(_op)
         self._backward: Callable[[np.ndarray, dict[int, np.ndarray]], None] | None = _backward
         self.label: str | None = label
