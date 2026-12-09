@@ -668,21 +668,36 @@ def plot_24_model_complexity_vs_performance(rt_df: pd.DataFrame, out_path: Path)
 
 
 def plot_25_training_inference_cost(rt_df: pd.DataFrame, out_path: Path) -> None:
-    df = rt_df.sort_values("fit_duration_sec", ascending=False).head(18)
+    df = rt_df.sort_values("fit_duration_sec", ascending=False, na_position="last").head(18)
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12.6, max(5.0, 0.33 * len(df) + 1.2)))
     y = np.arange(len(df))
     labels = [f"{r['model_label']} ({r['task'][:3]})" for _, r in df.iterrows()]
-    ax1.barh(y, np.maximum(1e-4, df["fit_duration_sec"]), color=COLORS["navy"], height=0.65)
+
+    fit_vals = df["fit_duration_sec"].to_numpy(dtype=np.float64)
+    fit_ok = np.isfinite(fit_vals) & (fit_vals > 0.0)
+    if np.any(fit_ok):
+        ax1.barh(y[fit_ok], fit_vals[fit_ok], color=COLORS["navy"], height=0.65)
     ax1.set_xscale("log")
+    x1_lo = max(1e-5, ax1.get_xlim()[0] * 1.15)
+    for idx, ok in enumerate(fit_ok):
+        if not ok:
+            ax1.text(x1_lo, idx, "unavailable" if np.isnan(fit_vals[idx]) else "0.0s (rule)", va="center", fontsize=7, color=COLORS["gray"])
     ax1.set_yticks(y, labels, fontsize=7.5)
     ax1.invert_yaxis()
     ax1.set_xlabel("Training Time (s, Log Scale)")
     ax1.set_title("Training Runtime Comparison (Thread Budget Controlled)")
 
-    ax2.barh(y, np.maximum(1e-4, df["infer_duration_sec"]), color=COLORS["orange"], height=0.65)
+    inf_vals = df["infer_duration_sec"].to_numpy(dtype=np.float64)
+    inf_ok = np.isfinite(inf_vals) & (inf_vals > 0.0)
+    if np.any(inf_ok):
+        ax2.barh(y[inf_ok], inf_vals[inf_ok], color=COLORS["orange"], height=0.65)
     ax2.set_xscale("log")
+    x2_lo = max(1e-5, ax2.get_xlim()[0] * 1.15)
+    for idx, ok in enumerate(inf_ok):
+        if not ok:
+            ax2.text(x2_lo, idx, "N/A (unavailable)" if np.isnan(inf_vals[idx]) else "0.0s", va="center", fontsize=7, color=COLORS["gray"])
     ax2.set_yticks(y, [""] * len(y))
-    ax2.invert_yaxis()
+    ax2.set_ylim(ax1.get_ylim())
     ax2.set_xlabel("2024 Inference Time (s, Log Scale)")
     ax2.set_title("2024 Inference Latency Comparison")
     _save(fig, out_path)

@@ -102,5 +102,32 @@
     "25_training_inference_cost.png",
     "26_paired_metric_uncertainty.png"
   ],
-  "holdout_policy": "2025 data was never opened, hashed, predicted, or evaluated."
+  "holdout_policy": "2025 data was never opened, hashed, predicted, or evaluated.",
+  "corrected_timing_provenance": {
+    "git_commit": "258d5f9671fb157990cfaf70beed141aefac9f60",
+    "git_tracked_tree_clean": false,
+    "git_tracked_dirty_files": [
+      "reports/modeling/task07/classification-leaderboard.csv",
+      "reports/modeling/task07/figures/25_training_inference_cost.png",
+      "reports/modeling/task07/regression-leaderboard.csv",
+      "reports/modeling/task07/runtime-benchmark.csv",
+      "reports/modeling/task07/tree-complexity-results.csv",
+      "src/earthcast/ensemble_experiments.py",
+      "src/earthcast/ensemble_visualization.py",
+      "tests/test_ensemble_pipeline.py"
+    ],
+    "git_diff_sha256": "c46efac076d36bc44dff28dfbf12f7af9310fb4cb332738909b70573851edc7c",
+    "corrected_at_note": "Targeted Task 07 benchmark timing correction: replaced hard-coded timings with time.perf_counter() measurements using original configs/fingerprints and marked unrecoverable historical subset inference values as NaN (unavailable).",
+    "thread_budget": {
+      "OPENBLAS_NUM_THREADS": "1",
+      "OMP_NUM_THREADS": "1"
+    },
+    "eval_sample_count": 8760,
+    "fit_sample_count_full": 69936,
+    "preprocessing_sec": {
+      "standardizer_140": 0.2504892529977951,
+      "standardizer_87": 0.2467433559941128,
+      "pca_132": 2.934375765005825
+    }
+  }
 }

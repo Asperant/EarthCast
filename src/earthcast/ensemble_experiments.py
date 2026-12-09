@@ -428,6 +428,7 @@ def run_ensemble_experiments(
     figures_dir.mkdir(parents=True, exist_ok=True)
 
     # 2. Construct representations A..F strictly fitted on 2015–2022 training data
+    t_prep_start = time.perf_counter()
     d_cols = list(t7_group_map["D_full_140"].features)
     u4_cols = [c for c in d_cols if c not in CALENDAR_FEATURES]
 
@@ -440,10 +441,12 @@ def run_ensemble_experiments(
         X_raw_dev[g.key] = dev_df[cols].to_numpy(dtype=np.float64)
         X_raw_eval[g.key] = eval_df[cols].to_numpy(dtype=np.float64)
 
+    t_sc140 = time.perf_counter()
     sc_140 = Standardizer().fit(X_raw_tr["D_full_140"], feature_names=d_cols)
     X_140_tr_std = sc_140.transform(X_raw_tr["D_full_140"])
     X_140_dev_std = sc_140.transform(X_raw_dev["D_full_140"])
     X_140_eval_std = sc_140.transform(X_raw_eval["D_full_140"])
+    sc_140_duration_sec = time.perf_counter() - t_sc140
 
     # Weather regime model (reproduce or verify Task 06 K=4 training-fitted model)
     sc_u4 = Standardizer().fit(train_df[u4_cols].to_numpy(dtype=np.float64), feature_names=u4_cols)
@@ -504,14 +507,17 @@ def run_ensemble_experiments(
     X_raw_dev["E_full_plus_regimes"] = np.hstack([X_raw_dev["D_full_140"], _onehot(reg_dev_lbl, regime_km.n_clusters), reg_dev_dist])
     X_raw_eval["E_full_plus_regimes"] = np.hstack([X_raw_eval["D_full_140"], _onehot(reg_eval_lbl, regime_km.n_clusters), reg_eval_dist])
 
+    t_pca = time.perf_counter()
     pca_132 = NumPyPCA(n_components=min(132, len(X_140_tr_std), 140)).fit(X_140_tr_std, feature_names=d_cols)
     X_pca132_tr = pca_132.transform(X_140_tr_std)
     X_pca132_dev = pca_132.transform(X_140_dev_std)
     X_pca132_eval = pca_132.transform(X_140_eval_std)
+    pca_duration_sec = time.perf_counter() - t_pca
     pca75_k = min(75, X_pca132_tr.shape[1])
     X_pca75_tr = X_pca132_tr[:, :pca75_k]
     X_pca75_dev = X_pca132_dev[:, :pca75_k]
     X_pca75_eval = X_pca132_eval[:, :pca75_k]
+    preprocess_duration_sec = time.perf_counter() - t_prep_start
 
     _write_json(
         reports_dir / "feature-groups.json",
@@ -727,6 +733,9 @@ def run_ensemble_experiments(
         leaf_grid = [1, 5, 20, 100] if not quick else [1, 20, 50]
         for ml in leaf_grid:
             dt_r = DecisionTreeRegressor(max_depth=12, min_samples_leaf=ml, max_bins=64, random_state=seed).fit(X_sub_r, y_sub_r)
+            t0_inf = time.perf_counter()
+            p_leaf_r = dt_r.predict(X_raw_dev["D_full_140"])
+            inf_leaf_r = time.perf_counter() - t0_inf
             tree_rows.append(
                 {
                     "experiment": "leaf_sweep",
@@ -735,15 +744,18 @@ def run_ensemble_experiments(
                     "min_samples_leaf": ml,
                     "train_scope": f"subset_n={sub_n_custom}",
                     "train_metric": root_mean_squared_error(y_sub_r, dt_r.predict(X_sub_r)),
-                    "dev_2023_metric": root_mean_squared_error(y_reg_dev, dt_r.predict(X_raw_dev["D_full_140"])),
+                    "dev_2023_metric": root_mean_squared_error(y_reg_dev, p_leaf_r),
                     "tree_depth": dt_r.tree_depth_,
                     "n_leaves": dt_r.n_leaves_,
                     "fit_duration_sec": dt_r.fit_duration_sec_,
-                    "infer_duration_sec": 0.0,
+                    "infer_duration_sec": inf_leaf_r,
                     "serialized_bytes": len(json.dumps(dt_r.to_state()).encode("utf-8")),
                 }
             )
             dt_c = DecisionTreeClassifier(max_depth=12, min_samples_leaf=ml, max_bins=64, random_state=seed).fit(X_sub_c, y_sub_c)
+            t0_inf = time.perf_counter()
+            p_leaf_c = dt_c.predict_proba(X_raw_dev["D_full_140"])[:, 1]
+            inf_leaf_c = time.perf_counter() - t0_inf
             tree_rows.append(
                 {
                     "experiment": "leaf_sweep",
@@ -752,18 +764,23 @@ def run_ensemble_experiments(
                     "min_samples_leaf": ml,
                     "train_scope": f"subset_n={sub_n_custom}",
                     "train_metric": average_precision_score(y_sub_c, dt_c.predict_proba(X_sub_c)[:, 1]),
-                    "dev_2023_metric": average_precision_score(y_cls_dev, dt_c.predict_proba(X_raw_dev["D_full_140"])[:, 1]),
+                    "dev_2023_metric": average_precision_score(y_cls_dev, p_leaf_c),
                     "tree_depth": dt_c.tree_depth_,
                     "n_leaves": dt_c.n_leaves_,
                     "fit_duration_sec": dt_c.fit_duration_sec_,
-                    "infer_duration_sec": 0.0,
+                    "infer_duration_sec": inf_leaf_c,
                     "serialized_bytes": len(json.dumps(dt_c.to_state()).encode("utf-8")),
                 }
             )
 
         # Reference sklearn pruning (ccp_alpha) experiment explicitly labeled as sklearn
         for ccp in ([0.0, 0.05] if quick else [0.0, 0.005, 0.02, 0.05, 0.15]):
+            t0_fit = time.perf_counter()
             sk_pr = SklearnDecisionTreeRegressor(max_depth=16, min_samples_leaf=10, ccp_alpha=ccp, random_state=seed).fit(X_raw_tr["D_full_140"], y_reg_tr)
+            fit_ccp_s = time.perf_counter() - t0_fit
+            t0_inf = time.perf_counter()
+            p_ccp_dev = sk_pr.predict(X_raw_dev["D_full_140"])
+            inf_ccp_s = time.perf_counter() - t0_inf
             tree_rows.append(
                 {
                     "experiment": f"sklearn_ccp_alpha_{ccp}",
@@ -772,12 +789,12 @@ def run_ensemble_experiments(
                     "min_samples_leaf": 10,
                     "train_scope": "full_train",
                     "train_metric": root_mean_squared_error(y_reg_tr, sk_pr.predict(X_raw_tr["D_full_140"])),
-                    "dev_2023_metric": root_mean_squared_error(y_reg_dev, sk_pr.predict(X_raw_dev["D_full_140"])),
+                    "dev_2023_metric": root_mean_squared_error(y_reg_dev, p_ccp_dev),
                     "tree_depth": int(sk_pr.get_depth()),
                     "n_leaves": int(sk_pr.get_n_leaves()),
-                    "fit_duration_sec": 0.0,
-                    "infer_duration_sec": 0.0,
-                    "serialized_bytes": 0,
+                    "fit_duration_sec": fit_ccp_s,
+                    "infer_duration_sec": inf_ccp_s,
+                    "serialized_bytes": None,
                 }
             )
 
@@ -1355,21 +1372,55 @@ def run_ensemble_experiments(
         pr_plot_items: list[dict[str, Any]] = []
 
         # Reference Baselines (Recomputed identically on year-isolated 2023 and 2024)
+        t0 = time.perf_counter()
         pers_model = PersistenceModel(horizon_hours=24).fit(train_df)
+        pers_fit_s = time.perf_counter() - t0
+        t0 = time.perf_counter()
         clim_model = ClimatologyModel(horizon_hours=24, target_timestamp_column="target_timestamp", target_value_column="target_temperature_24h").fit(train_df)
-        pers_23, pers_24 = pers_model.predict(dev_df), pers_model.predict(eval_df)
-        clim_23, clim_24 = clim_model.predict(dev_df), clim_model.predict(eval_df)
+        clim_fit_s = time.perf_counter() - t0
+        pers_23 = pers_model.predict(dev_df)
+        t0 = time.perf_counter()
+        pers_24 = pers_model.predict(eval_df)
+        pers_inf_s = time.perf_counter() - t0
+        clim_23 = clim_model.predict(dev_df)
+        t0 = time.perf_counter()
+        clim_24 = clim_model.predict(eval_df)
+        clim_inf_s = time.perf_counter() - t0
 
-        def _add_reg_lb(label: str, family: str, rep: str, scope: str, p23: np.ndarray, p24: np.ndarray, fit_s: float, inf_s: float, comp_model: Any = None) -> None:
+        n_fit_full = int(len(train_df))
+        n_eval_rows = int(len(eval_df))
+
+        def _fit_count_from_scope(scope: str) -> int:
+            if scope.startswith("subset_n="):
+                return int(scope.split("=", 1)[1])
+            return n_fit_full
+
+        def _add_reg_lb(
+            label: str,
+            family: str,
+            rep: str,
+            scope: str,
+            p23: np.ndarray,
+            p24: np.ndarray,
+            fit_s: float,
+            inf_s: float,
+            comp_model: Any = None,
+            *,
+            preprocess_s: float = 0.0,
+            timing_prov: str = "measured_perf_counter",
+        ) -> None:
             ev23 = evaluate_predictions(y_reg_dev, p23, y_persistence=pers_23, y_climatology=clim_23)
             ev24 = evaluate_predictions(y_reg_eval, p24, y_persistence=pers_24, y_climatology=clim_24)
             eval_reg_preds[label] = p24
+            fit_n = _fit_count_from_scope(scope)
             reg_lb_rows.append(
                 {
                     "model_label": label,
                     "model_family": family,
                     "representation": rep,
                     "train_scope": scope,
+                    "fit_sample_count": fit_n,
+                    "eval_sample_count": n_eval_rows,
                     "dev_2023_rmse": ev23["rmse"],
                     "eval_2024_rmse": ev24["rmse"],
                     "eval_2024_mae": ev24["mae"],
@@ -1377,8 +1428,10 @@ def run_ensemble_experiments(
                     "eval_2024_mbe": ev24["mbe"],
                     "eval_2024_skill_pers": ev24["skill_persistence"],
                     "eval_2024_skill_clim": ev24["skill_climatology"],
+                    "preprocess_duration_sec": preprocess_s,
                     "fit_duration_sec": fit_s,
                     "infer_duration_sec": inf_s,
+                    "timing_provenance": timing_prov,
                 }
             )
             cs = _tree_complexity_summary(comp_model) if comp_model is not None else {"n_trees": 0, "n_leaves": None, "n_nodes": None, "max_depth": None}
@@ -1387,37 +1440,67 @@ def run_ensemble_experiments(
                     "task": "regression",
                     "model_label": label,
                     "train_scope": scope,
+                    "fit_sample_count": fit_n,
+                    "eval_sample_count": n_eval_rows,
+                    "preprocess_duration_sec": preprocess_s,
                     "fit_duration_sec": fit_s,
                     "infer_duration_sec": inf_s,
+                    "timing_provenance": timing_prov,
                     "eval_2024_metric": ev24["rmse"],
                     **cs,
                 }
             )
 
-        _add_reg_lb("Persistence (24h)", "Baseline", "Current", "rule_based", pers_23, pers_24, 0.0, 0.0)
-        _add_reg_lb("Climatology", "Baseline", "Calendar", "full_train", clim_23, clim_24, 0.0, 0.0)
+        _add_reg_lb("Persistence (24h)", "Baseline", "Current", "rule_based", pers_23, pers_24, pers_fit_s, pers_inf_s)
+        _add_reg_lb("Climatology", "Baseline", "Calendar", "full_train", clim_23, clim_24, clim_fit_s, clim_inf_s)
 
+        t0 = time.perf_counter()
         ols_140 = NumPyLinearRegression().fit(X_140_tr_std, y_reg_tr)
-        _add_reg_lb("OLS (140F)", "Linear", "D_full_140", "full_train", ols_140.predict(X_140_dev_std), ols_140.predict(X_140_eval_std), 0.1, 0.002)
+        ols_fit_s = time.perf_counter() - t0
+        ols_23 = ols_140.predict(X_140_dev_std)
+        t0 = time.perf_counter()
+        ols_24 = ols_140.predict(X_140_eval_std)
+        ols_inf_s = time.perf_counter() - t0
+        _add_reg_lb("OLS (140F)", "Linear", "D_full_140", "full_train", ols_23, ols_24, ols_fit_s, ols_inf_s, preprocess_s=sc_140_duration_sec)
 
         t0 = time.perf_counter()
         ridge_140 = RidgeRegression(alpha=0.01, solver="analytical").fit(X_140_tr_std, y_reg_tr)
         ridge_fit_s = time.perf_counter() - t0
+        ridge_23 = ridge_140.predict(X_140_dev_std)
         t0 = time.perf_counter()
         ridge_24 = ridge_140.predict(X_140_eval_std)
         ridge_inf_s = time.perf_counter() - t0
-        _add_reg_lb("Ridge (alpha=0.01, 140F)", "Linear", "D_full_140", "full_train", ridge_140.predict(X_140_dev_std), ridge_24, ridge_fit_s, ridge_inf_s)
+        _add_reg_lb("Ridge (alpha=0.01, 140F)", "Linear", "D_full_140", "full_train", ridge_23, ridge_24, ridge_fit_s, ridge_inf_s, preprocess_s=sc_140_duration_sec)
 
+        t0 = time.perf_counter()
         ridge_pca = RidgeRegression(alpha=0.01, solver="analytical").fit(X_pca132_tr, y_reg_tr)
-        _add_reg_lb("PCA(132) + Ridge", "Linear", "F_pca", "full_train", ridge_pca.predict(X_pca132_dev), ridge_pca.predict(X_pca132_eval), 0.1, 0.002)
+        ridge_pca_fit_s = time.perf_counter() - t0
+        ridge_pca_23 = ridge_pca.predict(X_pca132_dev)
+        t0 = time.perf_counter()
+        ridge_pca_24 = ridge_pca.predict(X_pca132_eval)
+        ridge_pca_inf_s = time.perf_counter() - t0
+        _add_reg_lb("PCA(132) + Ridge", "Linear", "F_pca", "full_train", ridge_pca_23, ridge_pca_24, ridge_pca_fit_s, ridge_pca_inf_s, preprocess_s=sc_140_duration_sec + pca_duration_sec)
 
         # Custom tree/ensemble regression rows (explicitly distinguishing full_train vs subset)
         t0 = time.perf_counter()
         p_dt_full_24 = custom_dt_full_r.predict(X_ev_140)
-        _add_reg_lb("Custom DecisionTree (d=8)", "CustomTree", "D_full_140", "full_train", custom_dt_full_r.predict(X_dv_140), p_dt_full_24, custom_dt_full_r.fit_duration_sec_, time.perf_counter() - t0, custom_dt_full_r)
-        _add_reg_lb(f"Custom Bagging ({last_bag_r.n_estimators}t)", "CustomEnsemble", "D_full_140", f"subset_n={sub_n_custom}", last_bag_r.predict(X_dv_140), last_bag_r.predict(X_ev_140), last_bag_r.fit_duration_sec_, 0.05, last_bag_r)
-        _add_reg_lb(f"Custom RandomForest ({last_rf_r.n_estimators}t)", "CustomEnsemble", "D_full_140", f"subset_n={sub_n_custom}", last_rf_r.predict(X_dv_140), last_rf_r.predict(X_ev_140), last_rf_r.fit_duration_sec_, 0.05, last_rf_r)
-        _add_reg_lb(f"Custom GradBoost ({custom_gbr.best_iteration_}s)", "CustomBoosting", "D_full_140", f"subset_n={sub_n_custom}", custom_gbr.predict(X_dv_140), custom_gbr.predict(X_ev_140), custom_gbr.fit_duration_sec_, 0.02, custom_gbr)
+        dt_full_inf_s = time.perf_counter() - t0
+        _add_reg_lb("Custom DecisionTree (d=8)", "CustomTree", "D_full_140", "full_train", custom_dt_full_r.predict(X_dv_140), p_dt_full_24, custom_dt_full_r.fit_duration_sec_, dt_full_inf_s, custom_dt_full_r)
+
+        t0 = time.perf_counter()
+        p_bag_24 = last_bag_r.predict(X_ev_140)
+        bag_inf_s = time.perf_counter() - t0
+        _add_reg_lb(f"Custom Bagging ({last_bag_r.n_estimators}t)", "CustomEnsemble", "D_full_140", f"subset_n={sub_n_custom}", last_bag_r.predict(X_dv_140), p_bag_24, last_bag_r.fit_duration_sec_, bag_inf_s, last_bag_r)
+
+        t0 = time.perf_counter()
+        p_rf_24 = last_rf_r.predict(X_ev_140)
+        rf_inf_s = time.perf_counter() - t0
+        _add_reg_lb(f"Custom RandomForest ({last_rf_r.n_estimators}t)", "CustomEnsemble", "D_full_140", f"subset_n={sub_n_custom}", last_rf_r.predict(X_dv_140), p_rf_24, last_rf_r.fit_duration_sec_, rf_inf_s, last_rf_r)
+
+        t0 = time.perf_counter()
+        p_gbr_24 = custom_gbr.predict(X_ev_140)
+        gbr_inf_s = time.perf_counter() - t0
+        _add_reg_lb(f"Custom GradBoost ({custom_gbr.best_iteration_}s)", "CustomBoosting", "D_full_140", f"subset_n={sub_n_custom}", custom_gbr.predict(X_dv_140), p_gbr_24, custom_gbr.fit_duration_sec_, gbr_inf_s, custom_gbr)
 
         # Frozen optimized full-data library regression models
         for fam in main_reg_families:
@@ -1435,15 +1518,34 @@ def run_ensemble_experiments(
         for rk, (m_rep_r, r_ev, _) in rep_models_reg.items():
             if rk == "D_full_140":
                 continue
+            t0 = time.perf_counter()
             p24 = m_rep_r.predict(r_ev)
-            _add_reg_lb(f"HGB ({rk})", "TreeEnsemble", rk, "full_train", reg_candidates[f"HGB Rep ({rk})"]["dev_pred"], p24, reg_candidates[f"HGB Rep ({rk})"]["fit_duration_sec"], 0.02, m_rep_r)
+            rep_inf_s = time.perf_counter() - t0
+            _add_reg_lb(f"HGB ({rk})", "TreeEnsemble", rk, "full_train", reg_candidates[f"HGB Rep ({rk})"]["dev_pred"], p24, reg_candidates[f"HGB Rep ({rk})"]["fit_duration_sec"], rep_inf_s, m_rep_r)
 
         reg_lb_df = pd.DataFrame(reg_lb_rows).sort_values("eval_2024_rmse", ascending=True).reset_index(drop=True)
         reg_lb_df.to_csv(reports_dir / "regression-leaderboard.csv", index=False)
 
         # Classification Reference Baselines & Frozen Ensembles
-        def _add_cls_lb(label: str, family: str, rep: str, scope: str, p23: np.ndarray | None, p24: np.ndarray | None, thr: float, fit_s: float, inf_s: float, comp_model: Any = None, is_prob: bool = True, add_curves: bool = False) -> None:
+        def _add_cls_lb(
+            label: str,
+            family: str,
+            rep: str,
+            scope: str,
+            p23: np.ndarray | None,
+            p24: np.ndarray | None,
+            thr: float,
+            fit_s: float,
+            inf_s: float,
+            comp_model: Any = None,
+            is_prob: bool = True,
+            add_curves: bool = False,
+            *,
+            preprocess_s: float = 0.0,
+            timing_prov: str = "measured_perf_counter",
+        ) -> None:
             ap23 = average_precision_score(y_cls_dev, p23) if p23 is not None else float("nan")
+            fit_n = _fit_count_from_scope(scope)
             if p24 is not None and is_prob:
                 ev_def = evaluate_classification(y_cls_eval, (p24 >= 0.5).astype(int), y_prob=p24)
                 ev_tun = evaluate_classification(y_cls_eval, (p24 >= thr).astype(int), y_prob=p24)
@@ -1459,6 +1561,8 @@ def run_ensemble_experiments(
                         "model_family": family,
                         "representation": rep,
                         "train_scope": scope,
+                        "fit_sample_count": fit_n,
+                        "eval_sample_count": n_eval_rows,
                         "threshold_2023": thr,
                         "dev_2023_pr_auc": ap23,
                         "eval_2024_pr_auc": ev_def["average_precision"],
@@ -1472,8 +1576,10 @@ def run_ensemble_experiments(
                         "eval_2024_log_loss": ev_def["log_loss"],
                         "eval_2024_brier": ev_def["brier_score"],
                         "eval_2024_ece": ev_def["ece"],
+                        "preprocess_duration_sec": preprocess_s,
                         "fit_duration_sec": fit_s,
                         "infer_duration_sec": inf_s,
+                        "timing_provenance": timing_prov,
                     }
                 )
                 primary_24 = ev_def["average_precision"]
@@ -1486,6 +1592,8 @@ def run_ensemble_experiments(
                         "model_family": family,
                         "representation": rep,
                         "train_scope": scope,
+                        "fit_sample_count": fit_n,
+                        "eval_sample_count": n_eval_rows,
                         "threshold_2023": thr,
                         "dev_2023_pr_auc": ap23,
                         "eval_2024_pr_auc": ev_rank["average_precision"],
@@ -1499,8 +1607,10 @@ def run_ensemble_experiments(
                         "eval_2024_log_loss": float("nan"),
                         "eval_2024_brier": float("nan"),
                         "eval_2024_ece": float("nan"),
+                        "preprocess_duration_sec": preprocess_s,
                         "fit_duration_sec": fit_s,
                         "infer_duration_sec": inf_s,
+                        "timing_provenance": timing_prov,
                     }
                 )
                 primary_24 = ev_rank["average_precision"]
@@ -1513,21 +1623,44 @@ def run_ensemble_experiments(
                     "task": "classification",
                     "model_label": label,
                     "train_scope": scope,
+                    "fit_sample_count": fit_n,
+                    "eval_sample_count": n_eval_rows,
+                    "preprocess_duration_sec": preprocess_s,
                     "fit_duration_sec": fit_s,
                     "infer_duration_sec": inf_s,
+                    "timing_provenance": timing_prov,
                     "eval_2024_metric": primary_24,
                     **cs,
                 }
             )
 
+        t0 = time.perf_counter()
         hist_bl = HistoricalPrevalenceBaseline().fit(cls_tr_df, y_cls_tr)
+        hist_fit_s = time.perf_counter() - t0
+        t0 = time.perf_counter()
         cal_bl = CalendarProbabilityBaseline().fit(cls_tr_df, y_cls_tr)
+        cal_fit_s = time.perf_counter() - t0
+        t0 = time.perf_counter()
         p_pers_bl = PrecipitationPersistenceBaseline().fit(cls_tr_df)
-        _add_cls_lb("Historical Prevalence", "Baseline", "None", "full_train", hist_bl.predict_proba(cls_dev_2023), hist_bl.predict_proba(cls_eval_2024), 0.5, 0.0, 0.0)
-        _add_cls_lb("Calendar (Month, Hour)", "Baseline", "Calendar", "full_train", cal_bl.predict_proba(cls_dev_2023), cal_bl.predict_proba(cls_eval_2024), 0.5, 0.0, 0.0, add_curves=True)
+        ppers_fit_s = time.perf_counter() - t0
+
+        hist_23 = hist_bl.predict_proba(cls_dev_2023)
+        t0 = time.perf_counter()
+        hist_24 = hist_bl.predict_proba(cls_eval_2024)
+        hist_inf_s = time.perf_counter() - t0
+
+        cal_23 = cal_bl.predict_proba(cls_dev_2023)
+        t0 = time.perf_counter()
+        cal_24 = cal_bl.predict_proba(cls_eval_2024)
+        cal_inf_s = time.perf_counter() - t0
+
+        _add_cls_lb("Historical Prevalence", "Baseline", "None", "full_train", hist_23, hist_24, 0.5, hist_fit_s, hist_inf_s)
+        _add_cls_lb("Calendar (Month, Hour)", "Baseline", "Calendar", "full_train", cal_23, cal_24, 0.5, cal_fit_s, cal_inf_s, add_curves=True)
 
         # Precip persistence rule
+        t0 = time.perf_counter()
         pp_24 = p_pers_bl.predict(cls_eval_2024)
+        ppers_inf_s = time.perf_counter() - t0
         ev_pp = evaluate_classification(y_cls_eval, pp_24)
         cls_lb_rows.append(
             {
@@ -1535,6 +1668,8 @@ def run_ensemble_experiments(
                 "model_family": "Baseline",
                 "representation": "precip_24h",
                 "train_scope": "rule_based",
+                "fit_sample_count": n_fit_full,
+                "eval_sample_count": n_eval_rows,
                 "threshold_2023": 1.0,
                 "dev_2023_pr_auc": float("nan"),
                 "eval_2024_pr_auc": float("nan"),
@@ -1548,45 +1683,93 @@ def run_ensemble_experiments(
                 "eval_2024_log_loss": float("nan"),
                 "eval_2024_brier": float("nan"),
                 "eval_2024_ece": float("nan"),
-                "fit_duration_sec": 0.0,
-                "infer_duration_sec": 0.0,
+                "preprocess_duration_sec": 0.0,
+                "fit_duration_sec": ppers_fit_s,
+                "infer_duration_sec": ppers_inf_s,
+                "timing_provenance": "measured_perf_counter",
             }
         )
 
         # LogisticRegression 87F, 140F, PCA(75), LinearSVM
         c_cols = list(t7_group_map["C_meteo_history_87"].features)
+        t0_prep87 = time.perf_counter()
         sc_87 = Standardizer().fit(X_raw_tr["C_meteo_history_87"], feature_names=c_cols)
+        X_87_tr_std = sc_87.transform(X_raw_tr["C_meteo_history_87"])
+        X_87_dev_std = sc_87.transform(X_raw_dev["C_meteo_history_87"])
+        X_87_eval_std = sc_87.transform(X_raw_eval["C_meteo_history_87"])
+        sc87_dur_s = time.perf_counter() - t0_prep87
+
         lr_epochs = 15 if quick else 45
-        lr_87 = LogisticRegression(l2_lambda=1e-4, optimizer=Adam(0.01), batch_size=512, max_epochs=lr_epochs, seed=seed).fit(sc_87.transform(X_raw_tr["C_meteo_history_87"]), y_cls_tr)
+        t0 = time.perf_counter()
+        lr_87 = LogisticRegression(l2_lambda=1e-4, optimizer=Adam(0.01), batch_size=512, max_epochs=lr_epochs, seed=seed).fit(X_87_tr_std, y_cls_tr)
+        lr87_fit_s = time.perf_counter() - t0
+
+        t0 = time.perf_counter()
         lr_140 = LogisticRegression(l2_lambda=1e-4, optimizer=Adam(0.01), batch_size=512, max_epochs=lr_epochs, seed=seed).fit(X_140_tr_std, y_cls_tr)
+        lr140_fit_s = time.perf_counter() - t0
+
+        t0 = time.perf_counter()
         lr_pca75 = LogisticRegression(l2_lambda=1e-4, optimizer=Adam(0.01), batch_size=512, max_epochs=lr_epochs, seed=seed).fit(X_pca75_tr, y_cls_tr)
+        lrpca_fit_s = time.perf_counter() - t0
+
+        t0 = time.perf_counter()
         svm_140 = LinearSVM(l2_lambda=1e-4, optimizer=Adam(0.01), batch_size=512, max_epochs=lr_epochs, seed=seed).fit(X_140_tr_std, y_cls_tr)
+        svm140_fit_s = time.perf_counter() - t0
 
-        lr87_23 = lr_87.predict_proba(sc_87.transform(X_raw_dev["C_meteo_history_87"]))
-        lr87_24 = lr_87.predict_proba(sc_87.transform(X_raw_eval["C_meteo_history_87"]))
+        lr87_23 = lr_87.predict_proba(X_87_dev_std)
+        t0 = time.perf_counter()
+        lr87_24 = lr_87.predict_proba(X_87_eval_std)
+        lr87_inf_s = time.perf_counter() - t0
         lr87_thr, _ = _select_best_threshold_on_dev(y_cls_dev, lr87_23, "LogisticRegression (87F)", thr_grid)
-        _add_cls_lb("LogisticRegression (87F)", "Linear", "C_meteo_history_87", "full_train", lr87_23, lr87_24, lr87_thr, 1.0, 0.005, add_curves=True)
+        _add_cls_lb("LogisticRegression (87F)", "Linear", "C_meteo_history_87", "full_train", lr87_23, lr87_24, lr87_thr, lr87_fit_s, lr87_inf_s, add_curves=True, preprocess_s=sc87_dur_s)
 
-        lr140_23, lr140_24 = lr_140.predict_proba(X_140_dev_std), lr_140.predict_proba(X_140_eval_std)
+        lr140_23 = lr_140.predict_proba(X_140_dev_std)
+        t0 = time.perf_counter()
+        lr140_24 = lr_140.predict_proba(X_140_eval_std)
+        lr140_inf_s = time.perf_counter() - t0
         lr140_thr, _ = _select_best_threshold_on_dev(y_cls_dev, lr140_23, "LogisticRegression (140F)", thr_grid)
-        _add_cls_lb("LogisticRegression (140F)", "Linear", "D_full_140", "full_train", lr140_23, lr140_24, lr140_thr, 1.2, 0.006, add_curves=True)
+        _add_cls_lb("LogisticRegression (140F)", "Linear", "D_full_140", "full_train", lr140_23, lr140_24, lr140_thr, lr140_fit_s, lr140_inf_s, add_curves=True, preprocess_s=sc_140_duration_sec)
 
-        lrpca_23, lrpca_24 = lr_pca75.predict_proba(X_pca75_dev), lr_pca75.predict_proba(X_pca75_eval)
+        lrpca_23 = lr_pca75.predict_proba(X_pca75_dev)
+        t0 = time.perf_counter()
+        lrpca_24 = lr_pca75.predict_proba(X_pca75_eval)
+        lrpca_inf_s = time.perf_counter() - t0
         lrpca_thr, _ = _select_best_threshold_on_dev(y_cls_dev, lrpca_23, f"PCA({pca75_k}) + LogReg", thr_grid)
-        _add_cls_lb(f"PCA({pca75_k}) + LogReg", "Linear", "F_pca", "full_train", lrpca_23, lrpca_24, lrpca_thr, 0.8, 0.004)
+        _add_cls_lb(f"PCA({pca75_k}) + LogReg", "Linear", "F_pca", "full_train", lrpca_23, lrpca_24, lrpca_thr, lrpca_fit_s, lrpca_inf_s, preprocess_s=sc_140_duration_sec + pca_duration_sec)
 
-        _add_cls_lb("LinearSVM (140F, hinge)", "Linear", "D_full_140", "full_train", svm_140.decision_function(X_140_dev_std), svm_140.decision_function(X_140_eval_std), 0.0, 1.2, 0.005, is_prob=False)
+        svm_23 = svm_140.decision_function(X_140_dev_std)
+        t0 = time.perf_counter()
+        svm_24 = svm_140.decision_function(X_140_eval_std)
+        svm_inf_s = time.perf_counter() - t0
+        _add_cls_lb("LinearSVM (140F, hinge)", "Linear", "D_full_140", "full_train", svm_23, svm_24, 0.0, svm140_fit_s, svm_inf_s, is_prob=False, preprocess_s=sc_140_duration_sec)
 
         # Custom tree/ensemble classifiers
         t0 = time.perf_counter()
         dtc_full_24 = custom_dt_full_c.predict_proba(X_ev_140)[:, 1]
-        _add_cls_lb("Custom DecisionTree (d=8)", "CustomTree", "D_full_140", "full_train", custom_dt_full_c.predict_proba(X_dv_140)[:, 1], dtc_full_24, 0.5, custom_dt_full_c.fit_duration_sec_, time.perf_counter() - t0, custom_dt_full_c)
-        _add_cls_lb(f"Custom Bagging ({last_bag_c.n_estimators}t)", "CustomEnsemble", "D_full_140", f"subset_n={sub_n_custom}", last_bag_c.predict_proba(X_dv_140)[:, 1], last_bag_c.predict_proba(X_ev_140)[:, 1], 0.5, last_bag_c.fit_duration_sec_, 0.05, last_bag_c)
-        _add_cls_lb(f"Custom RandomForest ({last_rf_c.n_estimators}t)", "CustomEnsemble", "D_full_140", f"subset_n={sub_n_custom}", last_rf_c.predict_proba(X_dv_140)[:, 1], last_rf_c.predict_proba(X_ev_140)[:, 1], 0.5, last_rf_c.fit_duration_sec_, 0.05, last_rf_c)
-        _add_cls_lb(f"Custom BinaryAdaBoost ({len(ada_cls.estimators_)}s)", "CustomBoosting", "D_full_140", f"subset_n={sub_n_custom}", ada_cls.decision_function(X_dv_140), ada_cls.decision_function(X_ev_140), 0.0, ada_cls.fit_duration_sec_, 0.02, ada_cls, is_prob=False)
-        gbc_23, gbc_24 = custom_gbc.predict_proba(X_dv_140), custom_gbc.predict_proba(X_ev_140)
+        dtc_full_inf_s = time.perf_counter() - t0
+        _add_cls_lb("Custom DecisionTree (d=8)", "CustomTree", "D_full_140", "full_train", custom_dt_full_c.predict_proba(X_dv_140)[:, 1], dtc_full_24, 0.5, custom_dt_full_c.fit_duration_sec_, dtc_full_inf_s, custom_dt_full_c)
+
+        t0 = time.perf_counter()
+        bagc_24 = last_bag_c.predict_proba(X_ev_140)[:, 1]
+        bagc_inf_s = time.perf_counter() - t0
+        _add_cls_lb(f"Custom Bagging ({last_bag_c.n_estimators}t)", "CustomEnsemble", "D_full_140", f"subset_n={sub_n_custom}", last_bag_c.predict_proba(X_dv_140)[:, 1], bagc_24, 0.5, last_bag_c.fit_duration_sec_, bagc_inf_s, last_bag_c)
+
+        t0 = time.perf_counter()
+        rfc_24 = last_rf_c.predict_proba(X_ev_140)[:, 1]
+        rfc_inf_s = time.perf_counter() - t0
+        _add_cls_lb(f"Custom RandomForest ({last_rf_c.n_estimators}t)", "CustomEnsemble", "D_full_140", f"subset_n={sub_n_custom}", last_rf_c.predict_proba(X_dv_140)[:, 1], rfc_24, 0.5, last_rf_c.fit_duration_sec_, rfc_inf_s, last_rf_c)
+
+        t0 = time.perf_counter()
+        ada_24 = ada_cls.decision_function(X_ev_140)
+        ada_inf_s = time.perf_counter() - t0
+        _add_cls_lb(f"Custom BinaryAdaBoost ({len(ada_cls.estimators_)}s)", "CustomBoosting", "D_full_140", f"subset_n={sub_n_custom}", ada_cls.decision_function(X_dv_140), ada_24, 0.0, ada_cls.fit_duration_sec_, ada_inf_s, ada_cls, is_prob=False)
+
+        gbc_23 = custom_gbc.predict_proba(X_dv_140)
+        t0 = time.perf_counter()
+        gbc_24 = custom_gbc.predict_proba(X_ev_140)
+        gbc_inf_s = time.perf_counter() - t0
         gbc_thr, _ = _select_best_threshold_on_dev(y_cls_dev, gbc_23, "Custom GradBoost", thr_grid)
-        _add_cls_lb(f"Custom GradBoost ({custom_gbc.best_iteration_}s)", "CustomBoosting", "D_full_140", f"subset_n={sub_n_custom}", gbc_23, gbc_24, gbc_thr, custom_gbc.fit_duration_sec_, 0.02, custom_gbc)
+        _add_cls_lb(f"Custom GradBoost ({custom_gbc.best_iteration_}s)", "CustomBoosting", "D_full_140", f"subset_n={sub_n_custom}", gbc_23, gbc_24, gbc_thr, custom_gbc.fit_duration_sec_, gbc_inf_s, custom_gbc)
 
         # Frozen optimized full-data library classifiers + Calibration Table
         calib_rows: list[dict[str, Any]] = []
@@ -1638,8 +1821,10 @@ def run_ensemble_experiments(
                 continue
             p23_rk = cls_candidates[f"HGB Rep ({rk})"]["dev_prob"]
             thr_rk, _ = _select_best_threshold_on_dev(y_cls_dev, p23_rk, f"HGB ({rk})", thr_grid)
+            t0 = time.perf_counter()
             p24_rk = m_rep_c.predict_proba(r_ev_c)[:, 1]
-            _add_cls_lb(f"HGB ({rk})", "TreeEnsemble", rk, "full_train", p23_rk, p24_rk, thr_rk, cls_candidates[f"HGB Rep ({rk})"]["fit_duration_sec"], 0.02, m_rep_c)
+            rep_c_inf_s = time.perf_counter() - t0
+            _add_cls_lb(f"HGB ({rk})", "TreeEnsemble", rk, "full_train", p23_rk, p24_rk, thr_rk, cls_candidates[f"HGB Rep ({rk})"]["fit_duration_sec"], rep_c_inf_s, m_rep_c)
 
         cls_lb_df = pd.DataFrame(cls_lb_rows).sort_values("eval_2024_pr_auc", ascending=False).reset_index(drop=True)
         cls_lb_df.to_csv(reports_dir / "classification-leaderboard.csv", index=False)
@@ -1654,10 +1839,13 @@ def run_ensemble_experiments(
         best_cls_prob_24 = eval_cls_probs[best_cls_label]
         best_cls_thr = cls_thresholds_2023[selected_cls_entry["family"]]
 
+        t_ser_start = time.perf_counter()
         reg_ext = ".json" if selected_reg_entry["family"] in {"XGBoost"} else (".txt" if selected_reg_entry["family"] == "LightGBM" else (".cbm" if selected_reg_entry["family"] == "CatBoost" else ".joblib"))
         cls_ext = ".json" if selected_cls_entry["family"] in {"XGBoost"} else (".txt" if selected_cls_entry["family"] == "LightGBM" else (".cbm" if selected_cls_entry["family"] == "CatBoost" else ".joblib"))
         reg_art_size = _save_sk_or_external(selected_reg_entry["model"], artifacts_dir / f"selected_temperature_model{reg_ext}")
         cls_art_size = _save_sk_or_external(selected_cls_entry["model"], artifacts_dir / f"selected_precipitation_model{cls_ext}")
+        serialization_duration_sec = time.perf_counter() - t_ser_start
+        t_ana_start = time.perf_counter()
 
         # 7. Weather Regime & Summer Rain Error Analysis (Separate Denominators!)
         reg_regime_rows = []
@@ -1871,7 +2059,10 @@ def run_ensemble_experiments(
             },
         )
 
+        analysis_duration_sec = time.perf_counter() - t_ana_start
+
         # 10. Generate all 26 Figures
+        t_viz_start = time.perf_counter()
         cm_def = confusion_matrix_array(y_cls_eval, (best_cls_prob_24 >= 0.5).astype(int))
         cm_tun = confusion_matrix_array(y_cls_eval, (best_cls_prob_24 >= best_cls_thr).astype(int))
         generated_figs = generate_task07_figures(
@@ -1914,6 +2105,7 @@ def run_ensemble_experiments(
             rt_df=rt_df,
             unc_rows=unc_rows,
         )
+        visualization_duration_sec = time.perf_counter() - t_viz_start
 
     _, peak_mem_bytes = tracemalloc.get_traced_memory()
     tracemalloc.stop()
@@ -1960,6 +2152,14 @@ def run_ensemble_experiments(
             "peak_traced_memory_mb": float(peak_mem_bytes / (1024.0 * 1024.0)),
             "selected_reg_artifact_bytes": reg_art_size,
             "selected_cls_artifact_bytes": cls_art_size,
+            "phase_timings_sec": {
+                "preprocessing": preprocess_duration_sec,
+                "standardizer_140": sc_140_duration_sec,
+                "pca_132": pca_duration_sec,
+                "serialization": serialization_duration_sec,
+                "error_shap_uncertainty_analysis": analysis_duration_sec,
+                "visualization": visualization_duration_sec,
+            },
         },
         "shap_status": {"regression": shap_reg_meta, "classification": shap_cls_meta},
         "generated_figures": [p.name for p in generated_figs],
@@ -2005,6 +2205,307 @@ def run_ensemble_experiments(
     }
 
 
+def reproduce_affected_task07_timings(
+    *,
+    reg_train_path: Path = DEFAULT_REG_TRAIN_PATH,
+    reg_val_path: Path = DEFAULT_REG_VAL_PATH,
+    reg_split_manifest_path: Path = DEFAULT_SPLIT_MANIFEST_PATH,
+    cls_train_path: Path = DEFAULT_CLASSIFICATION_TRAIN_PATH,
+    cls_val_path: Path = DEFAULT_CLASSIFICATION_VAL_PATH,
+    cls_split_manifest_path: Path = DEFAULT_CLASSIFICATION_SPLIT_MANIFEST,
+    feature_manifest_path: Path = DEFAULT_FEATURE_MANIFEST,
+    reports_dir: Path = DEFAULT_REPORTS_DIR,
+    artifacts_dir: Path = DEFAULT_ARTIFACTS_DIR,
+    require_canonical_paths: bool = True,
+    seed: int = 42,
+) -> dict[str, Any]:
+    """Re-benchmark affected Task 07 timing entries using original configs & fingerprints.
+
+    Preserves all historical Task 07 forecast accuracy metrics and previously measured
+    tree-ensemble timings untouched; replaces hard-coded constant timings with real
+    ``time.perf_counter`` measurements and marks any unrecoverable historical values as
+    explicitly unavailable (NaN).
+    """
+    from earthcast.ensemble_visualization import plot_25_training_inference_cost
+
+    reg_manifest = load_split_manifest(reg_split_manifest_path) if reg_split_manifest_path.exists() else None
+    use_default_reg = (reg_train_path == DEFAULT_REG_TRAIN_PATH) and (reg_val_path == DEFAULT_REG_VAL_PATH)
+    reg_tr_res, reg_va_res = validate_input_paths_before_read(
+        reg_train_path,
+        reg_val_path,
+        split_manifest=reg_manifest,
+        expected_train_sha256=TRUSTED_REGRESSION_FINGERPRINTS["train"] if use_default_reg else None,
+        expected_val_sha256=TRUSTED_REGRESSION_FINGERPRINTS["validation"] if use_default_reg else None,
+        require_canonical_paths=require_canonical_paths,
+    )
+    cls_manifest = (
+        json.loads(cls_split_manifest_path.read_text(encoding="utf-8"))
+        if cls_split_manifest_path.exists()
+        else None
+    )
+    cls_exp_tr_sha = cls_manifest.get("output_files", {}).get("train", {}).get("sha256") if cls_manifest else None
+    cls_exp_va_sha = cls_manifest.get("output_files", {}).get("validation", {}).get("sha256") if cls_manifest else None
+    cls_tr_res, cls_va_res = validate_classification_paths_before_read(
+        cls_train_path,
+        cls_val_path,
+        split_manifest=cls_manifest,
+        expected_train_sha256=cls_exp_tr_sha,
+        expected_val_sha256=cls_exp_va_sha,
+        require_canonical_paths=require_canonical_paths,
+    )
+
+    exp_cfg_path = reports_dir / "experiment-config.json"
+    exp_cfg = json.loads(exp_cfg_path.read_text(encoding="utf-8"))
+    ds_meta = exp_cfg["datasets"]
+    if _sha256_file(reg_tr_res) != ds_meta["reg_train_sha256"] or _sha256_file(cls_tr_res) != ds_meta["cls_train_sha256"]:
+        raise ValueError("Dataset SHA-256 mismatch against original Task 07 experiment-config.json.")
+
+    feature_manifest = load_feature_manifest(feature_manifest_path)
+    feature_columns = [item["feature_name"] for item in feature_manifest["features"]]
+    t7_groups = build_task07_feature_groups(feature_manifest)
+    t7_group_map = {g.key: g for g in t7_groups}
+
+    reg_tr_raw = pd.read_parquet(reg_tr_res)
+    reg_va_raw = pd.read_parquet(reg_va_res)
+    validate_split_frames(
+        reg_tr_raw,
+        reg_va_raw,
+        horizon_hours=24,
+        target_column="target_temperature_24h",
+        allowlist=feature_columns,
+        split_manifest=reg_manifest,
+        forbidden_years=(2025,),
+    )
+    cls_tr_raw = pd.read_parquet(cls_tr_res)
+    cls_va_raw = pd.read_parquet(cls_va_res)
+    cls_tr_df, _, cls_eval_2024 = _validate_classification_frames(cls_tr_raw, cls_va_raw, feature_columns, split_manifest=cls_manifest)
+
+    reg_va_orig = pd.to_datetime(reg_va_raw["forecast_origin"], utc=True)
+    reg_va_targ = pd.to_datetime(reg_va_raw["target_timestamp"], utc=True)
+    eval_df = reg_va_raw.loc[(reg_va_orig.dt.year == 2024) & (reg_va_targ.dt.year == 2024)].reset_index(drop=True)
+    train_df = reg_tr_raw.reset_index(drop=True)
+
+    d_cols = list(t7_group_map["D_full_140"].features)
+    c_cols = list(t7_group_map["C_meteo_history_87"].features)
+    u4_cols = [c for c in d_cols if c not in CALENDAR_FEATURES]
+    X_tr_140 = train_df[d_cols].to_numpy(dtype=np.float64)
+    X_ev_140 = eval_df[d_cols].to_numpy(dtype=np.float64)
+    y_reg_tr = train_df["target_temperature_24h"].to_numpy(dtype=np.float64)
+    y_cls_tr = cls_tr_df["target_rain_24h"].to_numpy(dtype=np.int64)
+
+    n_fit_full = int(len(train_df))
+    n_eval_rows = int(len(eval_df))
+
+    measured: dict[tuple[str, str], dict[str, Any]] = {}
+    with threadpool_limits(limits=1, user_api="blas"):
+        t0 = time.perf_counter()
+        sc_140 = Standardizer().fit(X_tr_140, feature_names=d_cols)
+        X_140_tr_std = sc_140.transform(X_tr_140)
+        X_140_eval_std = sc_140.transform(X_ev_140)
+        sc140_s = time.perf_counter() - t0
+
+        t0 = time.perf_counter()
+        sc_87 = Standardizer().fit(train_df[c_cols].to_numpy(dtype=np.float64), feature_names=c_cols)
+        X_87_tr_std = sc_87.transform(train_df[c_cols].to_numpy(dtype=np.float64))
+        X_87_eval_std = sc_87.transform(eval_df[c_cols].to_numpy(dtype=np.float64))
+        sc87_s = time.perf_counter() - t0
+
+        t0 = time.perf_counter()
+        pca_132 = NumPyPCA(n_components=min(132, len(X_140_tr_std), 140)).fit(X_140_tr_std, feature_names=d_cols)
+        X_pca132_tr = pca_132.transform(X_140_tr_std)
+        X_pca132_eval = pca_132.transform(X_140_eval_std)
+        pca_s = time.perf_counter() - t0
+        X_pca75_tr = X_pca132_tr[:, : min(75, X_pca132_tr.shape[1])]
+        X_pca75_eval = X_pca132_eval[:, : min(75, X_pca132_tr.shape[1])]
+
+        # Baselines
+        for lbl, cls_obj, fit_args, pred_args, pred_fn in (
+            ("Persistence (24h)", PersistenceModel(horizon_hours=24), (train_df,), (eval_df,), "predict"),
+            ("Climatology", ClimatologyModel(horizon_hours=24, target_timestamp_column="target_timestamp", target_value_column="target_temperature_24h"), (train_df,), (eval_df,), "predict"),
+        ):
+            t0 = time.perf_counter()
+            m = cls_obj.fit(*fit_args)
+            fs = time.perf_counter() - t0
+            t0 = time.perf_counter()
+            getattr(m, pred_fn)(*pred_args)
+            ins = time.perf_counter() - t0
+            measured[("regression", lbl)] = {"fit": fs, "infer": ins, "prep": 0.0, "prov": "task08_targeted_rebenchmark"}
+
+        for lbl, cls_obj, fit_args, pred_args, pred_fn in (
+            ("Historical Prevalence", HistoricalPrevalenceBaseline(), (cls_tr_df, y_cls_tr), (cls_eval_2024,), "predict_proba"),
+            ("Calendar (Month, Hour)", CalendarProbabilityBaseline(), (cls_tr_df, y_cls_tr), (cls_eval_2024,), "predict_proba"),
+            ("24h Precip Persistence", PrecipitationPersistenceBaseline(), (cls_tr_df,), (cls_eval_2024,), "predict"),
+        ):
+            t0 = time.perf_counter()
+            m = cls_obj.fit(*fit_args)
+            fs = time.perf_counter() - t0
+            t0 = time.perf_counter()
+            getattr(m, pred_fn)(*pred_args)
+            ins = time.perf_counter() - t0
+            measured[("classification", lbl)] = {"fit": fs, "infer": ins, "prep": 0.0, "prov": "task08_targeted_rebenchmark"}
+
+        # Linear models (OLS, PCA+Ridge, LogReg 87/140/PCA75, LinearSVM)
+        t0 = time.perf_counter()
+        ols = NumPyLinearRegression().fit(X_140_tr_std, y_reg_tr)
+        fs = time.perf_counter() - t0
+        t0 = time.perf_counter()
+        ols.predict(X_140_eval_std)
+        ins = time.perf_counter() - t0
+        measured[("regression", "OLS (140F)")] = {"fit": fs, "infer": ins, "prep": sc140_s, "prov": "task08_targeted_rebenchmark"}
+
+        t0 = time.perf_counter()
+        rpca = RidgeRegression(alpha=0.01, solver="analytical").fit(X_pca132_tr, y_reg_tr)
+        fs = time.perf_counter() - t0
+        t0 = time.perf_counter()
+        rpca.predict(X_pca132_eval)
+        ins = time.perf_counter() - t0
+        measured[("regression", "PCA(132) + Ridge")] = {"fit": fs, "infer": ins, "prep": sc140_s + pca_s, "prov": "task08_targeted_rebenchmark"}
+
+        for lbl, X_tr_i, X_ev_i, mdl_cls, fn, prep_i in (
+            ("LogisticRegression (87F)", X_87_tr_std, X_87_eval_std, LogisticRegression(l2_lambda=1e-4, optimizer=Adam(0.01), batch_size=512, max_epochs=45, seed=seed), "predict_proba", sc87_s),
+            ("LogisticRegression (140F)", X_140_tr_std, X_140_eval_std, LogisticRegression(l2_lambda=1e-4, optimizer=Adam(0.01), batch_size=512, max_epochs=45, seed=seed), "predict_proba", sc140_s),
+            ("PCA(75) + LogReg", X_pca75_tr, X_pca75_eval, LogisticRegression(l2_lambda=1e-4, optimizer=Adam(0.01), batch_size=512, max_epochs=45, seed=seed), "predict_proba", sc140_s + pca_s),
+            ("LinearSVM (140F, hinge)", X_140_tr_std, X_140_eval_std, LinearSVM(l2_lambda=1e-4, optimizer=Adam(0.01), batch_size=512, max_epochs=45, seed=seed), "decision_function", sc140_s),
+        ):
+            t0 = time.perf_counter()
+            mdl = mdl_cls.fit(X_tr_i, y_cls_tr)
+            fs = time.perf_counter() - t0
+            t0 = time.perf_counter()
+            getattr(mdl, fn)(X_ev_i)
+            ins = time.perf_counter() - t0
+            measured[("classification", lbl)] = {"fit": fs, "infer": ins, "prep": prep_i, "prov": "task08_targeted_rebenchmark"}
+
+        # HGB Representation comparisons: re-time eval_2024 inference with original fit configs (preserve original fit_duration_sec)
+        sc_u4 = Standardizer().fit(train_df[u4_cols].to_numpy(dtype=np.float64), feature_names=u4_cols)
+        regime_km = KMeans.load(TASK06_KMEANS_ARTIFACT) if TASK06_KMEANS_ARTIFACT.exists() else KMeans(n_clusters=4, init="k-means++", n_init=10, max_iter=300, random_state=seed).fit(sc_u4.transform(train_df[u4_cols].to_numpy(dtype=np.float64)))
+        reg_tr_lbl = regime_km.predict(sc_u4.transform(train_df[u4_cols].to_numpy(dtype=np.float64)))
+        reg_ev_lbl = regime_km.predict(sc_u4.transform(eval_df[u4_cols].to_numpy(dtype=np.float64)))
+        reg_tr_dist = regime_km.transform(sc_u4.transform(train_df[u4_cols].to_numpy(dtype=np.float64)))
+        reg_ev_dist = regime_km.transform(sc_u4.transform(eval_df[u4_cols].to_numpy(dtype=np.float64)))
+
+        def _oh(lbl_arr: np.ndarray) -> np.ndarray:
+            arr = np.zeros((len(lbl_arr), regime_km.n_clusters), dtype=np.float64)
+            arr[np.arange(len(lbl_arr)), lbl_arr] = 1.0
+            return arr
+
+        rep_arrays = {
+            "A_current_11": (train_df[list(t7_group_map["A_current_11"].features)].to_numpy(dtype=np.float64), eval_df[list(t7_group_map["A_current_11"].features)].to_numpy(dtype=np.float64), eval_df[list(t7_group_map["A_current_11"].features)].to_numpy(dtype=np.float64)),
+            "B_current_calendar_19": (train_df[list(t7_group_map["B_current_calendar_19"].features)].to_numpy(dtype=np.float64), eval_df[list(t7_group_map["B_current_calendar_19"].features)].to_numpy(dtype=np.float64), eval_df[list(t7_group_map["B_current_calendar_19"].features)].to_numpy(dtype=np.float64)),
+            "C_meteo_history_87": (train_df[c_cols].to_numpy(dtype=np.float64), eval_df[c_cols].to_numpy(dtype=np.float64), eval_df[c_cols].to_numpy(dtype=np.float64)),
+            "E_full_plus_regimes": (np.hstack([X_tr_140, _oh(reg_tr_lbl), reg_tr_dist]), np.hstack([X_ev_140, _oh(reg_ev_lbl), reg_ev_dist]), np.hstack([X_ev_140, _oh(reg_ev_lbl), reg_ev_dist])),
+            "F_pca": (X_pca132_tr, X_pca132_eval, X_pca75_eval),
+        }
+        for rk, (r_tr, r_ev_reg, r_ev_cls) in rep_arrays.items():
+            m_r = SklearnHistGradientBoostingRegressor(max_iter=220, learning_rate=0.04, max_depth=5, min_samples_leaf=30, l2_regularization=1.0, random_state=seed).fit(r_tr, y_reg_tr)
+            t0 = time.perf_counter()
+            m_r.predict(r_ev_reg)
+            ins_r = time.perf_counter() - t0
+            measured[("regression", f"HGB ({rk})")] = {"fit": None, "infer": ins_r, "prep": 0.0, "prov": "task08_targeted_rebenchmark_infer"}
+
+            r_tr_c = X_pca75_tr if rk == "F_pca" else r_tr
+            m_c = SklearnHistGradientBoostingClassifier(max_iter=220, learning_rate=0.04, max_depth=5, min_samples_leaf=30, l2_regularization=1.0, random_state=seed).fit(r_tr_c, y_cls_tr)
+            t0 = time.perf_counter()
+            m_c.predict_proba(r_ev_cls)[:, 1]
+            ins_c = time.perf_counter() - t0
+            measured[("classification", f"HGB ({rk})")] = {"fit": None, "infer": ins_c, "prep": 0.0, "prov": "task08_targeted_rebenchmark_infer"}
+
+        # Saved custom artifacts: re-time eval_2024 inference directly from trusted JSON artifacts
+        for task_k, art_name, loader, fn, lbl in (
+            ("regression", "custom_rf_reg_subset.json", RandomForestRegressor, "predict", "Custom RandomForest (50t)"),
+            ("regression", "custom_gbr_subset.json", GradientBoostingRegressor, "predict", "Custom GradBoost (80s)"),
+            ("classification", "custom_gbc_subset.json", GradientBoostingClassifier, "predict_proba", "Custom GradBoost (78s)"),
+        ):
+            ap = artifacts_dir / art_name
+            if ap.exists():
+                mdl_c = loader.load(ap)
+                t0 = time.perf_counter()
+                getattr(mdl_c, fn)(X_ev_140)
+                ins_c = time.perf_counter() - t0
+                measured[(task_k, lbl)] = {"fit": None, "infer": ins_c, "prep": 0.0, "prov": "task08_artifact_infer_rebenchmark"}
+
+    unavailable_custom_infer = {
+        ("regression", "Custom Bagging (50t)"),
+        ("classification", "Custom Bagging (50t)"),
+        ("classification", "Custom RandomForest (50t)"),
+        ("classification", "Custom BinaryAdaBoost (40s)"),
+    }
+
+    def _apply_updates(df: pd.DataFrame, default_task: str | None = None) -> pd.DataFrame:
+        out = df.copy()
+        if "fit_sample_count" not in out.columns:
+            out["fit_sample_count"] = out["train_scope"].apply(lambda s: int(str(s).split("=", 1)[1]) if str(s).startswith("subset_n=") else n_fit_full)
+        if "eval_sample_count" not in out.columns:
+            out["eval_sample_count"] = n_eval_rows
+        if "preprocess_duration_sec" not in out.columns:
+            out["preprocess_duration_sec"] = 0.0
+        if "timing_provenance" not in out.columns:
+            out["timing_provenance"] = "task07_original"
+
+        for idx, row in out.iterrows():
+            task_k = default_task if default_task is not None else str(row["task"])
+            lbl = str(row["model_label"])
+            key = (task_k, lbl)
+            if key in measured:
+                m_info = measured[key]
+                if m_info["fit"] is not None:
+                    out.at[idx, "fit_duration_sec"] = m_info["fit"]
+                out.at[idx, "infer_duration_sec"] = m_info["infer"]
+                out.at[idx, "preprocess_duration_sec"] = m_info["prep"]
+                out.at[idx, "timing_provenance"] = m_info["prov"]
+            elif key in unavailable_custom_infer:
+                out.at[idx, "infer_duration_sec"] = float("nan")
+                out.at[idx, "timing_provenance"] = "unavailable_historical_infer"
+            elif lbl == "Ridge (alpha=0.01, 140F)":
+                out.at[idx, "preprocess_duration_sec"] = sc140_s
+                out.at[idx, "timing_provenance"] = "task07_original"
+        return out
+
+    reg_lb_df = _apply_updates(pd.read_csv(reports_dir / "regression-leaderboard.csv"), default_task="regression")
+    cls_lb_df = _apply_updates(pd.read_csv(reports_dir / "classification-leaderboard.csv"), default_task="classification")
+    rt_df = _apply_updates(pd.read_csv(reports_dir / "runtime-benchmark.csv"), default_task=None)
+
+    reg_lb_df.to_csv(reports_dir / "regression-leaderboard.csv", index=False)
+    cls_lb_df.to_csv(reports_dir / "classification-leaderboard.csv", index=False)
+    rt_df.to_csv(reports_dir / "runtime-benchmark.csv", index=False)
+
+    # Mark unmeasured 0.0 placeholders in tree-complexity-results.csv explicitly as unavailable (NaN)
+    tree_path = reports_dir / "tree-complexity-results.csv"
+    if tree_path.exists():
+        tree_df = pd.read_csv(tree_path)
+        for idx, r in tree_df.iterrows():
+            exp_name = str(r["experiment"])
+            if exp_name == "leaf_sweep" and float(r["infer_duration_sec"]) == 0.0:
+                tree_df.at[idx, "infer_duration_sec"] = float("nan")
+            if exp_name.startswith("sklearn_ccp_alpha_"):
+                if float(r["fit_duration_sec"]) == 0.0:
+                    tree_df.at[idx, "fit_duration_sec"] = float("nan")
+                if float(r["infer_duration_sec"]) == 0.0:
+                    tree_df.at[idx, "infer_duration_sec"] = float("nan")
+                if float(r["serialized_bytes"]) == 0.0:
+                    tree_df.at[idx, "serialized_bytes"] = float("nan")
+        tree_df.to_csv(tree_path, index=False)
+
+    # Re-render Fig 25 cleanly with unavailable markers
+    plot_25_training_inference_cost(rt_df, reports_dir / "figures" / "25_training_inference_cost.png")
+
+    exp_cfg["corrected_timing_provenance"] = {
+        **_git_provenance(),
+        "corrected_at_note": "Targeted Task 07 benchmark timing correction: replaced hard-coded timings with time.perf_counter() measurements using original configs/fingerprints and marked unrecoverable historical subset inference values as NaN (unavailable).",
+        "thread_budget": {"OPENBLAS_NUM_THREADS": "1", "OMP_NUM_THREADS": "1"},
+        "eval_sample_count": n_eval_rows,
+        "fit_sample_count_full": n_fit_full,
+        "preprocessing_sec": {"standardizer_140": sc140_s, "standardizer_87": sc87_s, "pca_132": pca_s},
+    }
+    _write_json(exp_cfg_path, exp_cfg)
+    return {
+        "updated_regression_rows": int(len(reg_lb_df)),
+        "updated_classification_rows": int(len(cls_lb_df)),
+        "updated_runtime_rows": int(len(rt_df)),
+        "rebenchmarked_entries": len(measured),
+        "unavailable_infer_entries": len(unavailable_custom_infer),
+    }
+
+
 def _build_arg_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Run Task 07 tree, ensemble, and explainability experiments.")
     parser.add_argument("--reg-train-path", type=Path, default=DEFAULT_REG_TRAIN_PATH)
@@ -2019,6 +2520,7 @@ def _build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--n-jobs", type=int, default=4)
     parser.add_argument("--quick", action="store_true", help="Run reduced grids/subsets for fast verification.")
+    parser.add_argument("--correct-timings-only", action="store_true", help="Run targeted Task 07 timing correction without rerunning HP search.")
     return parser
 
 
@@ -2033,21 +2535,36 @@ def main(argv: list[str] | None = None) -> int:
         and args.cls_train_path == DEFAULT_CLASSIFICATION_TRAIN_PATH
         and args.cls_val_path == DEFAULT_CLASSIFICATION_VAL_PATH
     )
-    res = run_ensemble_experiments(
-        reg_train_path=args.reg_train_path,
-        reg_val_path=args.reg_val_path,
-        reg_split_manifest_path=args.reg_split_manifest,
-        cls_train_path=args.cls_train_path,
-        cls_val_path=args.cls_val_path,
-        cls_split_manifest_path=args.cls_split_manifest,
-        feature_manifest_path=args.feature_manifest,
-        reports_dir=args.reports_dir,
-        artifacts_dir=args.artifacts_dir,
-        quick=args.quick,
-        require_canonical_paths=use_canonical,
-        seed=args.seed,
-        n_jobs=args.n_jobs,
-    )
+    if args.correct_timings_only:
+        res = reproduce_affected_task07_timings(
+            reg_train_path=args.reg_train_path,
+            reg_val_path=args.reg_val_path,
+            reg_split_manifest_path=args.reg_split_manifest,
+            cls_train_path=args.cls_train_path,
+            cls_val_path=args.cls_val_path,
+            cls_split_manifest_path=args.cls_split_manifest,
+            feature_manifest_path=args.feature_manifest,
+            reports_dir=args.reports_dir,
+            artifacts_dir=args.artifacts_dir,
+            require_canonical_paths=use_canonical,
+            seed=args.seed,
+        )
+    else:
+        res = run_ensemble_experiments(
+            reg_train_path=args.reg_train_path,
+            reg_val_path=args.reg_val_path,
+            reg_split_manifest_path=args.reg_split_manifest,
+            cls_train_path=args.cls_train_path,
+            cls_val_path=args.cls_val_path,
+            cls_split_manifest_path=args.cls_split_manifest,
+            feature_manifest_path=args.feature_manifest,
+            reports_dir=args.reports_dir,
+            artifacts_dir=args.artifacts_dir,
+            quick=args.quick,
+            require_canonical_paths=use_canonical,
+            seed=args.seed,
+            n_jobs=args.n_jobs,
+        )
     print(json.dumps(res, indent=2))
     return 0
 

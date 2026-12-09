@@ -194,3 +194,10 @@ def test_task07_pipeline_quick_and_holdout_guard(
     rt = reg_err["regime_transitions_2024"]
     assert rt["unknown_previous_count"] == 1
     assert rt["transition_count"] + rt["persistent_count"] + rt["unknown_previous_count"] == 160
+
+    rt_df = pd.read_csv(reports_dir / "runtime-benchmark.csv")
+    assert {"fit_sample_count", "eval_sample_count", "preprocess_duration_sec", "timing_provenance"}.issubset(rt_df.columns)
+    assert (rt_df["timing_provenance"] == "measured_perf_counter").all()
+    assert (rt_df["eval_sample_count"] == 160).all()
+    assert (rt_df["fit_duration_sec"] > 0.0).all()
+    assert (rt_df["infer_duration_sec"] > 0.0).all()
