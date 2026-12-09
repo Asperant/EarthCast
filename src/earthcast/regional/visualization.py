@@ -115,6 +115,13 @@ def generate_task11_figures(
     )
     grid: RegionalGridConfig = eda_payload["grid"]
     maps = eda_payload["spatial_maps"]
+    ap = eda_payload["summary"]["analysis_period"]
+    tr_y0 = ap["train_start_utc"][:4]
+    tr_y1 = ap["train_end_utc"][:4]
+    tr_lbl = f"{tr_y0}–{tr_y1} Train"
+    years_cov = sorted({int(y) for y in range(int(tr_y0), int(tr_y1) + 1)})
+    full_end_yr = str(eda_payload.get("acquired_end_year", tr_y1))
+    full_lbl = f"{tr_y0}–{full_end_yr}"
     generated: list[str] = []
 
     def _finish(fig: plt.Figure, fname: str) -> None:
@@ -141,15 +148,15 @@ def generate_task11_figures(
     cbar.set_label("Native ERA5 Cell Elevation (m)")
     _finish(fig, "01_regional_grid_layout.png")
 
-    # 02..08 Single-variable spatial maps (2015-2022 training period)
+    # 02..08 Single-variable spatial maps (acquired training slice)
     single_map_specs = (
-        ("02_mean_temperature_spatial_map.png", "mean_temperature_2m", "YlOrRd", "Mean 2m Temperature (2015–2022 Train)", "Mean Temperature (°C)", "{:.1f}"),
-        ("03_temperature_variability_spatial_map.png", "std_temperature_2m", "magma", "2m Temperature Std Dev (2015–2022 Train)", "Temperature Std Dev (°C)", "{:.2f}"),
-        ("04_annual_precipitation_spatial_map.png", "annual_precipitation_mm", "Blues", "Mean Annual Precipitation (2015–2022 Train)", "Annual Precipitation (mm/yr)", "{:.0f}"),
-        ("05_mean_humidity_spatial_map.png", "mean_relative_humidity_2m", "YlGnBu", "Mean 2m Relative Humidity (2015–2022 Train)", "Relative Humidity (%)", "{:.1f}"),
-        ("06_mean_wind_speed_spatial_map.png", "mean_wind_speed_10m", "viridis", "Mean 10m Wind Speed (2015–2022 Train)", "Wind Speed (km/h)", "{:.1f}"),
-        ("07_mean_cloud_cover_spatial_map.png", "mean_cloud_cover", "cividis", "Mean Total Cloud Cover (2015–2022 Train)", "Cloud Cover (%)", "{:.1f}"),
-        ("08_mean_surface_pressure_spatial_map.png", "mean_surface_pressure", "plasma", "Mean Surface Pressure (2015–2022 Train)", "Surface Pressure (hPa)", "{:.0f}"),
+        ("02_mean_temperature_spatial_map.png", "mean_temperature_2m", "YlOrRd", f"Mean 2m Temperature ({tr_lbl})", "Mean Temperature (°C)", "{:.1f}"),
+        ("03_temperature_variability_spatial_map.png", "std_temperature_2m", "magma", f"2m Temperature Std Dev ({tr_lbl})", "Temperature Std Dev (°C)", "{:.2f}"),
+        ("04_annual_precipitation_spatial_map.png", "annual_precipitation_mm", "Blues", f"Mean Annual Precipitation ({tr_lbl})", "Annual Precipitation (mm/yr)", "{:.0f}"),
+        ("05_mean_humidity_spatial_map.png", "mean_relative_humidity_2m", "YlGnBu", f"Mean 2m Relative Humidity ({tr_lbl})", "Relative Humidity (%)", "{:.1f}"),
+        ("06_mean_wind_speed_spatial_map.png", "mean_wind_speed_10m", "viridis", f"Mean 10m Wind Speed ({tr_lbl})", "Wind Speed (km/h)", "{:.1f}"),
+        ("07_mean_cloud_cover_spatial_map.png", "mean_cloud_cover", "cividis", f"Mean Total Cloud Cover ({tr_lbl})", "Cloud Cover (%)", "{:.1f}"),
+        ("08_mean_surface_pressure_spatial_map.png", "mean_surface_pressure", "plasma", f"Mean Surface Pressure ({tr_lbl})", "Surface Pressure (hPa)", "{:.0f}"),
     )
     for fname, key, cmap, title, cbar_lbl, fmt in single_map_specs:
         fig, ax = plt.subplots(figsize=(7.2, 5.8))
@@ -170,8 +177,8 @@ def generate_task11_figures(
     vmin_t = float(min(np.nanmin(v) for v in s_temp.values()))
     vmax_t = float(max(np.nanmax(v) for v in s_temp.values()))
     for ax, s_name in zip(axes.ravel(), ("DJF", "MAM", "JJA", "SON")):
-        _plot_spatial_map(ax, s_temp[s_name], grid, cmap="YlOrRd", title=f"{s_name} Mean 2m Temperature (2015–2022)", cbar_label="°C", vmin=vmin_t, vmax=vmax_t, fmt="{:.1f}")
-    fig.suptitle("Seasonal Spatial Mean Temperature (2015–2022 Training Period)", fontweight="bold")
+        _plot_spatial_map(ax, s_temp[s_name], grid, cmap="YlOrRd", title=f"{s_name} Mean 2m Temperature ({tr_y0}–{tr_y1})", cbar_label="°C", vmin=vmin_t, vmax=vmax_t, fmt="{:.1f}")
+    fig.suptitle(f"Seasonal Spatial Mean Temperature ({tr_lbl}ing Slice)", fontweight="bold")
     _finish(fig, "10_seasonal_temperature_maps.png")
 
     # 11 Seasonal precipitation maps
@@ -180,17 +187,17 @@ def generate_task11_figures(
     vmin_p = float(min(np.nanmin(v) for v in s_pr.values()))
     vmax_p = float(max(np.nanmax(v) for v in s_pr.values()))
     for ax, s_name in zip(axes.ravel(), ("DJF", "MAM", "JJA", "SON")):
-        _plot_spatial_map(ax, s_pr[s_name], grid, cmap="Blues", title=f"{s_name} Mean Daily Precip (2015–2022)", cbar_label="mm/day", vmin=vmin_p, vmax=vmax_p, fmt="{:.2f}")
-    fig.suptitle("Seasonal Spatial Mean Precipitation Rate (2015–2022 Training Period)", fontweight="bold")
+        _plot_spatial_map(ax, s_pr[s_name], grid, cmap="Blues", title=f"{s_name} Mean Daily Precip ({tr_y0}–{tr_y1})", cbar_label="mm/day", vmin=vmin_p, vmax=vmax_p, fmt="{:.2f}")
+    fig.suptitle(f"Seasonal Spatial Mean Precipitation Rate ({tr_lbl}ing Slice)", fontweight="bold")
     _finish(fig, "11_seasonal_precipitation_maps.png")
 
     # 12 & 13 Center-cell correlations
     fig, ax = plt.subplots(figsize=(7.2, 5.8))
-    _plot_spatial_map(ax, eda_payload["corr_temp_center"], grid, cmap="YlOrRd", title="Spatial Correlation with Center Cell Temperature (2015–2022)", cbar_label="Pearson r", vmin=0.5, vmax=1.0, fmt="{:.3f}")
+    _plot_spatial_map(ax, eda_payload["corr_temp_center"], grid, cmap="YlOrRd", title=f"Spatial Correlation with Center Cell Temperature ({tr_y0}–{tr_y1})", cbar_label="Pearson r", vmin=0.5, vmax=1.0, fmt="{:.3f}")
     _finish(fig, "12_center_cell_temperature_correlation.png")
 
     fig, ax = plt.subplots(figsize=(7.2, 5.8))
-    _plot_spatial_map(ax, eda_payload["corr_precip_center"], grid, cmap="Blues", title="Spatial Correlation with Center Cell Precipitation (2015–2022)", cbar_label="Pearson r", vmin=0.0, vmax=1.0, fmt="{:.2f}")
+    _plot_spatial_map(ax, eda_payload["corr_precip_center"], grid, cmap="Blues", title=f"Spatial Correlation with Center Cell Precipitation ({tr_y0}–{tr_y1})", cbar_label="Pearson r", vmin=0.0, vmax=1.0, fmt="{:.2f}")
     _finish(fig, "13_center_cell_precipitation_correlation.png")
 
     # 14 Spatial correlation vs distance
@@ -204,14 +211,14 @@ def generate_task11_figures(
     ):
         ax.scatter(dist_df["distance_from_center_km"], dist_df[col], s=28, alpha=0.8, color=color, marker=marker, label=lbl)
     ax.set_xlabel("Haversine Distance from Antalya Center [4,4] (km)")
-    ax.set_ylabel("Pearson Correlation with Center Cell (2015–2022)")
+    ax.set_ylabel(f"Pearson Correlation with Center Cell ({tr_y0}–{tr_y1})")
     ax.set_title("Spatial Correlation Decay Across 81 ERA5 Cells (0–160 km Radius)")
     ax.set_ylim(-0.05, 1.05)
     ax.grid(True, alpha=0.3)
     ax.legend(frameon=False, fontsize=8.5)
     _finish(fig, "14_spatial_correlation_vs_distance.png")
 
-    # 15 Regional weather snapshots (warm peak, cold trough, heavy rain from 2015-2022)
+    # 15 Regional weather snapshots
     snaps = eda_payload["snapshots"]
     fig, axes = plt.subplots(2, 3, figsize=(13.8, 8.6))
     for col_i, (s_key, s_title) in enumerate((
@@ -223,7 +230,7 @@ def generate_task11_figures(
         ts_lbl = sn["ts"][:16].replace("T", " ") + " UTC"
         _plot_spatial_map(axes[0, col_i], sn["temp"], grid, cmap="YlOrRd", title=f"{s_title} T2m\n{ts_lbl}", cbar_label="°C", fmt="{:.0f}", show_values=False)
         _plot_spatial_map(axes[1, col_i], sn["precip"], grid, cmap="Blues", title=f"{s_title} Precip\n{ts_lbl}", cbar_label="mm/h", fmt="{:.1f}", show_values=False)
-    fig.suptitle("Concrete Regional Meteorological Snapshots (2015–2022 Training Period)", fontweight="bold")
+    fig.suptitle(f"Concrete Regional Meteorological Snapshots ({tr_lbl}ing Slice)", fontweight="bold")
     _finish(fig, "15_regional_weather_snapshots.png")
 
     # 16 Spatiotemporal precipitation sequence (t-15h..t)
@@ -242,7 +249,7 @@ def generate_task11_figures(
             vmax=vmax_seq,
             show_values=False,
         )
-    fig.suptitle("Spatiotemporal Evolution of a Training Regional Precipitation Event (16h Window)", fontweight="bold")
+    fig.suptitle(f"Spatiotemporal Evolution of a Regional Precipitation Event ({tr_y0}–{tr_y1}, 16h Window)", fontweight="bold")
     _finish(fig, "16_spatiotemporal_precipitation_sequence.png")
 
     # 17 Spatial gradient distributions (physical km units)
@@ -272,7 +279,7 @@ def generate_task11_figures(
     axes[1, 1].set_xlabel("Regional Wet-Cell Coverage (Precip ≥ 0.1 mm/h, % of 81 cells)")
     axes[1, 1].set_ylabel("Hourly Count (log)")
     axes[1, 1].set_title("Spatial Precipitation Coverage Distribution")
-    fig.suptitle("Regional Spatial Feature Diagnostics (2015–2022 Training Period)", fontweight="bold")
+    fig.suptitle(f"Regional Spatial Feature Diagnostics ({tr_lbl}ing Slice)", fontweight="bold")
     _finish(fig, "17_spatial_gradient_distributions.png")
 
     # 18 Center cell vs Task 01/02 single-cell source comparison
@@ -294,7 +301,7 @@ def generate_task11_figures(
     axes[1].set_xlim(0.95, 1.005)
     axes[1].set_xlabel("Pearson Correlation r")
     axes[1].set_title("Center Cell Temporal Correlation with Legacy Source")
-    fig.suptitle("Center Cell [4,4] (nearest, elev=nan) vs Existing Single-Cell Source (2015–2024)", fontweight="bold")
+    fig.suptitle(f"Center Cell [4,4] (nearest, elev=nan) vs Existing Single-Cell Source ({full_lbl})", fontweight="bold")
     _finish(fig, "18_center_cell_source_comparison.png")
 
     # 19 Channel normalization diagnostics
@@ -311,7 +318,7 @@ def generate_task11_figures(
     axes[1].set_ylabel("Log Density")
     axes[1].set_title("Precipitation Normalization: Linear vs log1p+z-score")
     axes[1].legend(frameon=False, fontsize=8.5)
-    fig.suptitle("Train-Only (2015–2022) Channel Normalization Diagnostics", fontweight="bold")
+    fig.suptitle(f"Train-Only ({tr_y0}–{tr_y1}) Channel Normalization Diagnostics", fontweight="bold")
     _finish(fig, "19_channel_normalization_diagnostics.png")
 
     # 20 Spatiotemporal window geometry diagram
@@ -332,21 +339,29 @@ def generate_task11_figures(
     ax.legend(frameon=False, loc="upper left", fontsize=8)
     _finish(fig, "20_spatiotemporal_window_geometry.png")
 
-    # 21 Dataset split timeline & strict holdout barrier
+    # 21 Dataset split timeline & acquired vs quota-pending regional coverage
     sc = eda_payload["split_counts"]
-    fig, ax = plt.subplots(figsize=(11.2, 4.0))
-    ax.barh(0, 8, left=2015, height=0.42, color=COLORS["blue"], alpha=0.88, label=f"Train 2015–2022 ({sc['train']:,} origins)")
-    ax.barh(0, 1, left=2023, height=0.42, color=COLORS["teal"], alpha=0.90, label=f"Dev 2023 ({sc['dev']:,} origins)")
-    ax.barh(0, 1, left=2024, height=0.42, color=COLORS["navy"], alpha=0.90, label=f"Internal Eval 2024 ({sc['eval']:,} origins)")
-    ax.barh(0, 1, left=2025, height=0.42, color=COLORS["red"], alpha=0.35, hatch="//", edgecolor=COLORS["red"], label="Holdout 2025 (BLOCKED / Untouched)")
+    acq_end = float(eda_payload.get("acquired_end_year_float", 2025.0))
+    fig, ax = plt.subplots(figsize=(11.4, 4.4))
+    # Top bar: Planned benchmark partition firewall
+    ax.barh(0.28, 8, left=2015, height=0.32, color=COLORS["blue"], alpha=0.88, label=f"Planned Train 2015–2022 ({sc['train']:,} origins)")
+    ax.barh(0.28, 1, left=2023, height=0.32, color=COLORS["teal"], alpha=0.90, label=f"Planned Dev 2023 ({sc['dev']:,} origins)")
+    ax.barh(0.28, 1, left=2024, height=0.32, color=COLORS["navy"], alpha=0.90, label=f"Planned Eval 2024 ({sc['eval']:,} origins)")
+    ax.barh(0.28, 1, left=2025, height=0.32, color=COLORS["red"], alpha=0.35, hatch="//", edgecolor=COLORS["red"], label="Holdout 2025 (BLOCKED / Untouched)")
+    # Bottom bar: Actual Regional ERA5 acquired vs daily-quota-pending
+    acq_span = max(0.0, acq_end - 2015.0)
+    ax.barh(-0.22, acq_span, left=2015, height=0.32, color=COLORS["green"], alpha=0.88, label=f"Acquired Regional Zarr ({full_lbl}, {int(ap['n_train_hours']):,}h)")
+    if acq_end < 2025.0:
+        ax.barh(-0.22, 2025.0 - acq_end, left=acq_end, height=0.32, color=COLORS["orange"], alpha=0.45, hatch="..", edgecolor=COLORS["orange"], label=f"Pending Daily Quota ({int(acq_end)}–2024)")
     ax.axvline(2025, color=COLORS["red"], linestyle="--", linewidth=2.0)
     ax.set_xlim(2014.8, 2026.2)
-    ax.set_ylim(-0.6, 0.7)
-    ax.set_yticks([])
+    ax.set_ylim(-0.75, 0.72)
+    ax.set_yticks([-0.22, 0.28])
+    ax.set_yticklabels(["Regional Store\nStatus", "Benchmark\nFirewall"], fontsize=8.5)
     ax.set_xticks(range(2015, 2027))
     ax.set_xlabel("Calendar Year (UTC)")
-    ax.set_title("Chronological Dataset Partitioning and 2025 Holdout Firewall")
-    ax.legend(frameon=False, loc="lower center", ncol=2, fontsize=8.5)
+    ax.set_title("Chronological Dataset Partitioning, Regional Acquisition Status, and 2025 Firewall")
+    ax.legend(frameon=False, loc="lower center", bbox_to_anchor=(0.5, -0.35), ncol=3, fontsize=7.8)
     _finish(fig, "21_dataset_split_timeline.png")
 
     # 22 Data loading performance benchmark

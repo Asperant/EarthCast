@@ -66,6 +66,11 @@ def write_task11_summary_markdown(
     pt_nw2 = loader_df[(loader_df["backend"] == "pytorch_dataloader") & (loader_df["num_workers"] == 2)]
     np_24_32 = loader_df[(loader_df["backend"] == "numpy_zarr") & (loader_df["lookback_hours"] == 24) & (loader_df["batch_size"] == 32) & (loader_df["normalized"] == True)]
 
+    ap = summ["analysis_period"]
+    span_lbl = f"{ap['train_start_utc'][:4]}–{ap['train_end_utc'][:4]}"
+    is_complete = bool((storage_report or {}).get("dataset_complete_for_planned_span", False))
+    expected_full = int((storage_report or {}).get("expected_full_steps", 87672))
+
     lines = [
         "# EarthCast Task 11 — Regional Meteorological Data Engineering & Spatiotemporal Infrastructure",
         "",
@@ -75,16 +80,17 @@ def write_task11_summary_markdown(
         "- **Selected Provider**: Open-Meteo Historical Weather API (`models=era5`, `cell_selection=nearest`, `elevation=nan` x81, `timezone=UTC`). Copernicus CDS direct download is unauthenticated in this environment (account/license interaction required); `CDSRegionalProvider` interface and conversion math are implemented and unit-tested.",
         "- **Strict 2025 Holdout Policy**: `holdout_2025_accessed = False`. Acquisition and validation hard-reject dates `>= 2025-01-01` prior to any provider access.",
         "",
-        "## 2. Storage & Data Quality Verification",
-        f"- **Temporal Span**: `{qa_report['temporal_qa']['first_timestamp_utc']}` to `{qa_report['temporal_qa']['last_timestamp_utc']}` (`{qa_report['temporal_qa']['n_timesteps']:,}` hourly steps, `{qa_report['temporal_qa']['missing_hourly_gaps']}` gaps, `{qa_report['spatial_qa']['unique_pairs']}/{qa_report['spatial_qa']['n_cells']}` unique spatial cells).",
+        "## 2. Storage, Coverage & Data Quality Verification",
+        f"- **Dataset Completion Status**: `{'COMPLETE (2015–2024)' if is_complete else f'PARTIAL DUE TO PROVIDER DAILY QUOTA ({qa_report[\"temporal_qa\"][\"n_timesteps\"]:,} / {expected_full:,} planned hours; pending 2020–2024 resumes cleanly after quota reset)'}`.",
+        f"- **Verified Acquired Temporal Span**: `{qa_report['temporal_qa']['first_timestamp_utc']}` to `{qa_report['temporal_qa']['last_timestamp_utc']}` (`{qa_report['temporal_qa']['n_timesteps']:,}` hourly steps, `{qa_report['temporal_qa']['missing_hourly_gaps']}` gaps, `{qa_report['spatial_qa']['unique_pairs']}/{qa_report['spatial_qa']['n_cells']}` unique spatial cells).",
         f"- **Storage Format**: Chunked Xarray/Zarr v2 (`float32`, chunks `{(storage_report or {}).get('chunks', {}).get('weather', 'unknown')}`, `blosc_zstd`), compressed size `{((storage_report or {}).get('compressed_disk_bytes', 0) / (1024*1024)):.2f} MiB` vs `{((storage_report or {}).get('uncompressed_bytes', 0) / (1024*1024)):.2f} MiB` uncompressed.",
         f"- **Static Features**: `static_features.shape = (3, {g.grid_height}, {g.grid_width})` (`latitude`, `longitude`, `elevation_m`). Fractional CDS `land_sea_mask` is explicitly marked unavailable without CDS authentication.",
         f"- **Benchmark Target Alignment**: Matched on exact `forecast_origin` (`train={align_report['splits']['train']['matched_in_regional_store']:,}/{align_report['splits']['train']['n_origins']:,}`, `dev={align_report['splits']['dev']['matched_in_regional_store']:,}/{align_report['splits']['dev']['n_origins']:,}`, `eval={align_report['splits']['eval']['matched_in_regional_store']:,}/{align_report['splits']['eval']['n_origins']:,}`, `full_coverage={align_report['full_coverage_verified']}`).",
         "",
-        "## 3. Training-Period (2015–2022) Spatial Diagnostics",
+        f"## 3. Acquired Training-Period (`{span_lbl}`) Spatial Diagnostics",
         f"- **Mean Temperature Range Across Grid**: `{sv['temp_mean_range_c'][0]:.2f} °C` to `{sv['temp_mean_range_c'][1]:.2f} °C` (elevation vs mean temp `r = {sv['elevation_temp_corr']:.4f}`).",
         f"- **Annual Precipitation Range**: `{sv['annual_precip_range_mm'][0]:.1f}` to `{sv['annual_precip_range_mm'][1]:.1f} mm/yr`.",
-        f"- **Regional Precursor Signal (`2015–2022` `target_rain_24h`)**: Positive origins mean coverage `{pr['pos_mean_coverage_ge_0_1mm_at_t']*100:.1f}%` vs negative origins `{pr['neg_mean_coverage_ge_0_1mm_at_t']*100:.1f}%`.",
+        f"- **Regional Precursor Signal (`{span_lbl}` `target_rain_24h`)**: Positive origins mean coverage `{pr['pos_mean_coverage_ge_0_1mm_at_t']*100:.1f}%` vs negative origins `{pr['neg_mean_coverage_ge_0_1mm_at_t']*100:.1f}%`.",
         "",
         "## 4. Measured Lazy DataLoader Performance",
         f"- **NumPy Zarr (`L=24h, bs=32, normalized`)**: `{float(np_24_32['samples_per_sec'].iloc[0]) if not np_24_32.empty else 0.0:.1f} samples/s`",
