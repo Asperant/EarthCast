@@ -229,7 +229,7 @@ def generate_task11_figures(
         sn = snaps[s_key]
         ts_lbl = sn["ts"][:16].replace("T", " ") + " UTC"
         _plot_spatial_map(axes[0, col_i], sn["temp"], grid, cmap="YlOrRd", title=f"{s_title} T2m\n{ts_lbl}", cbar_label="°C", fmt="{:.0f}", show_values=False)
-        _plot_spatial_map(axes[1, col_i], sn["precip"], grid, cmap="Blues", title=f"{s_title} Precip\n{ts_lbl}", cbar_label="mm/h", fmt="{:.1f}", show_values=False)
+        _plot_spatial_map(axes[1, col_i], sn["precip"], grid, cmap="Blues", title=f"{s_title} Precip\n{ts_lbl}", cbar_label="mm/h", vmin=0.0, vmax=max(0.5, float(np.max(sn["precip"]))), fmt="{:.1f}", show_values=False)
     fig.suptitle(f"Concrete Regional Meteorological Snapshots ({tr_lbl}ing Slice)", fontweight="bold")
     _finish(fig, "15_regional_weather_snapshots.png")
 
@@ -329,9 +329,9 @@ def generate_task11_figures(
     for l_val, y_lvl in ((1, 0.85), (6, 0.72), (12, 0.59), (24, 0.46), (48, 0.33), (72, 0.20), (168, 0.07)):
         ax.barh(y_lvl, l_val, left=-l_val + 1, height=0.08, color=COLORS["teal"], alpha=0.88)
         ax.text(-l_val + 0.5, y_lvl, f"L={l_val}h ", ha="right", va="center", fontsize=8)
-    ax.barh(0.46, 24, left=1, height=0.12, color=COLORS["red"], alpha=0.8)
-    ax.text(12.5, 0.46, "Target Window\n+24h T / ΣRain≥1mm", ha="center", va="center", color="white", fontsize=8, fontweight="bold")
-    ax.set_xlim(-195, 32)
+    ax.barh(0.46, 24, left=1, height=0.14, color=COLORS["red"], alpha=0.8)
+    ax.text(13.0, 0.46, "Horizon\n+24h", ha="center", va="center", color="white", fontsize=7.5, fontweight="bold")
+    ax.set_xlim(-195, 34)
     ax.set_ylim(0.0, 1.0)
     ax.set_yticks([])
     ax.set_xlabel("Hours Relative to Forecast Origin t (0 = Latest Permitted Input Hour)")
