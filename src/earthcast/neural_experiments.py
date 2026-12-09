@@ -247,6 +247,7 @@ def _load_guarded_datasets(
             "regime_eval_labels": reg_lbl_ev,
             "regime_names": {i: f"Synthetic Regime R{i}" for i in range(4)},
             "y_pers_eval": X_ev[:, 0] * 5.0 + 18.0,
+            "y_clim_dev": np.full(n_dev, float(np.mean(y_reg_tr))),
             "y_clim_eval": np.full(n_ev, float(np.mean(y_reg_tr))),
             "holdout_2025_accessed": False,
         }
@@ -388,6 +389,10 @@ def _load_guarded_datasets(
     # Historical climatology baseline per (month, hour) on 2015-2022 training
     tr_orig = pd.DatetimeIndex(pd.to_datetime(train_df["forecast_origin"], utc=True))
     clim_df = pd.DataFrame({"m": tr_orig.month, "h": tr_orig.hour, "y": y_reg_tr}).groupby(["m", "h"])["y"].mean()
+    y_clim_dev = np.array(
+        [float(clim_df.get((m, h), np.mean(y_reg_tr))) for m, h in zip(dev_orig.month, dev_orig.hour)],
+        dtype=np.float64,
+    )
     y_clim_ev = np.array(
         [float(clim_df.get((m, h), np.mean(y_reg_tr))) for m, h in zip(ev_orig.month, ev_orig.hour)],
         dtype=np.float64,
@@ -441,6 +446,7 @@ def _load_guarded_datasets(
         "regime_eval_labels": reg_ev_lbl,
         "regime_names": regime_names,
         "y_pers_eval": eval_df["temperature_2m"].to_numpy(dtype=np.float64),
+        "y_clim_dev": y_clim_dev,
         "y_clim_eval": y_clim_ev,
         "holdout_2025_accessed": False,
     }
@@ -822,7 +828,7 @@ def _load_task07_reference_rows(expected_fingerprints: dict[str, Any]) -> dict[s
     if not (cfg_path.exists() and reg_csv.exists() and cls_csv.exists()):
         return {"reusable": False, "reason": "task07_reports_missing"}
     cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
-    t7_fp = cfg.get("dataset_fingerprints", {})
+    t7_fp = cfg.get("datasets", cfg.get("dataset_fingerprints", {}))
     if (
         t7_fp.get("reg_train_sha256") != expected_fingerprints.get("reg_train_sha256")
         or t7_fp.get("reg_val_sha256") != expected_fingerprints.get("reg_val_sha256")
@@ -1180,7 +1186,9 @@ def run_neural_experiments(
     cls_infer_sec = time.perf_counter() - t_inf_c
     cls_reload_prob = reloaded_cls.predict_proba(datasets["reps_eval"][sel_cls_spec["rep"]])
 
+    t_inf_mt = time.perf_counter()
     mt_eval_temp, mt_eval_prob = sel_mt_model.predict(datasets["reps_eval"]["D_140"])
+    mt_infer_sec = time.perf_counter() - t_inf_mt
     mt_rel_temp, mt_rel_prob = reloaded_mt.predict(datasets["reps_eval"]["D_140"])
 
     serialization_report = {
@@ -1288,7 +1296,7 @@ def run_neural_experiments(
             "task": "multitask",
             "implementation": "Custom Autodiff (float64)",
             "fit_duration_sec": sel_mt_model.fit_summary_["train_duration_sec"],
-            "infer_duration_sec": 0.0,
+            "infer_duration_sec": mt_infer_sec,
             "param_count": sel_mt_model.fit_summary_["total_parameter_count"],
             "n_train": len(datasets["y_reg_tr"]),
             "n_eval": len(datasets["y_reg_eval"]),
@@ -1426,20 +1434,26 @@ def run_neural_experiments(
     # Also evaluate all other Task 09 reg candidates on 2024 strictly for post-freeze diagnostic transparency
     best_2024_mlp_reg_id = best_reg_id
     best_2024_mlp_rmse = float(root_mean_squared_error(y_reg_ev, reg_eval_pred))
+    diag_reg_cache: list[tuple[str, dict[str, Any], Any, np.ndarray, float]] = []
     for cid, (sp, mod) in fitted_reg_models.items():
         if cid == best_reg_id:
             continue
+        t_c_inf = time.perf_counter()
         p24 = mod.predict(datasets["reps_eval"][sp["rep"]], baseline=datasets["temp_now_eval"] if sp["residual"] else None)
+        inf_c = time.perf_counter() - t_c_inf
         rmse_24 = float(root_mean_squared_error(y_reg_ev, p24))
         if rmse_24 < best_2024_mlp_rmse:
             best_2024_mlp_rmse = rmse_24
             best_2024_mlp_reg_id = cid
-        if cid in ("reg_lin_140", "reg_large_140", "reg_med_residual_140"):
+        diag_reg_cache.append((cid, sp, mod, p24, inf_c))
+    for cid, sp, mod, p24, inf_c in diag_reg_cache:
+        if cid in ("reg_lin_140", "reg_large_140", "reg_med_residual_140", best_2024_mlp_reg_id):
             dp = mod.predict(datasets["reps_dev"][sp["rep"]], baseline=datasets["temp_now_dev"] if sp["residual"] else None)
-            reg_lb_rows.append(_eval_reg_row(f"Custom MLP ({cid})", "CustomMLP", sp["rep"], "diagnostic_candidate", dp, p24, mod.fit_summary_["train_duration_sec"], 0.0, mod.parameter_count()))
+            role_c = "best_observed_2024_mlp" if cid == best_2024_mlp_reg_id else "diagnostic_candidate"
+            reg_lb_rows.append(_eval_reg_row(f"Custom MLP ({cid})", "CustomMLP", sp["rep"], role_c, dp, p24, mod.fit_summary_["train_duration_sec"], inf_c, mod.parameter_count()))
 
     mt_dev_temp = sel_mt_model.predict_temperature(datasets["reps_dev"]["D_140"])
-    reg_lb_rows.append(_eval_reg_row(f"MultiTask MLP ({best_mt_id})", "MultiTaskMLP", "D_140", "selected_2023_multitask", mt_dev_temp, mt_eval_temp, sel_mt_model.fit_summary_["train_duration_sec"], 0.0, sel_mt_model.fit_summary_["total_parameter_count"]))
+    reg_lb_rows.append(_eval_reg_row(f"MultiTask MLP ({best_mt_id})", "MultiTaskMLP", "D_140", "selected_2023_multitask", mt_dev_temp, mt_eval_temp, sel_mt_model.fit_summary_["train_duration_sec"], mt_infer_sec, sel_mt_model.fit_summary_["total_parameter_count"]))
 
     if pt_reg_64.get("available"):
         d64 = pt_reg_64["dev_pred"] + (datasets["temp_now_dev"] if sel_reg_spec["residual"] else 0.0)
@@ -1459,20 +1473,26 @@ def run_neural_experiments(
 
     best_2024_mlp_cls_id = best_cls_id
     best_2024_mlp_ap = float(average_precision_score(y_cls_ev, cls_eval_prob))
+    diag_cls_cache: list[tuple[str, dict[str, Any], Any, np.ndarray, float]] = []
     for cid, (sp, mod) in fitted_cls_models.items():
         if cid == best_cls_id:
             continue
+        t_c_inf = time.perf_counter()
         p24 = mod.predict_proba(datasets["reps_eval"][sp["rep"]])
+        inf_c = time.perf_counter() - t_c_inf
         ap_24 = float(average_precision_score(y_cls_ev, p24))
         if ap_24 > best_2024_mlp_ap:
             best_2024_mlp_ap = ap_24
             best_2024_mlp_cls_id = cid
-        if cid in ("cls_lin_140", "cls_large_140", "cls_med_balanced_140"):
+        diag_cls_cache.append((cid, sp, mod, p24, inf_c))
+    for cid, sp, mod, p24, inf_c in diag_cls_cache:
+        if cid in ("cls_lin_140", "cls_large_140", "cls_med_balanced_140", best_2024_mlp_cls_id):
             dp = mod.predict_proba(datasets["reps_dev"][sp["rep"]])
             thr_c = float(_select_best_threshold_dev(datasets["y_cls_dev"], dp))
-            cls_lb_rows.append(_eval_cls_row(f"Custom MLP ({cid})", "CustomMLP", sp["rep"], "diagnostic_candidate", thr_c, dp, p24, mod.fit_summary_["train_duration_sec"], 0.0, mod.parameter_count()))
+            role_c = "best_observed_2024_mlp" if cid == best_2024_mlp_cls_id else "diagnostic_candidate"
+            cls_lb_rows.append(_eval_cls_row(f"Custom MLP ({cid})", "CustomMLP", sp["rep"], role_c, thr_c, dp, p24, mod.fit_summary_["train_duration_sec"], inf_c, mod.parameter_count()))
 
-    cls_lb_rows.append(_eval_cls_row(f"MultiTask MLP ({best_mt_id})", "MultiTaskMLP", "D_140", "selected_2023_multitask", frozen_mt_threshold, mt_dev_probs, mt_eval_prob, sel_mt_model.fit_summary_["train_duration_sec"], 0.0, sel_mt_model.fit_summary_["total_parameter_count"]))
+    cls_lb_rows.append(_eval_cls_row(f"MultiTask MLP ({best_mt_id})", "MultiTaskMLP", "D_140", "selected_2023_multitask", frozen_mt_threshold, mt_dev_probs, mt_eval_prob, sel_mt_model.fit_summary_["train_duration_sec"], mt_infer_sec, sel_mt_model.fit_summary_["total_parameter_count"]))
     if pt_cls_64.get("available"):
         thr_p64 = float(_select_best_threshold_dev(datasets["y_cls_dev"], pt_cls_64["dev_pred"]))
         cls_lb_rows.append(_eval_cls_row("PyTorch MLP (float64)", "PyTorchMLP", sel_cls_spec["rep"], "reference_parity", thr_p64, pt_cls_64["dev_pred"], pt_cls_64["eval_pred"], pt_cls_64["fit_duration_sec"], pt_cls_64["infer_duration_sec"], pt_cls_64["param_count"]))
@@ -1482,12 +1502,18 @@ def run_neural_experiments(
 
     # Reference baselines / linear / Task 07 models
     t7_refs = _load_task07_reference_rows(datasets["fingerprints"]) if not quick else {"reusable": False, "reason": "quick_mode"}
+    t_r_fit = time.perf_counter()
     ridge_ref = RidgeRegression(alpha=0.01 / len(datasets["y_reg_tr"])).fit(datasets["reps_tr"]["D_140"], datasets["y_reg_tr"])
+    ridge_fit_sec = time.perf_counter() - t_r_fit
     ridge_dev_p = ridge_ref.predict(datasets["reps_dev"]["D_140"])
+    t_r_inf = time.perf_counter()
     ridge_ev_p = ridge_ref.predict(datasets["reps_eval"]["D_140"])
+    ridge_infer_sec = time.perf_counter() - t_r_inf
     logreg_ref = LogisticRegression(l2_lambda=0.001, optimizer=Adam(0.05), batch_size=512, max_epochs=25 if not quick else 8, seed=seed).fit(datasets["reps_tr"]["C_87"], datasets["y_cls_tr"])
     logreg_dev_p = logreg_ref.predict_proba(datasets["reps_dev"]["C_87"])
+    t_lr_inf = time.perf_counter()
     logreg_ev_p = logreg_ref.predict_proba(datasets["reps_eval"]["C_87"])
+    logreg_infer_sec = time.perf_counter() - t_lr_inf
 
     if t7_refs["reusable"]:
         t7r = t7_refs["reg_df"]
@@ -1556,11 +1582,11 @@ def run_neural_experiments(
                     }
                 )
     else:
-        reg_lb_rows.append(_eval_reg_row("Ridge (140F)", "Linear", "D_140", "linear_ref", ridge_dev_p, ridge_ev_p, 0.0, 0.0, 141))
+        reg_lb_rows.append(_eval_reg_row("Ridge (140F)", "Linear", "D_140", "linear_ref", ridge_dev_p, ridge_ev_p, ridge_fit_sec, ridge_infer_sec, 141))
         reg_lb_rows.append(_eval_reg_row("Persistence (24h)", "Baseline", "Current", "baseline", datasets["temp_now_dev"], y_pers_ev, 0.0, 0.0, 0))
-        reg_lb_rows.append(_eval_reg_row("Climatology", "Baseline", "Calendar", "baseline", np.full(len(datasets["y_reg_dev"]), np.mean(datasets["y_reg_tr"])), y_clim_ev, 0.0, 0.0, 0))
+        reg_lb_rows.append(_eval_reg_row("Climatology", "Baseline", "Calendar", "baseline", datasets["y_clim_dev"], y_clim_ev, 0.0, 0.0, 0))
         thr_lr = float(_select_best_threshold_dev(datasets["y_cls_dev"], logreg_dev_p))
-        cls_lb_rows.append(_eval_cls_row("LogisticRegression (87F)", "Linear", "C_87", "linear_ref", thr_lr, logreg_dev_p, logreg_ev_p, logreg_ref.fit_duration_sec_, 0.0, 88))
+        cls_lb_rows.append(_eval_cls_row("LogisticRegression (87F)", "Linear", "C_87", "linear_ref", thr_lr, logreg_dev_p, logreg_ev_p, logreg_ref.fit_duration_sec_, logreg_infer_sec, 88))
 
     reg_leaderboard_df = pd.DataFrame(reg_lb_rows).sort_values("eval_2024_rmse").reset_index(drop=True)
     cls_leaderboard_df = pd.DataFrame(cls_lb_rows)
