@@ -260,8 +260,8 @@ def generate_task10_figures(payload: dict[str, Any], figures_dir: Path) -> list[
         ax.set_yticklabels(labels, fontsize=8)
         ax.invert_yaxis()
         ax.set_xlabel("RMSE (°C, lower is better)" if metric_key == "rmse" else "Average Precision (higher is better)")
-        ax.set_title(title)
-        ax.legend(frameon=False, loc="lower right" if metric_key == "average_precision" else "upper right")
+        ax.set_title(title, pad=24)
+        ax.legend(frameon=False, loc="lower right", bbox_to_anchor=(1.0, 1.01), ncol=2, fontsize=8.5)
         _finish(fig, fname)
 
     # 11 & 12 Training and early stopping curves
@@ -290,21 +290,23 @@ def generate_task10_figures(payload: dict[str, Any], figures_dir: Path) -> list[
 
     # 13 Generalization gap comparison
     gg = payload["generalization_gaps"]
-    fig, axes = plt.subplots(1, 2, figsize=(12.0, 4.5))
+    fig, axes = plt.subplots(1, 2, figsize=(12.2, 4.7))
     for ax, sub, title, ylabel in (
         (axes[0], gg["regression"], "Temperature Generalization Gap (Eval - Train RMSE)", "RMSE (°C)"),
         (axes[1], gg["classification"], "Precipitation Generalization Gap (Train - Eval AP)", "AP"),
     ):
         x = np.arange(len(sub))
         w = 0.27
+        vals_all = [r["train"] for r in sub] + [r["dev"] for r in sub] + [r["eval"] for r in sub]
         ax.bar(x - w, [r["train"] for r in sub], width=w, color=COLORS["slate"], label="2015–2022 Train")
         ax.bar(x, [r["dev"] for r in sub], width=w, color=COLORS["teal"], label="2023 Dev")
         ax.bar(x + w, [r["eval"] for r in sub], width=w, color=COLORS["navy"], label="2024 Comparison")
         ax.set_xticks(x)
         ax.set_xticklabels([r["label"] for r in sub], rotation=20, ha="right", fontsize=8)
         ax.set_ylabel(ylabel)
+        ax.set_ylim(0.0, max(vals_all) * 1.18)
         ax.set_title(title)
-        ax.legend(frameon=False, fontsize=7.5)
+        ax.legend(frameon=False, fontsize=7.5, ncol=3, loc="upper center")
     fig.suptitle("Train vs 2023 Dev vs 2024 Frozen Comparison Generalization", fontweight="bold")
     _finish(fig, "13_generalization_gap_comparison.png")
 
@@ -324,7 +326,8 @@ def generate_task10_figures(payload: dict[str, Any], figures_dir: Path) -> list[
     axes[0].legend(frameon=False, fontsize=7.5)
 
     for tr_item, col in zip(sp["persistent_traces"], (COLORS["red"], COLORS["blue"], COLORS["green"])):
-        axes[1].plot(tr_item["epochs"], tr_item["inactive_fractions"], "o-", color=col, label=tr_item["label"])
+        paired = sorted(zip(tr_item["epochs"], tr_item["inactive_fractions"]))
+        axes[1].plot([p[0] for p in paired], [p[1] for p in paired], "o-", color=col, label=tr_item["label"])
     axes[1].set_xlabel("Checkpoint Epoch")
     axes[1].set_ylabel("Sample Inactive Neuron Fraction")
     axes[1].set_title("Diagnostic Sample Inactivity Over Training")
@@ -477,10 +480,10 @@ def generate_task10_figures(payload: dict[str, Any], figures_dir: Path) -> list[
     axes[0].set_xticklabels([r["label"] for r in mt_rows], rotation=18, ha="right", fontsize=8)
     axes[0].set_ylabel("2024 Temp RMSE (°C)", color=COLORS["blue"])
     ax2.set_ylabel("2024 Rain AP", color=COLORS["teal"])
-    axes[0].set_title("Single-Task vs Multi-Task Performance")
-    axes[0].legend([b1, b2], ["Temp RMSE (°C)", "Rain AP"], frameon=False, fontsize=7.5, loc="upper left")
+    axes[0].set_title("Single-Task vs Multi-Task Performance", pad=22)
+    axes[0].legend([b1, b2], ["Temp RMSE (°C)", "Rain AP"], frameon=False, fontsize=8, loc="lower center", bbox_to_anchor=(0.5, 1.01), ncol=2)
 
-    ep_mt = np.arange(1, len(mt["alignment_trace"]["epochs"]) + 1)
+    ep_mt = np.asarray(mt["alignment_trace"]["epochs"], dtype=np.int64)
     axes[1].plot(ep_mt, mt["alignment_trace"]["cosine_similarity"], "o-", color=COLORS["purple"], label="cos(g_temp, g_rain)")
     axes[1].axhline(0.0, color=COLORS["slate"], linestyle="--")
     axes[1].set_xlabel("Epoch")
@@ -600,16 +603,18 @@ def generate_task10_figures(payload: dict[str, Any], figures_dir: Path) -> list[
     axes[0].legend(frameon=False, fontsize=8)
 
     items_diff = [
-        ("Resume loss max diff", max(float(rv["loss_max_diff"]), 1e-17)),
-        ("Resume pred max diff", max(float(rv["pred_max_diff"]), 1e-17)),
-        ("Reg ckpt reload diff", max(float(rv["reg_reload_max_diff"]), 1e-17)),
-        ("Cls ckpt reload diff", max(float(rv["cls_reload_max_diff"]), 1e-17)),
+        ("Resume loss max diff", float(rv["loss_max_diff"]), max(float(rv["loss_max_diff"]), 1e-17)),
+        ("Resume pred max diff", float(rv["pred_max_diff"]), max(float(rv["pred_max_diff"]), 1e-17)),
+        ("Reg ckpt reload diff", float(rv["reg_reload_max_diff"]), max(float(rv["reg_reload_max_diff"]), 1e-17)),
+        ("Cls ckpt reload diff", float(rv["cls_reload_max_diff"]), max(float(rv["cls_reload_max_diff"]), 1e-17)),
     ]
-    axes[1].bar(range(len(items_diff)), [v for _, v in items_diff], color=COLORS["teal"])
+    axes[1].bar(range(len(items_diff)), [v for _, _, v in items_diff], bottom=1e-18, color=COLORS["teal"])
     axes[1].set_xticks(range(len(items_diff)))
-    axes[1].set_xticklabels([k for k, _ in items_diff], rotation=15, ha="right", fontsize=8)
+    axes[1].set_xticklabels([k for k, _, _ in items_diff], rotation=15, ha="right", fontsize=8)
     axes[1].set_yscale("log")
-    axes[1].set_ylim(1e-17, 1e-9)
+    axes[1].set_ylim(1e-18, 1e-9)
+    for idx_d, (_, raw_v, plot_v) in enumerate(items_diff):
+        axes[1].text(idx_d, plot_v * 1.8, "exact 0.0" if raw_v == 0.0 else f"{raw_v:.1e}", ha="center", va="bottom", fontsize=7.5)
     axes[1].set_ylabel("Max Abs Difference (log)")
     axes[1].set_title("Save/Load & Resume Bitwise/Float64 Equivalence")
     fig.suptitle("Checkpoint Integrity and Resumable Training Equivalence", fontweight="bold")
@@ -622,6 +627,7 @@ def generate_task10_figures(payload: dict[str, Any], figures_dir: Path) -> list[
         axes[0].scatter(r["fit_seconds"], r["eval_metric"], s=70, label=r["label"])
         axes[0].annotate(r["short_label"], (r["fit_seconds"], r["eval_metric"]), textcoords="offset points", xytext=(5, 4), fontsize=7.5)
     axes[0].set_xscale("log")
+    axes[0].margins(x=0.22, y=0.15)
     axes[0].set_xlabel("Measured Fit Duration (s, log)")
     axes[0].set_ylabel("2024 Comparison RMSE (°C)")
     axes[0].set_title("Temperature Cost vs Accuracy")
@@ -630,6 +636,7 @@ def generate_task10_figures(payload: dict[str, Any], figures_dir: Path) -> list[
         axes[1].scatter(r["fit_seconds"], r["eval_metric"], s=70, label=r["label"])
         axes[1].annotate(r["short_label"], (r["fit_seconds"], r["eval_metric"]), textcoords="offset points", xytext=(5, 4), fontsize=7.5)
     axes[1].set_xscale("log")
+    axes[1].margins(x=0.22, y=0.15)
     axes[1].set_xlabel("Measured Fit Duration (s, log)")
     axes[1].set_ylabel("2024 Comparison AP")
     axes[1].set_title("Precipitation Cost vs Accuracy")
