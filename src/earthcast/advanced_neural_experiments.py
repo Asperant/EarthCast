@@ -1072,12 +1072,83 @@ def run_advanced_neural_experiments(
         align_ep.append(ep_p)
         align_cos.append(float(al["shared_cosine_similarity"]))
 
-    # Threshold & Calibration Selection on 2023 ONLY
+    # Threshold & Calibration Selection on 2023 ONLY (for ALL evaluated candidates before Phase C)
+    cls_thresholds_2023: dict[str, float] = {
+        cid: float(_select_best_threshold_dev(datasets["y_cls_dev"], st["dev_prob"]))
+        for cid, (_, _, st) in fitted_cls.items()
+    }
     cls_dev_probs = sel_cls_stats["dev_prob"]
-    frozen_cls_threshold = float(_select_best_threshold_dev(datasets["y_cls_dev"], cls_dev_probs))
+    frozen_cls_threshold = cls_thresholds_2023[best_cls_id]
     platt_state, iso_state, cls_dev_platt, cls_dev_iso = _fit_2023_platt_and_isotonic(cls_dev_probs, datasets["y_cls_dev"])
     frozen_platt_threshold = float(_select_best_threshold_dev(datasets["y_cls_dev"], cls_dev_platt))
     frozen_iso_threshold = float(_select_best_threshold_dev(datasets["y_cls_dev"], cls_dev_iso))
+
+    # Reference baselines & LightGBM threshold frozen strictly in Phase B (dev_2023)
+    hist = _load_trusted_historical_rows(datasets["fingerprints"])
+    ridge_ref = None
+    lr_ref = None
+    lr_thr: float | None = None
+    if not hist.get("reusable"):
+        ridge_ref = RidgeRegression(alpha=0.1, solver="analytical").fit(datasets["reps_tr"]["D_140"], datasets["y_reg_tr"])
+        lr_ref = LogisticRegression(l2_lambda=1e-3, optimizer=Adam(0.05), max_epochs=25, seed=seed).fit(datasets["reps_tr"]["C_87"], datasets["y_cls_tr"])
+        lr_thr = float(_select_best_threshold_dev(datasets["y_cls_dev"], lr_ref.predict_proba(datasets["reps_dev"]["C_87"])))
+
+    X140_tr_raw: np.ndarray | None = None
+    lgb_r_full = None
+    lgb_c_full = None
+    lgb_c_thr: float | None = None
+    if has_lgb:
+        X140_tr_raw = datasets["reps_tr"]["D_140"] * np.asarray(sc140_full.scale_) + np.asarray(sc140_full.mean_)
+        lgb_r_full = lgb.LGBMRegressor(n_estimators=200, learning_rate=0.05, num_leaves=31, random_state=seed, n_jobs=n_threads, verbose=-1).fit(X140_tr_raw, datasets["y_reg_tr"])
+        lgb_c_full = lgb.LGBMClassifier(n_estimators=200, learning_rate=0.05, num_leaves=31, random_state=seed, n_jobs=n_threads, verbose=-1).fit(X140_tr_raw, datasets["y_cls_tr"])
+        lgb_c_dev = lgb_c_full.predict_proba(X140_dev_raw)[:, 1]
+        lgb_c_thr = float(_select_best_threshold_dev(datasets["y_cls_dev"], lgb_c_dev))
+
+    reg_ckpt_dir = artifacts_dir / "selected_regularized_mlp_regressor"
+    cls_ckpt_dir = artifacts_dir / "selected_regularized_mlp_classifier"
+    mt_ckpt_dir = artifacts_dir / "selected_regularized_multitask_mlp"
+
+    evaluated_reg_accounting = [
+        {
+            "candidate_id": cid,
+            "configuration": sp,
+            "feature_ordering": datasets["feature_cols"][sp["rep"]],
+            "best_epoch": int(mod.fit_summary_["best_epoch"]),
+            "decision_threshold": None,
+            "calibration_state": None,
+            "random_seed": int(seed),
+            "checkpoint_identity": reg_ckpt_dir.name if cid == best_reg_id else None,
+            "dev_2023_rmse": float(st["dev_rmse"]),
+            "parameter_count": int(mod.parameter_count()),
+            "selected": cid == best_reg_id,
+        }
+        for cid, (sp, mod, st) in fitted_reg.items()
+    ]
+    evaluated_cls_accounting = [
+        {
+            "candidate_id": cid,
+            "configuration": sp,
+            "feature_ordering": datasets["feature_cols"][sp["rep"]],
+            "best_epoch": int(mod.fit_summary_["best_epoch"]),
+            "decision_threshold": cls_thresholds_2023[cid],
+            "calibration_state": (
+                {
+                    "platt": platt_state,
+                    "platt_threshold_2023": frozen_platt_threshold,
+                    "isotonic_threshold_2023": frozen_iso_threshold,
+                    "isotonic_fitted_on": "dev_2023",
+                }
+                if cid == best_cls_id
+                else None
+            ),
+            "random_seed": int(seed),
+            "checkpoint_identity": cls_ckpt_dir.name if cid == best_cls_id else None,
+            "dev_2023_ap": float(st["dev_ap"]),
+            "parameter_count": int(mod.parameter_count()),
+            "selected": cid == best_cls_id,
+        }
+        for cid, (sp, mod, st) in fitted_cls.items()
+    ]
 
     # Write FROZEN SELECTION MANIFEST before ANY 2024 metric is evaluated!
     frozen_manifest = {
@@ -1094,6 +1165,7 @@ def run_advanced_neural_experiments(
             "best_epoch": int(sel_reg_model.fit_summary_["best_epoch"]),
             "dev_2023_rmse": sel_reg_stats["dev_rmse"],
             "parameter_count": int(sel_reg_model.parameter_count()),
+            "checkpoint_identity": reg_ckpt_dir.name,
         },
         "selected_precipitation": {
             "candidate_id": best_cls_id,
@@ -1107,12 +1179,20 @@ def run_advanced_neural_experiments(
             "isotonic_threshold_2023": frozen_iso_threshold,
             "platt_coef": platt_state,
             "parameter_count": int(sel_cls_model.parameter_count()),
+            "checkpoint_identity": cls_ckpt_dir.name,
         },
         "selected_multitask": {
             "candidate_id": best_mt_id,
             "spec": sel_mt_spec,
             "best_epoch": int(sel_mt_model.fit_summary_["best_epoch"]),
+            "checkpoint_identity": mt_ckpt_dir.name,
         },
+        "reference_thresholds_2023": {
+            "fallback_logreg_threshold_2023": lr_thr,
+            "lightgbm_threshold_2023": lgb_c_thr,
+        },
+        "evaluated_regression_candidates": evaluated_reg_accounting,
+        "evaluated_classification_candidates": evaluated_cls_accounting,
         "predeclared_regression_candidates": reg_specs,
         "predeclared_classification_candidates": cls_specs,
     }
@@ -1175,7 +1255,7 @@ def run_advanced_neural_experiments(
     cls_ablation_rows = []
     cls_2024_cache: dict[str, tuple[np.ndarray, float, dict[str, Any], float]] = {}
     for cid, (sp, mod, stats) in fitted_cls.items():
-        thr_c = frozen_cls_threshold if cid == best_cls_id else float(_select_best_threshold_dev(datasets["y_cls_dev"], stats["dev_prob"]))
+        thr_c = cls_thresholds_2023[cid]
         p24, inf_s, m24 = _eval_cls_2024(mod, sp, thr_c)
         cls_2024_cache[cid] = (p24, inf_s, m24, thr_c)
         cls_ablation_rows.append(
@@ -1206,8 +1286,7 @@ def run_advanced_neural_experiments(
             }
         )
 
-    # Leaderboards (combine verified historical Task 07/09 rows + Task 10 rows)
-    hist = _load_trusted_historical_rows(datasets["fingerprints"])
+    # Leaderboards (combine verified historical Task 07/09 rows + Task 10 rows; thresholds frozen in Phase B)
     reg_lb: list[dict[str, Any]] = []
     cls_lb: list[dict[str, Any]] = []
     if hist.get("reusable"):
@@ -1242,16 +1321,14 @@ def run_advanced_neural_experiments(
                     }
                 )
     else:
-        # Synthetic fallback baseline entries
+        # Synthetic fallback baseline entries (models and thresholds frozen in Phase B)
+        assert ridge_ref is not None and lr_ref is not None and lr_thr is not None
         pers_m = evaluate_predictions(y_reg_ev, datasets["y_pers_eval"], y_persistence=datasets["y_pers_eval"], y_climatology=datasets["y_clim_eval"])
-        ridge_ref = RidgeRegression(alpha=0.1, solver="analytical").fit(datasets["reps_tr"]["D_140"], datasets["y_reg_tr"])
         r_m = evaluate_predictions(y_reg_ev, ridge_ref.predict(datasets["reps_eval"]["D_140"]), y_persistence=datasets["y_pers_eval"], y_climatology=datasets["y_clim_eval"])
         reg_lb.append({"model_name": "Persistence", "model_family": "Baseline", "representation": "B_19", "rmse": pers_m["rmse"], "mae": pers_m["mae"], "r2": pers_m["r2"], "mbe": pers_m["mbe"], "skill_persistence": 0.0, "source": "local_run"})
         reg_lb.append({"model_name": "Ridge 140F", "model_family": "Linear", "representation": "D_140", "rmse": r_m["rmse"], "mae": r_m["mae"], "r2": r_m["r2"], "mbe": r_m["mbe"], "skill_persistence": r_m["skill_persistence"], "source": "local_run"})
 
-        lr_ref = LogisticRegression(l2_lambda=1e-3, optimizer=Adam(0.05), max_epochs=25, seed=seed).fit(datasets["reps_tr"]["C_87"], datasets["y_cls_tr"])
         lr_p = lr_ref.predict_proba(datasets["reps_eval"]["C_87"])
-        lr_thr = float(_select_best_threshold_dev(datasets["y_cls_dev"], lr_ref.predict_proba(datasets["reps_dev"]["C_87"])))
         lr_m = evaluate_classification(y_cls_ev, (lr_p >= lr_thr).astype(np.int64), y_prob=lr_p)
         cls_lb.append({"model_name": "Logistic Regression 87F", "model_family": "Linear", "representation": "C_87", "average_precision": lr_m["average_precision"], "roc_auc": lr_m["roc_auc"], "f1_tuned": lr_m["f1"], "brier_score": lr_m["brier_score"], "log_loss": lr_m["log_loss"], "source": "local_run"})
 
@@ -1432,15 +1509,11 @@ def run_advanced_neural_experiments(
     t09_eval_prob = cls_2024_cache["t10_cls_t09_ref"][0]
     t09_eval_thr = cls_2024_cache["t10_cls_t09_ref"][3]
 
-    # Fit quick LightGBM reference predictor on 2015-2022 for regime/summer error stratification transparency
+    # Predict with LightGBM reference fitted & threshold-frozen in Phase B for regime/summer error stratification
     if has_lgb:
-        X140_tr_raw = datasets["reps_tr"]["D_140"] * np.asarray(sc140_full.scale_) + np.asarray(sc140_full.mean_)
+        assert lgb_r_full is not None and lgb_c_full is not None and lgb_c_thr is not None
         X140_ev_raw = datasets["reps_eval"]["D_140"] * np.asarray(sc140_full.scale_) + np.asarray(sc140_full.mean_)
-        lgb_r_full = lgb.LGBMRegressor(n_estimators=200, learning_rate=0.05, num_leaves=31, random_state=seed, n_jobs=n_threads, verbose=-1).fit(X140_tr_raw, datasets["y_reg_tr"])
         lgb_r_ev = lgb_r_full.predict(X140_ev_raw)
-        lgb_c_full = lgb.LGBMClassifier(n_estimators=200, learning_rate=0.05, num_leaves=31, random_state=seed, n_jobs=n_threads, verbose=-1).fit(X140_tr_raw, datasets["y_cls_tr"])
-        lgb_c_dev = lgb_c_full.predict_proba(X140_dev_raw)[:, 1]
-        lgb_c_thr = float(_select_best_threshold_dev(datasets["y_cls_dev"], lgb_c_dev))
         lgb_c_ev = lgb_c_full.predict_proba(X140_ev_raw)[:, 1]
     else:
         lgb_r_ev = t09_eval_pred
@@ -1512,9 +1585,6 @@ def run_advanced_neural_experiments(
     bootstrap_list[3]["metric"] = "AP"
 
     # Save Checkpoints & Verify Exact Serialization Equivalence
-    reg_ckpt_dir = artifacts_dir / "selected_regularized_mlp_regressor"
-    cls_ckpt_dir = artifacts_dir / "selected_regularized_mlp_classifier"
-    mt_ckpt_dir = artifacts_dir / "selected_regularized_multitask_mlp"
     t_s0 = time.perf_counter()
     sel_reg_model.save_checkpoint(reg_ckpt_dir)
     reg_save_sec = time.perf_counter() - t_s0

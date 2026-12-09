@@ -156,3 +156,51 @@ def test_task10_cli_entrypoint_smoke(tmp_path: Path) -> None:
     assert proc.returncode == 0, proc.stderr
     assert (rep_dir / "summary.md").exists()
     assert (rep_dir / "frozen-selection-manifest.json").exists()
+
+
+def test_all_candidate_thresholds_frozen_before_eval(tmp_path: Path, monkeypatch) -> None:
+    import earthcast.advanced_neural_experiments as ane
+
+    manifest_written = False
+    calls_after_manifest: list[str] = []
+    orig_select_thr = ane._select_best_threshold_dev
+    orig_write_json = ane._write_json
+
+    def tracked_select_thr(*args, **kwargs):
+        if manifest_written:
+            calls_after_manifest.append("select_best_threshold_dev")
+        return orig_select_thr(*args, **kwargs)
+
+    def tracked_write_json(path: Path, payload):
+        nonlocal manifest_written
+        res = orig_write_json(path, payload)
+        if Path(path).name == "frozen-selection-manifest.json":
+            manifest_written = True
+        return res
+
+    monkeypatch.setattr(ane, "_select_best_threshold_dev", tracked_select_thr)
+    monkeypatch.setattr(ane, "_write_json", tracked_write_json)
+
+    rep_dir = tmp_path / "frozen_rep"
+    run_advanced_neural_experiments(
+        reports_dir=rep_dir,
+        artifacts_dir=tmp_path / "frozen_art",
+        quick=True,
+        synthetic_only=True,
+        skip_pytorch=True,
+        seed=42,
+        n_threads=1,
+        require_canonical_paths=False,
+    )
+
+    assert manifest_written is True
+    assert calls_after_manifest == []
+
+    manifest = json.loads((rep_dir / "frozen-selection-manifest.json").read_text(encoding="utf-8"))
+    for reg_entry in manifest["evaluated_regression_candidates"]:
+        assert {"candidate_id", "configuration", "feature_ordering", "best_epoch", "decision_threshold", "calibration_state", "random_seed", "checkpoint_identity"}.issubset(reg_entry.keys())
+    for cls_entry in manifest["evaluated_classification_candidates"]:
+        assert {"candidate_id", "configuration", "feature_ordering", "best_epoch", "decision_threshold", "calibration_state", "random_seed", "checkpoint_identity"}.issubset(cls_entry.keys())
+        assert isinstance(cls_entry["decision_threshold"], float)
+        assert np.isfinite(cls_entry["decision_threshold"])
+
