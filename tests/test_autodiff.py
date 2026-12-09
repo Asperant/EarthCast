@@ -448,4 +448,68 @@ def test_optimizer_step_rejects_duplicate_and_invalid_updates_atomically() -> No
     np.testing.assert_allclose(p1.data, p1_before, atol=0.0, rtol=0.0)
 
 
+def test_optimizer_transactional_rollback_on_overflow_and_invalid_step() -> None:
+    from earthcast.optimization.base import Optimizer
+
+    # Test Momentum, RMSProp, and Adam rollback on post-update overflow
+    for opt_cls, kwargs, state_keys in (
+        (Momentum, {"learning_rate": 1e307, "beta": 0.9}, ("velocity",)),
+        (RMSProp, {"learning_rate": 1e307, "decay_rate": 0.9}, ("sq_avg",)),
+        (Adam, {"learning_rate": 1e307, "beta1": 0.9, "beta2": 0.999}, ("m", "v")),
+    ):
+        opt = opt_cls(**kwargs)
+        p1 = Tensor([1.0, 2.0], requires_grad=True)
+        p2 = Tensor([1e307], requires_grad=True)
+
+        # First valid step initializes internal moment buffers
+        p1.grad = np.array([0.0, 0.0], dtype=np.float64)
+        p2.grad = np.array([1e-300], dtype=np.float64)
+        optimizer_step([p1, p2], opt)
+        assert opt.update_count == 1
+
+        p1_val = p1.numpy()
+        p2_val = p2.numpy()
+        v1, v2 = p1._version, p2._version
+        snap_state = {k: [arr.copy() for arr in opt.state[k]] for k in state_keys}
+
+        # Second step overflows p2 (or produces invalid step) -> full rollback
+        p1.grad = np.array([1e200, 1e200], dtype=np.float64)
+        p2.grad = np.array([-1e308], dtype=np.float64)
+        with pytest.raises(ValueError, match="overflowed|non-finite"):
+            optimizer_step([p1, p2], opt)
+
+        assert opt.update_count == 1
+        assert p1._version == v1 and p2._version == v2
+        np.testing.assert_allclose(p1.data, p1_val, atol=0.0, rtol=0.0)
+        np.testing.assert_allclose(p2.data, p2_val, atol=0.0, rtol=0.0)
+        for k in state_keys:
+            for arr_now, arr_old in zip(opt.state[k], snap_state[k]):
+                np.testing.assert_allclose(arr_now, arr_old, atol=0.0, rtol=0.0)
+
+    # Test custom Optimizer that mutates state directly in overridden step() before returning bad shape
+    class _BrokenCustomOpt(Optimizer):
+        def __init__(self) -> None:
+            super().__init__(learning_rate=0.1)
+            self.state["acc"] = [np.array([1.0])]
+
+        def step(self, params, grads):
+            self.update_count += 1
+            self.state["acc"][0] += 99.0
+            return [np.zeros((99,))]
+
+        def _apply_update(self, params, grads):
+            return params
+
+    broken = _BrokenCustomOpt()
+    p = Tensor([2.0], requires_grad=True)
+    p.grad = np.array([0.5], dtype=np.float64)
+    ver_before = p._version
+    with pytest.raises(ValueError, match="shape"):
+        optimizer_step([p], broken)
+    assert broken.update_count == 0
+    assert float(broken.state["acc"][0][0]) == 1.0
+    assert p._version == ver_before
+    assert float(p.data[0]) == 2.0
+
+
 

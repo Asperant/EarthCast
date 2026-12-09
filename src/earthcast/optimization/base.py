@@ -67,15 +67,56 @@ class Optimizer(ABC):
         self.update_count = 0
         self.state.clear()
 
+    @staticmethod
+    def _clone_state_dict(state: dict[str, Any]) -> dict[str, Any]:
+        cloned: dict[str, Any] = {}
+        for key, value in state.items():
+            if isinstance(value, list):
+                cloned[key] = [
+                    np.asarray(item, dtype=np.float64).copy()
+                    if isinstance(item, np.ndarray)
+                    else item
+                    for item in value
+                ]
+            elif isinstance(value, np.ndarray):
+                cloned[key] = value.copy()
+            elif isinstance(value, dict):
+                cloned[key] = Optimizer._clone_state_dict(value)
+            else:
+                cloned[key] = value
+        return cloned
+
     def step(
         self,
         params: Sequence[np.ndarray],
         grads: Sequence[np.ndarray],
     ) -> list[np.ndarray]:
-        """Validate inputs, advance optimizer state by one update, and return new parameters."""
+        """Validate inputs, advance optimizer state transactionally, and return new parameters."""
         param_arrays, grad_arrays = _validate_params_and_grads(params, grads)
-        self.update_count += 1
-        return self._apply_update(param_arrays, grad_arrays)
+        prev_count = self.update_count
+        prev_state = self._clone_state_dict(self.state)
+        try:
+            self.update_count += 1
+            updated = self._apply_update(param_arrays, grad_arrays)
+            if len(updated) != len(param_arrays):
+                raise ValueError(
+                    f"Optimizer returned {len(updated)} arrays for {len(param_arrays)} parameters."
+                )
+            clean_updated: list[np.ndarray] = []
+            for idx, (orig, new_arr) in enumerate(zip(param_arrays, updated)):
+                arr = np.asarray(new_arr, dtype=np.float64)
+                if arr.shape != orig.shape:
+                    raise ValueError(
+                        f"Updated parameter shape {arr.shape} at index {idx} must match {orig.shape}."
+                    )
+                if not np.isfinite(arr).all():
+                    raise ValueError(f"Updated parameter at index {idx} overflowed to non-finite values.")
+                clean_updated.append(arr)
+        except Exception:
+            self.update_count = prev_count
+            self.state = prev_state
+            raise
+        return clean_updated
 
     @abstractmethod
     def _apply_update(
