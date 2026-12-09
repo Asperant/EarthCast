@@ -6,7 +6,7 @@ from typing import Any
 
 import numpy as np
 
-from earthcast.autodiff.graph import _accumulate_grad
+from earthcast.autodiff.graph import _accumulate_grad, is_grad_enabled
 from earthcast.autodiff.tensor import Tensor
 
 SUPPORTED_OPERATIONS_SPEC: dict[str, Any] = {
@@ -101,7 +101,7 @@ def _make_node(
     op: str,
     backward_fn: Any,
 ) -> Tensor:
-    req = any(c.requires_grad for c in children)
+    req = is_grad_enabled() and any(c.requires_grad for c in children)
     return Tensor(
         data,
         requires_grad=req,

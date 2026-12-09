@@ -2,12 +2,41 @@
 
 from __future__ import annotations
 
+import threading
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
 if TYPE_CHECKING:
     from earthcast.autodiff.tensor import Tensor
+
+_GRAD_STATE = threading.local()
+
+
+def is_grad_enabled() -> bool:
+    """Return True when computational graph recording is currently enabled."""
+    return bool(getattr(_GRAD_STATE, "enabled", True))
+
+
+def set_grad_enabled(mode: bool) -> bool:
+    """Set computational graph recording state and return the previous state."""
+    prev = is_grad_enabled()
+    _GRAD_STATE.enabled = bool(mode)
+    return prev
+
+
+class no_grad:
+    """Context manager disabling computational graph recording during inference/validation."""
+
+    def __init__(self) -> None:
+        self._prev: bool = True
+
+    def __enter__(self) -> no_grad:
+        self._prev = set_grad_enabled(False)
+        return self
+
+    def __exit__(self, *_exc: Any) -> None:
+        set_grad_enabled(self._prev)
 
 
 def topological_order(root: Tensor) -> list[Tensor]:

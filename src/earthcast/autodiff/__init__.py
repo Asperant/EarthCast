@@ -8,7 +8,14 @@ from earthcast.autodiff.functional import (
     mse_loss,
 )
 from earthcast.autodiff.gradcheck import autodiff_gradcheck, compare_with_pytorch
-from earthcast.autodiff.graph import inspect_graph, reverse_mode_backward, to_dot, topological_order
+from earthcast.autodiff.graph import (
+    inspect_graph,
+    is_grad_enabled,
+    no_grad,
+    reverse_mode_backward,
+    to_dot,
+    topological_order,
+)
 from earthcast.autodiff.operations import (
     SUPPORTED_OPERATIONS_SPEC,
     add,
@@ -55,6 +62,7 @@ __all__ = [
     "getitem",
     "half_mse_loss",
     "inspect_graph",
+    "is_grad_enabled",
     "l2_regularization",
     "leaky_relu",
     "log",
@@ -64,6 +72,7 @@ __all__ = [
     "mse_loss",
     "mul",
     "neg",
+    "no_grad",
     "optimizer_step",
     "pow_scalar",
     "relu",
