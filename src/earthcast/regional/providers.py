@@ -148,6 +148,16 @@ class CDSRegionalProvider:
         return out_path
 
 
+class OpenMeteoQuotaExceededError(RuntimeError):
+    """Raised when Open-Meteo rejects a request due to minutely, hourly, or daily quota."""
+
+    def __init__(self, message: str, *, retry_after_sec: float | None = None, window_sec: float | None = None, reason: str = "") -> None:
+        super().__init__(message)
+        self.retry_after_sec = retry_after_sec
+        self.window_sec = window_sec
+        self.reason = reason
+
+
 class OpenMeteoRegionalProvider:
     """Bounded, retry-safe multi-coordinate Open-Meteo ERA5 archive provider."""
 
@@ -159,6 +169,7 @@ class OpenMeteoRegionalProvider:
         max_retries: int = 5,
         backoff_base_sec: float = 2.0,
         min_request_interval_sec: float = 0.5,
+        max_retry_wait_sec: float = 120.0,
         transport: httpx.BaseTransport | None = None,
     ) -> None:
         self.endpoint = endpoint
@@ -166,6 +177,7 @@ class OpenMeteoRegionalProvider:
         self.max_retries = int(max_retries)
         self.backoff_base_sec = float(backoff_base_sec)
         self.min_request_interval_sec = float(min_request_interval_sec)
+        self.max_retry_wait_sec = float(max_retry_wait_sec)
         self.transport = transport
         self._last_request_ts = 0.0
 
@@ -213,6 +225,34 @@ class OpenMeteoRegionalProvider:
                     self._last_request_ts = time.monotonic()
                     response = client.get(self.endpoint, params=params)
                     duration_sec = time.perf_counter() - t0
+                    if response.status_code == 429:
+                        retry_after = response.headers.get("Retry-After")
+                        window_hdr = response.headers.get("x-ratelimit-window")
+                        retry_s = float(retry_after) if retry_after and retry_after.replace(".", "", 1).isdigit() else None
+                        win_s = float(window_hdr) if window_hdr and window_hdr.replace(".", "", 1).isdigit() else None
+                        reason = ""
+                        try:
+                            reason = str(response.json().get("reason", ""))
+                        except Exception:
+                            reason = response.text[:200]
+                        if retry_s is not None and retry_s > self.max_retry_wait_sec:
+                            raise OpenMeteoQuotaExceededError(
+                                f"Open-Meteo HTTP 429 quota exceeded for {start_date}..{end_date}: "
+                                f"{reason or 'Rate limit exceeded'} (Retry-After={retry_s:.0f}s, window={win_s}s)",
+                                retry_after_sec=retry_s,
+                                window_sec=win_s,
+                                reason=reason,
+                            )
+                        wait_s = retry_s if retry_s is not None else self.backoff_base_sec * (2 ** attempt) + random.uniform(0.0, 0.5)
+                        if attempt < self.max_retries:
+                            time.sleep(min(wait_s + 1.0, self.max_retry_wait_sec))
+                            continue
+                        raise OpenMeteoQuotaExceededError(
+                            f"Open-Meteo HTTP 429 exhausted retries for {start_date}..{end_date}: {reason}",
+                            retry_after_sec=retry_s,
+                            window_sec=win_s,
+                            reason=reason,
+                        )
                     if response.status_code in RETRYABLE_STATUS_CODES:
                         retry_after = response.headers.get("Retry-After")
                         wait_s = (
@@ -221,7 +261,7 @@ class OpenMeteoRegionalProvider:
                             else self.backoff_base_sec * (2 ** attempt) + random.uniform(0.0, 0.5)
                         )
                         if attempt < self.max_retries:
-                            time.sleep(min(wait_s, 120.0))
+                            time.sleep(min(wait_s, self.max_retry_wait_sec))
                             continue
                     response.raise_for_status()
                     payload = response.json()
@@ -233,6 +273,8 @@ class OpenMeteoRegionalProvider:
                         "rate_limit_limit": response.headers.get("x-ratelimit-limit"),
                     }
                     return payload, meta
+                except OpenMeteoQuotaExceededError:
+                    raise
                 except (httpx.HTTPError, ValueError) as exc:
                     last_error = exc
                     if attempt < self.max_retries:

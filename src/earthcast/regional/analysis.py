@@ -196,8 +196,11 @@ def run_regional_eda(
         require_canonical_paths=require_canonical_paths,
     )
     ts_map = {t: i for i, t in enumerate(tr_ts)}
-    aligned_idx = np.array([ts_map[t] for t in pd.DatetimeIndex(tr_targets_df["forecast_origin"]).tz_convert("UTC")], dtype=np.int64)
-    y_rain = tr_targets_df["target_rain_24h"].to_numpy(dtype=np.int64)
+    tr_origins = pd.DatetimeIndex(tr_targets_df["forecast_origin"]).tz_convert("UTC")
+    tr_in_store = np.array([t in ts_map for t in tr_origins], dtype=bool)
+    tr_targets_matched = tr_targets_df.loc[tr_in_store].reset_index(drop=True)
+    aligned_idx = np.array([ts_map[t] for t in tr_origins[tr_in_store]], dtype=np.int64)
+    y_rain = tr_targets_matched["target_rain_24h"].to_numpy(dtype=np.int64)
     pos_pos = aligned_idx[y_rain == 1]
     neg_pos = aligned_idx[y_rain == 0]
 
@@ -337,6 +340,9 @@ def benchmark_regional_loader(
     reports_dir.mkdir(parents=True, exist_ok=True)
     weather_arr, _, ts_utc, _ = open_regional_zarr_arrays(store_path)
     targets_df, _ = load_trusted_aligned_targets(split="train", include_tabular=False, require_canonical_paths=require_canonical_paths)
+    ts_avail = set(ts_utc.tz_convert("UTC")[168:])
+    t_orig = pd.DatetimeIndex(targets_df["forecast_origin"]).tz_convert("UTC")
+    targets_df = targets_df.loc[[t in ts_avail for t in t_orig]].reset_index(drop=True)
     norm = RegionalChannelNormalizer().fit_from_zarr(store_path)
     grid = RegionalGridConfig()
 

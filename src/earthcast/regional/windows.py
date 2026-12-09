@@ -118,6 +118,7 @@ def build_target_alignment_summary(
     cls_val_path: Path = DEFAULT_CLASSIFICATION_VAL_PATH,
     reports_dir: Path | None = None,
     require_canonical_paths: bool = True,
+    require_full_coverage: bool = True,
 ) -> dict[str, Any]:
     """Verify exact timestamp alignment between regional tensor timestamps and existing benchmark targets."""
     validate_permitted_timestamps(store_timestamps_utc)
@@ -135,8 +136,9 @@ def build_target_alignment_summary(
             require_canonical_paths=require_canonical_paths,
         )
         origins = pd.DatetimeIndex(df["forecast_origin"]).tz_convert("UTC")
-        matched_count = sum(1 for t in origins if t in ts_set)
-        if matched_count != len(origins):
+        matched_mask = np.array([t in ts_set for t in origins], dtype=bool)
+        matched_count = int(np.sum(matched_mask))
+        if require_full_coverage and matched_count != len(origins):
             raise ValueError(
                 f"Regional store missing {len(origins) - matched_count} forecast origins for split={split!r}"
             )
@@ -146,15 +148,17 @@ def build_target_alignment_summary(
         if not binary_consistent:
             raise ValueError(f"Binary precipitation label inconsistency detected in split={split!r}")
 
+        df_m = df.loc[matched_mask]
         splits_report[split] = {
             "n_origins": int(len(df)),
             "first_origin_utc": origins[0].isoformat(),
             "last_origin_utc": origins[-1].isoformat(),
-            "matched_in_regional_store": int(matched_count),
-            "temp_mean_degC": float(df["target_temperature_24h"].mean()),
-            "temp_std_degC": float(df["target_temperature_24h"].std(ddof=0)),
-            "rain_positive_count": int(y_rain.sum()),
-            "rain_positive_rate": float(y_rain.mean()),
+            "matched_in_regional_store": matched_count,
+            "missing_from_regional_store": int(len(origins) - matched_count),
+            "temp_mean_degC": float(df_m["target_temperature_24h"].mean()) if matched_count else None,
+            "temp_std_degC": float(df_m["target_temperature_24h"].std(ddof=0)) if matched_count else None,
+            "rain_positive_count": int(df_m["target_rain_24h"].sum()) if matched_count else 0,
+            "rain_positive_rate": float(df_m["target_rain_24h"].mean()) if matched_count else None,
             "binary_label_exact_consistency": binary_consistent,
         }
 
@@ -162,6 +166,7 @@ def build_target_alignment_summary(
         "target_source": "Canonical EarthCast Task 02/05 single-cell benchmark parquets (untouched)",
         "holdout_2025_accessed": False,
         "horizon_hours": PRIMARY_FORECAST_HORIZON_HOURS,
+        "full_coverage_verified": all(v["missing_from_regional_store"] == 0 for v in splits_report.values()),
         "splits": splits_report,
         "target_columns_excluded_from_inputs": True,
     }

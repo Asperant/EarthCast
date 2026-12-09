@@ -24,7 +24,7 @@ from earthcast.regional.config import (
 )
 from earthcast.regional.download import download_regional_partitions, run_pilot_acquisition
 from earthcast.regional.grid import RegionalGridConfig
-from earthcast.regional.providers import build_provider_preflight_summary
+from earthcast.regional.providers import OpenMeteoRegionalProvider, build_provider_preflight_summary
 from earthcast.regional.storage import build_regional_zarr_from_manifest, open_regional_zarr_arrays
 from earthcast.regional.validation import validate_regional_store
 from earthcast.regional.visualization import TASK11_FIGURE_FILES, generate_task11_figures
@@ -79,7 +79,7 @@ def write_task11_summary_markdown(
         f"- **Temporal Span**: `{qa_report['temporal_qa']['first_timestamp_utc']}` to `{qa_report['temporal_qa']['last_timestamp_utc']}` (`{qa_report['temporal_qa']['n_timesteps']:,}` hourly steps, `{qa_report['temporal_qa']['missing_hourly_gaps']}` gaps, `{qa_report['spatial_qa']['unique_pairs']}/{qa_report['spatial_qa']['n_cells']}` unique spatial cells).",
         f"- **Storage Format**: Chunked Xarray/Zarr v2 (`float32`, chunks `{(storage_report or {}).get('chunks', {}).get('weather', 'unknown')}`, `blosc_zstd`), compressed size `{((storage_report or {}).get('compressed_disk_bytes', 0) / (1024*1024)):.2f} MiB` vs `{((storage_report or {}).get('uncompressed_bytes', 0) / (1024*1024)):.2f} MiB` uncompressed.",
         f"- **Static Features**: `static_features.shape = (3, {g.grid_height}, {g.grid_width})` (`latitude`, `longitude`, `elevation_m`). Fractional CDS `land_sea_mask` is explicitly marked unavailable without CDS authentication.",
-        f"- **Benchmark Target Alignment**: Joined cleanly on exact `forecast_origin` (`train={align_report['splits']['train']['n_origins']:,}`, `dev={align_report['splits']['dev']['n_origins']:,}`, `eval={align_report['splits']['eval']['n_origins']:,}`).",
+        f"- **Benchmark Target Alignment**: Matched on exact `forecast_origin` (`train={align_report['splits']['train']['matched_in_regional_store']:,}/{align_report['splits']['train']['n_origins']:,}`, `dev={align_report['splits']['dev']['matched_in_regional_store']:,}/{align_report['splits']['dev']['n_origins']:,}`, `eval={align_report['splits']['eval']['matched_in_regional_store']:,}/{align_report['splits']['eval']['n_origins']:,}`, `full_coverage={align_report['full_coverage_verified']}`).",
         "",
         "## 3. Training-Period (2015–2022) Spatial Diagnostics",
         f"- **Mean Temperature Range Across Grid**: `{sv['temp_mean_range_c'][0]:.2f} °C` to `{sv['temp_mean_range_c'][1]:.2f} °C` (elevation vs mean temp `r = {sv['elevation_temp_corr']:.4f}`).",
@@ -107,13 +107,15 @@ def download_main(argv: list[str] | None = None) -> int:
     parser.add_argument("--granularity", choices=("semi_annual", "annual", "quarterly", "monthly", "single"), default="semi_annual")
     parser.add_argument("--grid-height", type=int, default=9)
     parser.add_argument("--grid-width", type=int, default=9)
+    parser.add_argument("--max-retry-wait", type=float, default=120.0)
     parser.add_argument("--pilot", action="store_true", help="Run only the 2018-01-01..2018-01-07 pilot validation.")
     parser.add_argument("--force", action="store_true")
     args = parser.parse_args(argv)
 
     grid = RegionalGridConfig(grid_height=args.grid_height, grid_width=args.grid_width)
+    prov = OpenMeteoRegionalProvider(max_retry_wait_sec=args.max_retry_wait)
     if args.pilot:
-        res = run_pilot_acquisition(raw_dir=args.raw_dir, reports_dir=args.reports_dir, grid=grid)
+        res = run_pilot_acquisition(raw_dir=args.raw_dir, reports_dir=args.reports_dir, grid=grid, provider=prov)
         print(json.dumps(res, indent=2))
         return 0
 
@@ -126,6 +128,7 @@ def download_main(argv: list[str] | None = None) -> int:
         start_date=args.start_date,
         end_date=args.end_date,
         granularity=args.granularity,
+        provider=prov,
         force=args.force,
     )
     print(json.dumps(manifest["summary"], indent=2))
@@ -138,6 +141,7 @@ def prepare_main(argv: list[str] | None = None) -> int:
     parser.add_argument("--store-path", type=Path, default=DEFAULT_REGIONAL_STORE_PATH)
     parser.add_argument("--reports-dir", type=Path, default=DEFAULT_TASK11_REPORTS_DIR)
     parser.add_argument("--time-chunk", type=int, default=168)
+    parser.add_argument("--allow-partial", action="store_true")
     args = parser.parse_args(argv)
 
     rep = build_regional_zarr_from_manifest(
@@ -145,6 +149,7 @@ def prepare_main(argv: list[str] | None = None) -> int:
         store_path=args.store_path,
         reports_dir=args.reports_dir,
         time_chunk=args.time_chunk,
+        allow_partial=args.allow_partial,
     )
     print(json.dumps(rep, indent=2))
     return 0
@@ -155,13 +160,18 @@ def validate_main(argv: list[str] | None = None) -> int:
     parser.add_argument("--store-path", type=Path, default=DEFAULT_REGIONAL_STORE_PATH)
     parser.add_argument("--reports-dir", type=Path, default=DEFAULT_TASK11_REPORTS_DIR)
     parser.add_argument("--skip-target-alignment", action="store_true")
+    parser.add_argument("--allow-partial", action="store_true")
     args = parser.parse_args(argv)
 
     qa = validate_regional_store(args.store_path, reports_dir=args.reports_dir)
     out: dict[str, Any] = {"quality_assurance": qa}
     if not args.skip_target_alignment:
         _, _, ts_utc, _ = open_regional_zarr_arrays(args.store_path)
-        align = build_target_alignment_summary(ts_utc, reports_dir=args.reports_dir)
+        align = build_target_alignment_summary(
+            ts_utc,
+            reports_dir=args.reports_dir,
+            require_full_coverage=not args.allow_partial,
+        )
         out["target_alignment"] = align
     print(json.dumps(out, indent=2))
     return 0
@@ -191,12 +201,17 @@ def analyze_main(argv: list[str] | None = None) -> int:
     parser.add_argument("--reports-dir", type=Path, default=DEFAULT_TASK11_REPORTS_DIR)
     parser.add_argument("--n-batches", type=int, default=8)
     parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument("--allow-partial", action="store_true")
     args = parser.parse_args(argv)
 
     args.reports_dir.mkdir(parents=True, exist_ok=True)
     qa = validate_regional_store(args.store_path, reports_dir=args.reports_dir)
     _, _, ts_utc, _ = open_regional_zarr_arrays(args.store_path)
-    align = build_target_alignment_summary(ts_utc, reports_dir=args.reports_dir)
+    align = build_target_alignment_summary(
+        ts_utc,
+        reports_dir=args.reports_dir,
+        require_full_coverage=not args.allow_partial,
+    )
 
     eda_res = run_regional_eda(store_path=args.store_path, reports_dir=args.reports_dir)
     loader_df = benchmark_regional_loader(

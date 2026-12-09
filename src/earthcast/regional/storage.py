@@ -188,6 +188,7 @@ def build_regional_zarr_from_manifest(
     store_path: Path,
     reports_dir: Path | None = None,
     time_chunk: int = 168,
+    allow_partial: bool = False,
 ) -> dict[str, Any]:
     """Assemble verified downloaded raw partitions sequentially into a single Zarr store."""
     manifest = json.loads(raw_manifest_path.read_text(encoding="utf-8"))
@@ -195,14 +196,26 @@ def build_regional_zarr_from_manifest(
     start_d = date.fromisoformat(manifest["start_date"])
     end_d = date.fromisoformat(manifest["end_date"])
     validate_permitted_date_range(start_d, end_d)
-    total_steps = expected_hourly_steps(start_d, end_d)
+    expected_full_steps = expected_hourly_steps(start_d, end_d)
 
-    partitions = sorted(
+    all_parts = sorted(
         manifest["partitions"].values(),
         key=lambda p: p["start_date"],
     )
-    if not partitions:
+    if not all_parts:
         raise ValueError(f"No partitions found in {raw_manifest_path}")
+
+    completed_parts = [p for p in all_parts if p.get("status") == "completed"]
+    if not completed_parts:
+        raise RuntimeError(f"Zero completed partitions found in {raw_manifest_path}")
+    if not allow_partial and len(completed_parts) != len(all_parts):
+        incomplete_ids = [p.get("partition_id") for p in all_parts if p.get("status") != "completed"]
+        raise RuntimeError(f"Incomplete partitions present: {incomplete_ids}")
+
+    # Verify contiguous chronological prefix across completed_parts
+    total_steps = sum(int(p["expected_steps"]) for p in completed_parts)
+    if not allow_partial and total_steps != expected_full_steps:
+        raise ValueError(f"Completed steps {total_steps} != expected full steps {expected_full_steps}")
 
     n_ch = len(CANONICAL_DYNAMIC_CHANNELS)
     tensor_f32 = np.empty((total_steps, n_ch, grid.grid_height, grid.grid_width), dtype=np.float32)
@@ -216,9 +229,7 @@ def build_regional_zarr_from_manifest(
     q_count = 0
 
     cursor = 0
-    for part in partitions:
-        if part.get("status") != "completed":
-            raise RuntimeError(f"Partition {part.get('partition_id')} is not completed: {part.get('status')}")
+    for part in completed_parts:
         payload = read_raw_partition(Path(part["file_path"]))
         arr64, ts_utc, elev_hw, _ = open_meteo_payload_to_tensor(
             payload,
@@ -277,6 +288,9 @@ def build_regional_zarr_from_manifest(
         provider_name=str(manifest.get("provider", "open_meteo_era5")),
         quantization_report=quant_report,
     )
+    report["dataset_complete_for_planned_span"] = bool(total_steps == expected_full_steps)
+    report["expected_full_steps"] = int(expected_full_steps)
+    report["completed_partition_ids"] = [p["partition_id"] for p in completed_parts]
 
     if reports_dir is not None:
         reports_dir.mkdir(parents=True, exist_ok=True)
