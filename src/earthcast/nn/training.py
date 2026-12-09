@@ -248,6 +248,44 @@ class Trainer:
             return self.loss_fn(preds, targets, sample_weights=weights)
         return self.loss_fn(preds, targets)
 
+    @staticmethod
+    def _validate_dataset_arrays(
+        X: np.ndarray,
+        y: np.ndarray,
+        *,
+        sample_weights: np.ndarray | None,
+        split_name: str,
+        expected_features: int | None = None,
+    ) -> tuple[np.ndarray, np.ndarray, np.ndarray | None]:
+        X_arr = np.asarray(X, dtype=np.float64)
+        y_arr = np.asarray(y, dtype=np.float64)
+        if X_arr.ndim != 2 or X_arr.shape[0] == 0 or X_arr.shape[1] == 0:
+            raise ValueError(f"{split_name} X must be a non-empty 2D matrix; got shape {X_arr.shape}.")
+        if expected_features is not None and X_arr.shape[1] != expected_features:
+            raise ValueError(
+                f"{split_name} X feature count {X_arr.shape[1]} != expected {expected_features}."
+            )
+        if y_arr.ndim < 1 or y_arr.shape[0] != X_arr.shape[0]:
+            raise ValueError(
+                f"{split_name} X ({X_arr.shape[0]}) and y ({y_arr.shape}) sample counts must match."
+            )
+        if not np.isfinite(X_arr).all():
+            raise ValueError(f"{split_name} X contains NaN or infinite values.")
+        if not np.isfinite(y_arr).all():
+            raise ValueError(f"{split_name} y contains NaN or infinite values.")
+        sw_arr: np.ndarray | None = None
+        if sample_weights is not None:
+            sw_arr = np.asarray(sample_weights, dtype=np.float64)
+            if sw_arr.ndim != 1 or sw_arr.shape[0] != X_arr.shape[0]:
+                raise ValueError(
+                    f"{split_name} sample_weights must be 1D with length {X_arr.shape[0]}; got {sw_arr.shape}."
+                )
+            if not np.isfinite(sw_arr).all() or np.any(sw_arr < 0.0) or float(np.sum(sw_arr)) <= 0.0:
+                raise ValueError(
+                    f"{split_name} sample_weights must be finite, non-negative, and have positive sum."
+                )
+        return X_arr, y_arr, sw_arr
+
     def evaluate_dataset(
         self,
         X: np.ndarray,
@@ -257,8 +295,12 @@ class Trainer:
         eval_batch_size: int = 2048,
     ) -> tuple[float, np.ndarray]:
         """Compute exact sample-weighted average loss and concatenated predictions under ``no_grad()``."""
-        X_arr = np.asarray(X, dtype=np.float64)
-        y_arr = np.asarray(y, dtype=np.float64)
+        if isinstance(eval_batch_size, bool) or int(eval_batch_size) < 1:
+            raise ValueError(f"eval_batch_size must be an integer >= 1; got {eval_batch_size!r}.")
+        ebs = int(eval_batch_size)
+        X_arr, y_arr, sw_arr = self._validate_dataset_arrays(
+            X, y, sample_weights=sample_weights, split_name="eval"
+        )
         n = X_arr.shape[0]
         was_training = self.model.training
         self.model.eval()
@@ -267,13 +309,15 @@ class Trainer:
         preds_chunks: list[np.ndarray] = []
         try:
             with no_grad():
-                for start in range(0, n, eval_batch_size):
-                    end = min(start + eval_batch_size, n)
+                for start in range(0, n, ebs):
+                    end = min(start + ebs, n)
                     xb = Tensor(X_arr[start:end], requires_grad=False)
                     yb = y_arr[start:end]
-                    sw_b = sample_weights[start:end] if sample_weights is not None else None
+                    sw_b = sw_arr[start:end] if sw_arr is not None else None
                     out = self.model(xb)
                     loss_val = self._compute_loss(out, yb, sw_b).item()
+                    if not np.isfinite(loss_val):
+                        raise ValueError("Evaluation loss is non-finite.")
                     # Account accurately for partial last batches (and sample weights when weighted)
                     chunk_w = float(np.sum(sw_b)) if sw_b is not None else float(end - start)
                     total_weighted_loss += loss_val * chunk_w
@@ -306,15 +350,33 @@ class Trainer:
         feature_ordering: Sequence[str] = (),
     ) -> dict[str, Any]:
         """Train ``self.model`` using mini-batch SGD/Adam with optional early stopping & checkpointing."""
-        X_tr = np.asarray(X_train, dtype=np.float64)
-        y_tr = np.asarray(y_train, dtype=np.float64)
+        X_tr, y_tr, sw_tr = self._validate_dataset_arrays(
+            X_train, y_train, sample_weights=sample_weights, split_name="train"
+        )
         n_samples = X_tr.shape[0]
-        if n_samples == 0 or y_tr.shape[0] != n_samples:
-            raise ValueError("X_train and y_train must be non-empty and match in sample count.")
+        if (X_dev is None) != (y_dev is None):
+            raise ValueError("X_dev and y_dev must both be provided together or both omitted.")
+        X_dv: np.ndarray | None = None
+        y_dv: np.ndarray | None = None
+        sw_dv: np.ndarray | None = None
+        if X_dev is not None and y_dev is not None:
+            X_dv, y_dv, sw_dv = self._validate_dataset_arrays(
+                X_dev,
+                y_dev,
+                sample_weights=dev_sample_weights,
+                split_name="dev",
+                expected_features=X_tr.shape[1],
+            )
+        elif dev_sample_weights is not None:
+            raise ValueError("dev_sample_weights requires X_dev and y_dev.")
 
         if resume_checkpoint is not None:
             restored = load_training_checkpoint(
-                resume_checkpoint, model=self.model, optimizer=self.optimizer
+                resume_checkpoint,
+                model=self.model,
+                optimizer=self.optimizer,
+                architecture=architecture,
+                feature_ordering=list(feature_ordering) if feature_ordering else None,
             )
             rng = restored["rng"]
             start_epoch = restored["epoch"] + 1
@@ -363,7 +425,7 @@ class Trainer:
                     self.model.zero_grad()
                     xb = Tensor(X_tr[idx], requires_grad=False)
                     yb = y_tr[idx]
-                    sw_b = sample_weights[idx] if sample_weights is not None else None
+                    sw_b = sw_tr[idx] if sw_tr is not None else None
                     preds = self.model(xb)
                     loss = self._compute_loss(preds, yb, sw_b)
                     loss_val = loss.item()
@@ -402,21 +464,23 @@ class Trainer:
                 if diverged:
                     break
 
-                train_loss_ep, _ = self.evaluate_dataset(X_tr, y_tr, sample_weights=sample_weights)
+                train_loss_ep, _ = self.evaluate_dataset(X_tr, y_tr, sample_weights=sw_tr)
                 pnorm_ep = compute_parameter_norm(self.model)
                 mean_gnorm_ep = float(np.mean(epoch_grad_norms)) if epoch_grad_norms else 0.0
 
                 dev_loss_ep: float | None = None
                 dev_metric_ep: float | None = None
-                if X_dev is not None and y_dev is not None:
+                if X_dv is not None and y_dv is not None:
                     dev_loss_ep, dev_preds = self.evaluate_dataset(
-                        X_dev, y_dev, sample_weights=dev_sample_weights
+                        X_dv, y_dv, sample_weights=sw_dv
                     )
                     monitored = (
-                        float(eval_metric_fn(np.asarray(y_dev), dev_preds))
+                        float(eval_metric_fn(y_dv, dev_preds))
                         if eval_metric_fn is not None
                         else float(dev_loss_ep)
                     )
+                    if not np.isfinite(monitored):
+                        raise ValueError(f"Monitored development metric must be finite; got {monitored!r}.")
                     dev_metric_ep = monitored
                     if self._is_improved(monitored, best_metric):
                         best_metric = monitored

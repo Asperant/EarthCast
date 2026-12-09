@@ -188,6 +188,8 @@ class MLPRegressor:
 
         y_dev_scaled = None
         eval_metric_fn = None
+        if (X_dev is None) != (y_dev is None):
+            raise ValueError("X_dev and y_dev must both be provided together or both omitted.")
         if X_dev is not None and y_dev is not None:
             y_dev_arr = np.asarray(y_dev, dtype=np.float64).reshape(-1)
             if self.residual_mode and baseline_dev is None:
@@ -225,6 +227,8 @@ class MLPRegressor:
             X_dev=X_dev,
             y_dev=y_dev_scaled,
             eval_metric_fn=eval_metric_fn,
+            architecture=self.architecture_spec(),
+            feature_ordering=self.feature_names_,
         )
         return self
 
@@ -425,6 +429,8 @@ class MLPClassifier:
         sw_dev = None
         y_dev_float = None
         eval_metric_fn = None
+        if (X_dev is None) != (y_dev is None):
+            raise ValueError("X_dev and y_dev must both be provided together or both omitted.")
         if X_dev is not None and y_dev is not None:
             y_dev_int = np.asarray(y_dev, dtype=np.int64).reshape(-1)
             y_dev_float = y_dev_int.astype(np.float64)
@@ -457,6 +463,8 @@ class MLPClassifier:
             eval_metric_fn=eval_metric_fn,
             sample_weights=sw_train,
             dev_sample_weights=sw_dev,
+            architecture=self.architecture_spec(),
+            feature_ordering=self.feature_names_,
         )
         return self
 

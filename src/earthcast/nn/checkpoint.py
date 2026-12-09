@@ -177,13 +177,44 @@ def save_training_checkpoint(
     return meta_path, npz_path
 
 
+def _validate_optimizer_config_match(
+    saved_cfg: dict[str, Any],
+    live_cfg: dict[str, Any],
+    *,
+    allow_lr_mismatch: bool = False,
+) -> None:
+    if saved_cfg.get("name") != live_cfg.get("name"):
+        raise ValueError(
+            f"Resume optimizer mismatch: checkpoint has {saved_cfg.get('name')!r}, "
+            f"got {live_cfg.get('name')!r}."
+        )
+    all_keys = set(saved_cfg.keys()) | set(live_cfg.keys())
+    for k in sorted(all_keys):
+        if allow_lr_mismatch and k == "learning_rate":
+            continue
+        v_saved = saved_cfg.get(k)
+        v_live = live_cfg.get(k)
+        if isinstance(v_saved, float) or isinstance(v_live, float):
+            if v_saved is None or v_live is None or not np.isclose(float(v_saved), float(v_live), rtol=1e-12, atol=1e-15):
+                raise ValueError(
+                    f"Resume optimizer config mismatch for '{k}': checkpoint={v_saved!r}, current={v_live!r}."
+                )
+        elif v_saved != v_live:
+            raise ValueError(
+                f"Resume optimizer config mismatch for '{k}': checkpoint={v_saved!r}, current={v_live!r}."
+            )
+
+
 def load_training_checkpoint(
     base_path: Path | str,
     *,
     model: Module,
     optimizer: Optimizer,
+    architecture: dict[str, Any] | None = None,
+    feature_ordering: list[str] | tuple[str, ...] | None = None,
+    allow_lr_mismatch: bool = False,
 ) -> dict[str, Any]:
-    """Restore model weights, optimizer state, and RNG state for exact resumable training."""
+    """Validate and atomically restore model weights, optimizer state, and RNG state for resumable training."""
     base = Path(base_path)
     meta_path = Path(f"{base}.train.meta.json")
     npz_path = Path(f"{base}.train.weights.npz")
@@ -191,18 +222,46 @@ def load_training_checkpoint(
     if meta.get("checkpoint_type") != "resumable_training":
         raise ValueError("Checkpoint is not a resumable_training checkpoint.")
 
+    if architecture is not None and meta.get("architecture") != architecture:
+        raise ValueError(
+            f"Resume architecture mismatch: checkpoint={meta.get('architecture')!r}, current={architecture!r}."
+        )
+    if feature_ordering is not None and list(meta.get("feature_ordering", [])) != list(feature_ordering):
+        raise ValueError(
+            "Resume feature_ordering mismatch: "
+            f"checkpoint={meta.get('feature_ordering')!r}, current={list(feature_ordering)!r}."
+        )
+
+    opt_payload = meta.get("optimizer_state")
+    if not isinstance(opt_payload, dict) or "config" not in opt_payload:
+        raise ValueError("Checkpoint missing valid 'optimizer_state.config'.")
+    _validate_optimizer_config_match(
+        opt_payload["config"], optimizer.get_config(), allow_lr_mismatch=allow_lr_mismatch
+    )
+
     expected_names = list(meta["parameter_names"])
     state_dict = _load_state_npz(npz_path, expected_names=expected_names)
-    model.load_state_dict(state_dict, strict=True)
-    optimizer.load_state(meta["optimizer_state"])
-
-    rng = np.random.default_rng()
-    rng.bit_generator.state = meta["rng_state"]
-
     best_state_dict = None
     if meta.get("has_best_weights"):
         best_npz = Path(f"{base}.train.best_weights.npz")
         best_state_dict = _load_state_npz(best_npz, expected_names=expected_names)
+
+    # Validate RNG state and optimizer restoration before mutating the live model
+    rng = np.random.default_rng()
+    try:
+        rng.bit_generator.state = meta["rng_state"]
+    except Exception as exc:
+        raise ValueError(f"Invalid checkpoint RNG state: {exc}") from exc
+
+    prev_model_state = model.state_dict()
+    prev_opt_state = optimizer.get_state()
+    try:
+        model.load_state_dict(state_dict, strict=True)
+        optimizer.load_state(opt_payload)
+    except Exception:
+        model.load_state_dict(prev_model_state, strict=True)
+        optimizer.load_state(prev_opt_state)
+        raise
 
     return {
         "metadata": meta,

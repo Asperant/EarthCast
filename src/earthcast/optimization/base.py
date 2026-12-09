@@ -145,15 +145,26 @@ class Optimizer(ABC):
         }
 
     def load_state(self, payload: dict[str, Any]) -> None:
-        """Restore optimizer state from a serialized dictionary."""
-        self.update_count = int(payload["update_count"])
+        """Validate and atomically restore optimizer state from a serialized dictionary."""
+        if not isinstance(payload, dict) or "update_count" not in payload:
+            raise ValueError("Optimizer state payload must be a dict containing 'update_count'.")
+        update_count = int(payload["update_count"])
+        if update_count < 0:
+            raise ValueError(f"Optimizer update_count must be >= 0; got {update_count}.")
         raw_state = payload.get("state", {})
+        if not isinstance(raw_state, dict):
+            raise ValueError("Optimizer state payload 'state' must be a dict.")
         restored: dict[str, Any] = {}
         for key, value in raw_state.items():
             if isinstance(value, list):
-                restored[key] = [np.asarray(item, dtype=np.float64) for item in value]
+                arr_list = [np.asarray(item, dtype=np.float64) for item in value]
+                for idx, arr in enumerate(arr_list):
+                    if not np.isfinite(arr).all():
+                        raise ValueError(f"Optimizer state '{key}[{idx}]' contains non-finite values.")
+                restored[key] = arr_list
             else:
                 restored[key] = value
+        self.update_count = update_count
         self.state = restored
 
 

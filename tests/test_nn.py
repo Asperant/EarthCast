@@ -508,3 +508,53 @@ def test_trainer_stop_conditions_distinction() -> None:
     assert res_div["diverged"] is True
     assert res_div["converged"] is False
     assert res_div["training_completed"] is False
+
+
+def test_trainer_validation_and_resume_compatibility_checks(tmp_path: Path) -> None:
+    rng = np.random.default_rng(19)
+    X_tr = rng.normal(size=(12, 3))
+    y_tr = rng.normal(size=(12,))
+    X_dev = rng.normal(size=(6, 3))
+    y_dev = rng.normal(size=(6,))
+
+    net = build_mlp_backbone(3, (4,), 1, seed=42)
+    trainer = Trainer(net, Adam(0.01), lambda p, t: half_mse_loss(p.reshape(-1), t), max_epochs=3, patience=None)
+
+    with pytest.raises(ValueError, match="non-finite|NaN"):
+        X_bad = X_tr.copy()
+        X_bad[0, 0] = np.nan
+        trainer.fit(X_bad, y_tr)
+    with pytest.raises(ValueError, match="sample_weights"):
+        trainer.fit(X_tr, y_tr, sample_weights=np.full((12,), -1.0))
+    with pytest.raises(ValueError, match="sample_weights"):
+        trainer.fit(X_tr, y_tr, sample_weights=np.zeros((12,)))
+    with pytest.raises(ValueError, match="both"):
+        trainer.fit(X_tr, y_tr, X_dev=X_dev)
+    with pytest.raises(ValueError, match="eval_batch_size"):
+        trainer.evaluate_dataset(X_tr, y_tr, eval_batch_size=0)
+    with pytest.raises(ValueError, match="Monitored development metric must be finite"):
+        trainer.fit(X_tr, y_tr, X_dev=X_dev, y_dev=y_dev, eval_metric_fn=lambda _y, _p: float("nan"))
+
+    # Save valid training checkpoint then reject mismatched optimizer/architecture/features on resume
+    ckpt = tmp_path / "compat_ckpt"
+    trainer.fit(
+        X_tr,
+        y_tr,
+        save_checkpoint_path=ckpt,
+        architecture={"hidden": [4]},
+        feature_ordering=["f0", "f1", "f2"],
+    )
+
+    net_r = build_mlp_backbone(3, (4,), 1, seed=42)
+    with pytest.raises(ValueError, match="optimizer"):
+        Trainer(
+            net_r, GradientDescent(0.01), lambda p, t: half_mse_loss(p.reshape(-1), t), max_epochs=5
+        ).fit(X_tr, y_tr, resume_checkpoint=ckpt)
+    with pytest.raises(ValueError, match="architecture"):
+        Trainer(
+            net_r, Adam(0.01), lambda p, t: half_mse_loss(p.reshape(-1), t), max_epochs=5
+        ).fit(X_tr, y_tr, resume_checkpoint=ckpt, architecture={"hidden": [8]})
+    with pytest.raises(ValueError, match="feature_ordering"):
+        Trainer(
+            net_r, Adam(0.01), lambda p, t: half_mse_loss(p.reshape(-1), t), max_epochs=5
+        ).fit(X_tr, y_tr, resume_checkpoint=ckpt, feature_ordering=["f2", "f1", "f0"])
