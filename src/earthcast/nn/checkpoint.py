@@ -43,11 +43,12 @@ def _save_state_npz(npz_path: Path, state_dict: dict[str, np.ndarray]) -> None:
     npz_path.parent.mkdir(parents=True, exist_ok=True)
     arrays: dict[str, np.ndarray] = {}
     for name, arr in state_dict.items():
-        clean = np.asarray(arr, dtype=np.float64)
-        if clean.dtype == np.object_:
-            raise ValueError(f"Object arrays are forbidden in checkpoints (parameter '{name}').")
+        raw = np.asarray(arr)
+        if raw.dtype == np.object_ or raw.dtype == np.bool_:
+            raise ValueError(f"Unsupported dtype {raw.dtype} in checkpoints (key '{name}').")
+        clean = raw.astype(np.int64) if np.issubdtype(raw.dtype, np.integer) else raw.astype(np.float64)
         if not np.isfinite(clean).all():
-            raise ValueError(f"Non-finite values in parameter '{name}' cannot be checkpointed.")
+            raise ValueError(f"Non-finite values in state '{name}' cannot be checkpointed.")
         arrays[str(name)] = clean
     np.savez(npz_path, **arrays)
 
@@ -57,13 +58,14 @@ def _load_state_npz(npz_path: Path, expected_names: list[str] | None = None) -> 
         keys = list(archive.files)
         if expected_names is not None and keys != expected_names:
             raise ValueError(
-                f"Checkpoint parameter ordering mismatch: {keys} != {expected_names}."
+                f"Checkpoint state ordering mismatch: {keys} != {expected_names}."
             )
         out: dict[str, np.ndarray] = {}
         for k in keys:
-            arr = np.asarray(archive[k], dtype=np.float64)
+            raw = np.asarray(archive[k])
+            arr = raw.astype(np.int64) if np.issubdtype(raw.dtype, np.integer) else raw.astype(np.float64)
             if not np.isfinite(arr).all():
-                raise ValueError(f"Loaded checkpoint parameter '{k}' contains non-finite values.")
+                raise ValueError(f"Loaded checkpoint state '{k}' contains non-finite values.")
             out[k] = arr.copy()
     return out
 

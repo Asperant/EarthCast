@@ -558,3 +558,59 @@ def test_trainer_validation_and_resume_compatibility_checks(tmp_path: Path) -> N
         Trainer(
             net_r, Adam(0.01), lambda p, t: half_mse_loss(p.reshape(-1), t), max_epochs=5
         ).fit(X_tr, y_tr, resume_checkpoint=ckpt, feature_ordering=["f2", "f1", "f0"])
+
+
+def test_module_persistent_and_non_persistent_buffers(tmp_path: Path) -> None:
+    class _BufferedChild(Module):
+        def __init__(self) -> None:
+            super().__init__()
+            self.w = Parameter(np.ones((2, 2)))
+            self.register_buffer("running_mean", np.zeros((2,)), persistent=True)
+            self.register_buffer("step_cnt", np.array([3], dtype=np.int64), persistent=True)
+            self.register_buffer("scratch", np.ones((2,)), persistent=False)
+
+        def forward(self, x: Tensor) -> Tensor:
+            return x @ self.w + Tensor(self.running_mean, requires_grad=False)
+
+    class _BufferedParent(Module):
+        def __init__(self) -> None:
+            super().__init__()
+            self.c1 = _BufferedChild()
+            self.c2 = self.c1  # Shared child module deduplication
+            self.head = Linear(2, 1, seed=7)
+
+        def forward(self, x: Tensor) -> Tensor:
+            return self.head(self.c1(x))
+
+    parent = _BufferedParent()
+    assert [n for n, _ in parent.named_parameters()] == ["c1.w", "head.weight", "head.bias"]
+    assert [n for n, _ in parent.named_buffers()] == ["c1.running_mean", "c1.step_cnt", "c1.scratch"]
+    assert len(parent.buffers()) == 3
+
+    sd = parent.state_dict()
+    assert "c1.running_mean" in sd and "c1.step_cnt" in sd and "c1.scratch" not in sd
+    assert sd["c1.step_cnt"].dtype == np.int64
+
+    # Atomic failure on bad buffer shape leaves parameters and buffers untouched
+    parent.c1.running_mean = np.array([1.5, -2.5])
+    sd_updated = parent.state_dict()
+    bad_sd = dict(sd_updated)
+    bad_sd["c1.running_mean"] = np.zeros((99,))
+    with pytest.raises(ValueError, match="buffer shape mismatch"):
+        parent.load_state_dict(bad_sd, strict=True)
+    np.testing.assert_allclose(parent.c1.running_mean, np.array([1.5, -2.5]))
+
+    # Checkpoint preservation of persistent buffers
+    ckpt_base = tmp_path / "buf_ckpt"
+    save_inference_checkpoint(
+        ckpt_base,
+        model=parent,
+        architecture={"type": "buffered_test"},
+        feature_ordering=["f0", "f1"],
+    )
+    parent2 = _BufferedParent()
+    parent2.c1.running_mean = np.array([9.0, 9.0])
+    parent2.c1.step_cnt = np.array([99], dtype=np.int64)
+    load_inference_checkpoint(ckpt_base, model=parent2)
+    np.testing.assert_allclose(parent2.c1.running_mean, np.array([1.5, -2.5]))
+    assert int(parent2.c1.step_cnt[0]) == 3
