@@ -300,11 +300,13 @@ def _export_graph_examples(reports_dir: Path) -> dict[str, dict[str, Any]]:
     loss_scalar = z ** 2
     loss_scalar.backward()
 
-    # 2. Branched shared intermediate graph
+    # 2. Branched shared intermediate graph: z = (x*x + x*x) + 3*x
     xb = Tensor(3.0, requires_grad=True, label="x_shared")
     a = xb * xb
     yb = a + a
-    yb.backward()
+    c3 = Tensor(3.0, requires_grad=False, label="c3")
+    zb = yb + c3 * xb
+    zb.backward()
 
     # 3. Linear regression graph
     Xl = Tensor(np.ones((4, 3), dtype=np.float64), requires_grad=False, label="X_batch")
@@ -322,7 +324,7 @@ def _export_graph_examples(reports_dir: Path) -> dict[str, dict[str, Any]]:
 
     roots = {
         "scalar": loss_scalar,
-        "branched": yb,
+        "branched": zb,
         "linear_regression": loss_lin,
         "bce": loss_bce,
     }
@@ -341,7 +343,9 @@ def _export_graph_examples(reports_dir: Path) -> dict[str, dict[str, Any]]:
         "db": float(b.grad),
     }
     specs["branched_reference_values"] = {
+        "a": a.item(),
         "y": yb.item(),
+        "z": zb.item(),
         "dx": float(xb.grad),
     }
     return specs
