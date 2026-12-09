@@ -1,0 +1,216 @@
+"""Safe JSON + NPZ (no-pickle) checkpoint serialization for inference and resumable training."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+
+from earthcast.nn.module import Module
+from earthcast.optimization.base import Optimizer
+
+
+def _sanitize_json(obj: Any) -> Any:
+    if isinstance(obj, dict):
+        return {str(k): _sanitize_json(v) for k, v in obj.items()}
+    if isinstance(obj, (list, tuple)):
+        return [_sanitize_json(v) for v in obj]
+    if isinstance(obj, np.integer):
+        return int(obj)
+    if isinstance(obj, (np.floating, float)):
+        val = float(obj)
+        return val if np.isfinite(val) else None
+    if isinstance(obj, np.bool_):
+        return bool(obj)
+    if isinstance(obj, np.ndarray):
+        return _sanitize_json(obj.tolist())
+    if isinstance(obj, Path):
+        return str(obj)
+    return obj
+
+
+def _write_json(path: Path, payload: dict[str, Any]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(
+        json.dumps(_sanitize_json(payload), indent=2, allow_nan=False) + "\n",
+        encoding="utf-8",
+    )
+
+
+def _save_state_npz(npz_path: Path, state_dict: dict[str, np.ndarray]) -> None:
+    npz_path.parent.mkdir(parents=True, exist_ok=True)
+    arrays: dict[str, np.ndarray] = {}
+    for name, arr in state_dict.items():
+        clean = np.asarray(arr, dtype=np.float64)
+        if clean.dtype == np.object_:
+            raise ValueError(f"Object arrays are forbidden in checkpoints (parameter '{name}').")
+        if not np.isfinite(clean).all():
+            raise ValueError(f"Non-finite values in parameter '{name}' cannot be checkpointed.")
+        arrays[str(name)] = clean
+    np.savez(npz_path, **arrays)
+
+
+def _load_state_npz(npz_path: Path, expected_names: list[str] | None = None) -> dict[str, np.ndarray]:
+    with np.load(npz_path, allow_pickle=False) as archive:
+        keys = list(archive.files)
+        if expected_names is not None and keys != expected_names:
+            raise ValueError(
+                f"Checkpoint parameter ordering mismatch: {keys} != {expected_names}."
+            )
+        out: dict[str, np.ndarray] = {}
+        for k in keys:
+            arr = np.asarray(archive[k], dtype=np.float64)
+            if not np.isfinite(arr).all():
+                raise ValueError(f"Loaded checkpoint parameter '{k}' contains non-finite values.")
+            out[k] = arr.copy()
+    return out
+
+
+def save_inference_checkpoint(
+    base_path: Path | str,
+    *,
+    model: Module,
+    architecture: dict[str, Any],
+    feature_ordering: list[str] | tuple[str, ...],
+    input_standardizer_state: dict[str, Any] | None = None,
+    target_scaler_state: dict[str, Any] | None = None,
+    target_definition: dict[str, Any] | None = None,
+    threshold: float | None = None,
+    calibration_state: dict[str, Any] | None = None,
+    seed: int | None = None,
+    git_commit: str | None = None,
+    dataset_identity: dict[str, Any] | None = None,
+    extra_metadata: dict[str, Any] | None = None,
+) -> tuple[Path, Path]:
+    """Save an inference-only checkpoint (``<base>.meta.json`` + ``<base>.weights.npz``)."""
+    base = Path(base_path)
+    meta_path = Path(f"{base}.meta.json")
+    npz_path = Path(f"{base}.weights.npz")
+
+    state_dict = model.state_dict()
+    _save_state_npz(npz_path, state_dict)
+
+    payload: dict[str, Any] = {
+        "checkpoint_type": "inference",
+        "architecture": architecture,
+        "parameter_names": list(state_dict.keys()),
+        "parameter_shapes": {k: list(v.shape) for k, v in state_dict.items()},
+        "parameter_count": int(sum(v.size for v in state_dict.values())),
+        "feature_ordering": list(feature_ordering),
+        "input_standardizer_state": input_standardizer_state,
+        "target_scaler_state": target_scaler_state,
+        "target_definition": target_definition,
+        "threshold": float(threshold) if threshold is not None else None,
+        "calibration_state": calibration_state,
+        "seed": int(seed) if seed is not None else None,
+        "git_commit": git_commit,
+        "dataset_identity": dataset_identity,
+        "extra_metadata": extra_metadata or {},
+    }
+    _write_json(meta_path, payload)
+    return meta_path, npz_path
+
+
+def load_inference_checkpoint(
+    base_path: Path | str,
+    *,
+    model: Module | None = None,
+) -> dict[str, Any]:
+    """Load and validate an inference checkpoint, optionally restoring ``model`` weights."""
+    base = Path(base_path)
+    meta_path = Path(f"{base}.meta.json")
+    npz_path = Path(f"{base}.weights.npz")
+    meta = json.loads(meta_path.read_text(encoding="utf-8"))
+    state_dict = _load_state_npz(npz_path, expected_names=list(meta["parameter_names"]))
+    if model is not None:
+        model.load_state_dict(state_dict, strict=True)
+    return {"metadata": meta, "state_dict": state_dict, "meta_path": meta_path, "npz_path": npz_path}
+
+
+def save_training_checkpoint(
+    base_path: Path | str,
+    *,
+    model: Module,
+    optimizer: Optimizer,
+    rng: np.random.Generator,
+    epoch: int,
+    best_epoch: int,
+    best_metric: float | None,
+    epochs_without_improvement: int,
+    best_state_dict: dict[str, np.ndarray] | None,
+    training_history: dict[str, Any],
+    architecture: dict[str, Any],
+    feature_ordering: list[str] | tuple[str, ...],
+    seed: int | None = None,
+) -> tuple[Path, Path]:
+    """Save a resumable training checkpoint including optimizer state and RNG bit-generator state."""
+    base = Path(base_path)
+    meta_path = Path(f"{base}.train.meta.json")
+    npz_path = Path(f"{base}.train.weights.npz")
+
+    current_state = model.state_dict()
+    _save_state_npz(npz_path, current_state)
+
+    best_npz_path: Path | None = None
+    if best_state_dict is not None:
+        best_npz_path = Path(f"{base}.train.best_weights.npz")
+        _save_state_npz(best_npz_path, best_state_dict)
+
+    payload: dict[str, Any] = {
+        "checkpoint_type": "resumable_training",
+        "architecture": architecture,
+        "parameter_names": list(current_state.keys()),
+        "feature_ordering": list(feature_ordering),
+        "seed": int(seed) if seed is not None else None,
+        "epoch": int(epoch),
+        "best_epoch": int(best_epoch),
+        "best_metric": float(best_metric) if best_metric is not None else None,
+        "epochs_without_improvement": int(epochs_without_improvement),
+        "has_best_weights": best_npz_path is not None,
+        "optimizer_state": optimizer.get_state(),
+        "rng_state": rng.bit_generator.state,
+        "training_history": training_history,
+    }
+    _write_json(meta_path, payload)
+    return meta_path, npz_path
+
+
+def load_training_checkpoint(
+    base_path: Path | str,
+    *,
+    model: Module,
+    optimizer: Optimizer,
+) -> dict[str, Any]:
+    """Restore model weights, optimizer state, and RNG state for exact resumable training."""
+    base = Path(base_path)
+    meta_path = Path(f"{base}.train.meta.json")
+    npz_path = Path(f"{base}.train.weights.npz")
+    meta = json.loads(meta_path.read_text(encoding="utf-8"))
+    if meta.get("checkpoint_type") != "resumable_training":
+        raise ValueError("Checkpoint is not a resumable_training checkpoint.")
+
+    expected_names = list(meta["parameter_names"])
+    state_dict = _load_state_npz(npz_path, expected_names=expected_names)
+    model.load_state_dict(state_dict, strict=True)
+    optimizer.load_state(meta["optimizer_state"])
+
+    rng = np.random.default_rng()
+    rng.bit_generator.state = meta["rng_state"]
+
+    best_state_dict = None
+    if meta.get("has_best_weights"):
+        best_npz = Path(f"{base}.train.best_weights.npz")
+        best_state_dict = _load_state_npz(best_npz, expected_names=expected_names)
+
+    return {
+        "metadata": meta,
+        "rng": rng,
+        "epoch": int(meta["epoch"]),
+        "best_epoch": int(meta["best_epoch"]),
+        "best_metric": meta["best_metric"],
+        "epochs_without_improvement": int(meta["epochs_without_improvement"]),
+        "best_state_dict": best_state_dict,
+        "training_history": meta["training_history"],
+    }

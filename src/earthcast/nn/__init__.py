@@ -1,0 +1,78 @@
+"""Reusable NumPy neural network engine built on EarthCast autodiff."""
+
+from earthcast.autodiff import is_grad_enabled, no_grad
+from earthcast.nn.activations import (
+    Identity,
+    LeakyReLU,
+    ReLU,
+    Sigmoid,
+    Softplus,
+    Tanh,
+    make_activation,
+)
+from earthcast.nn.checkpoint import (
+    load_inference_checkpoint,
+    load_training_checkpoint,
+    save_inference_checkpoint,
+    save_training_checkpoint,
+)
+from earthcast.nn.initialization import (
+    INITIALIZATION_METHODS,
+    compute_fans,
+    he_normal_init,
+    he_uniform_init,
+    initialize_weights,
+    normal_init,
+    xavier_normal_init,
+    xavier_uniform_init,
+    zeros_init,
+)
+from earthcast.nn.layers import Linear
+from earthcast.nn.module import Module
+from earthcast.nn.parameter import Parameter
+from earthcast.nn.sequential import Sequential
+from earthcast.nn.training import (
+    Trainer,
+    build_mlp_backbone,
+    compute_activation_diagnostics,
+    compute_layer_gradient_norms,
+    compute_parameter_norm,
+    compute_total_gradient_norm,
+    predict_batched,
+)
+
+__all__ = [
+    "INITIALIZATION_METHODS",
+    "Identity",
+    "LeakyReLU",
+    "Linear",
+    "Module",
+    "Parameter",
+    "ReLU",
+    "Sequential",
+    "Sigmoid",
+    "Softplus",
+    "Tanh",
+    "Trainer",
+    "build_mlp_backbone",
+    "compute_activation_diagnostics",
+    "compute_fans",
+    "compute_layer_gradient_norms",
+    "compute_parameter_norm",
+    "compute_total_gradient_norm",
+    "he_normal_init",
+    "he_uniform_init",
+    "initialize_weights",
+    "is_grad_enabled",
+    "load_inference_checkpoint",
+    "load_training_checkpoint",
+    "make_activation",
+    "no_grad",
+    "normal_init",
+    "predict_batched",
+    "save_inference_checkpoint",
+    "save_training_checkpoint",
+    "xavier_normal_init",
+    "xavier_uniform_init",
+    "zeros_init",
+]
