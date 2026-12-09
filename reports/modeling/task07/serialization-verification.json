@@ -1,0 +1,54 @@
+{
+  "verified_on_split": "dev_2023_only",
+  "holdout_2025_accessed": false,
+  "reg_samples_2023": 8736,
+  "cls_samples_2023": 8736,
+  "temperature_model": {
+    "artifact_path": "artifacts/modeling/task07/selected_temperature_model.cbm",
+    "native_format": "catboost_cbm",
+    "target_definition": "target_temperature_24h",
+    "feature_count": 140,
+    "feature_ordering_matches_manifest": true,
+    "native_feature_names_sample": [
+      "0",
+      "1",
+      "2"
+    ],
+    "tree_count": 459,
+    "reloaded_dev_2023_rmse": 1.6757611898471272,
+    "manifest_dev_2023_rmse": 1.6757611898471272,
+    "abs_rmse_diff": 0.0,
+    "prediction_semantics": "continuous_celsius"
+  },
+  "precipitation_model": {
+    "artifact_path": "artifacts/modeling/task07/selected_precipitation_model.txt",
+    "native_format": "lightgbm_text_booster",
+    "target_definition": "target_rain_24h (>= 1.0 mm over (t, t+24h])",
+    "feature_count": 140,
+    "feature_ordering_matches_manifest": true,
+    "native_feature_names_sample": [
+      "Column_0",
+      "Column_1",
+      "Column_2"
+    ],
+    "tree_count": 252,
+    "decision_threshold_2023": 0.3,
+    "calibration_platt_2023": {
+      "method": "platt_sigmoid",
+      "coef": 1.0150898807768245,
+      "intercept": 0.16939383011686876,
+      "dev_h2_ece_before": 0.016966639005451117,
+      "dev_h2_ece_after": 0.013725385153998864,
+      "dev_h2_brier_before": 0.059159696011263814,
+      "dev_h2_brier_after": 0.058785222996710296
+    },
+    "reloaded_dev_2023_ap": 0.8432301760533678,
+    "manifest_dev_2023_ap": 0.8432301760533678,
+    "abs_ap_diff": 0.0,
+    "dev_2023_tuned_f1": 0.7323516673884799,
+    "dev_2023_positive_count_tuned": 2455,
+    "dev_2023_positive_count_default_050": 1680,
+    "dev_2023_platt_ece": 0.014148641081971045,
+    "prediction_semantics": "booster.predict returns P(y=1); binary class requires >= decision_threshold_2023"
+  }
+}

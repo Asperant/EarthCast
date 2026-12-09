@@ -174,8 +174,8 @@ def _git_provenance() -> dict[str, Any]:
         }
 
 
-def _save_sk_or_external(model: Any, path: Path) -> int:
-    """Persist reference library models in trusted native/joblib format and return byte size."""
+def _save_sk_or_external(model: Any, path: Path, *, metadata: dict[str, Any] | None = None) -> int:
+    """Persist reference library models in trusted native/joblib format with optional metadata sidecar."""
     import joblib
 
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -187,7 +187,151 @@ def _save_sk_or_external(model: Any, path: Path) -> int:
         model.booster_.save_model(str(path))
     else:
         joblib.dump(model, path, compress=3)
+    if metadata is not None:
+        meta_path = Path(f"{path}.meta.json")
+        _write_json(meta_path, metadata)
     return int(path.stat().st_size)
+
+
+def verify_selected_model_serialization(
+    *,
+    reg_val_path: Path = DEFAULT_REG_VAL_PATH,
+    reg_train_path: Path = DEFAULT_REG_TRAIN_PATH,
+    reg_split_manifest_path: Path = DEFAULT_SPLIT_MANIFEST_PATH,
+    cls_val_path: Path = DEFAULT_CLASSIFICATION_VAL_PATH,
+    cls_train_path: Path = DEFAULT_CLASSIFICATION_TRAIN_PATH,
+    cls_split_manifest_path: Path = DEFAULT_CLASSIFICATION_SPLIT_MANIFEST,
+    feature_manifest_path: Path = DEFAULT_FEATURE_MANIFEST,
+    frozen_manifest_path: Path = DEFAULT_REPORTS_DIR / "frozen-selection-manifest.json",
+    reg_artifact_path: Path = DEFAULT_ARTIFACTS_DIR / "selected_temperature_model.cbm",
+    cls_artifact_path: Path = DEFAULT_ARTIFACTS_DIR / "selected_precipitation_model.txt",
+    require_canonical_paths: bool = True,
+) -> dict[str, Any]:
+    """Verify native CatBoost (.cbm) and LightGBM (.txt) selected artifacts on guarded 2023 data."""
+    from catboost import CatBoostRegressor
+    import lightgbm as lgb
+
+    reg_manifest = load_split_manifest(reg_split_manifest_path) if reg_split_manifest_path.exists() else None
+    use_default_reg = (reg_train_path == DEFAULT_REG_TRAIN_PATH) and (reg_val_path == DEFAULT_REG_VAL_PATH)
+    _, reg_va_res = validate_input_paths_before_read(
+        reg_train_path,
+        reg_val_path,
+        split_manifest=reg_manifest,
+        expected_train_sha256=TRUSTED_REGRESSION_FINGERPRINTS["train"] if use_default_reg else None,
+        expected_val_sha256=TRUSTED_REGRESSION_FINGERPRINTS["validation"] if use_default_reg else None,
+        require_canonical_paths=require_canonical_paths,
+    )
+    cls_manifest = (
+        json.loads(cls_split_manifest_path.read_text(encoding="utf-8"))
+        if cls_split_manifest_path.exists()
+        else None
+    )
+    cls_exp_tr_sha = cls_manifest.get("output_files", {}).get("train", {}).get("sha256") if cls_manifest else None
+    cls_exp_va_sha = cls_manifest.get("output_files", {}).get("validation", {}).get("sha256") if cls_manifest else None
+    _, cls_va_res = validate_classification_paths_before_read(
+        cls_train_path,
+        cls_val_path,
+        split_manifest=cls_manifest,
+        expected_train_sha256=cls_exp_tr_sha,
+        expected_val_sha256=cls_exp_va_sha,
+        require_canonical_paths=require_canonical_paths,
+    )
+
+    frozen = json.loads(frozen_manifest_path.read_text(encoding="utf-8"))
+    feature_ordering = list(frozen["feature_ordering"])
+    manifest_feats = [item["feature_name"] for item in load_feature_manifest(feature_manifest_path)["features"]]
+    if feature_ordering != manifest_feats:
+        raise ValueError("Frozen manifest feature_ordering does not match feature-manifest.json.")
+
+    reg_va_df = pd.read_parquet(reg_va_res)
+    cls_va_df = pd.read_parquet(cls_va_res)
+    for name, df in (("reg_val", reg_va_df), ("cls_val", cls_va_df)):
+        years = pd.to_datetime(df["forecast_origin"], utc=True).dt.year
+        if (years == 2025).any():
+            raise ValueError(f"{name} contains forbidden 2025 observations.")
+
+    r_orig = pd.to_datetime(reg_va_df["forecast_origin"], utc=True)
+    r_targ = pd.to_datetime(reg_va_df["target_timestamp"], utc=True)
+    reg_2023 = reg_va_df.loc[(r_orig.dt.year == 2023) & (r_targ.dt.year == 2023)].reset_index(drop=True)
+
+    c_orig = pd.to_datetime(cls_va_df["forecast_origin"], utc=True)
+    c_targ = pd.to_datetime(cls_va_df["target_timestamp"], utc=True)
+    cls_2023 = cls_va_df.loc[(c_orig.dt.year == 2023) & (c_targ.dt.year == 2023)].reset_index(drop=True)
+
+    X_reg_23 = reg_2023[feature_ordering].to_numpy(dtype=np.float64)
+    y_reg_23 = reg_2023["target_temperature_24h"].to_numpy(dtype=np.float64)
+    X_cls_23 = cls_2023[feature_ordering].to_numpy(dtype=np.float64)
+    y_cls_23 = cls_2023["target_rain_24h"].to_numpy(dtype=np.int64)
+
+    # 1. Verify native CatBoost .cbm artifact
+    cb_loaded = CatBoostRegressor()
+    cb_loaded.load_model(str(reg_artifact_path))
+    cb_n_features = len(cb_loaded.feature_names_ or [])
+    if cb_n_features != len(feature_ordering):
+        raise ValueError(f"CatBoost artifact feature count ({cb_n_features}) != {len(feature_ordering)}.")
+    reg_pred_23 = np.asarray(cb_loaded.predict(X_reg_23), dtype=np.float64)
+    reg_rmse_23 = root_mean_squared_error(y_reg_23, reg_pred_23)
+    expected_reg_rmse_23 = float(frozen["selected_temperature_model"]["selection_metric_value"])
+    reg_rmse_diff = abs(reg_rmse_23 - expected_reg_rmse_23)
+
+    # 2. Verify native LightGBM .txt Booster artifact
+    lgb_booster = lgb.Booster(model_file=str(cls_artifact_path))
+    lgb_n_features = int(lgb_booster.num_feature())
+    if lgb_n_features != len(feature_ordering):
+        raise ValueError(f"LightGBM artifact feature count ({lgb_n_features}) != {len(feature_ordering)}.")
+    cls_prob_23 = np.asarray(lgb_booster.predict(X_cls_23), dtype=np.float64)
+    if np.any(cls_prob_23 < 0.0) or np.any(cls_prob_23 > 1.0) or not np.isfinite(cls_prob_23).all():
+        raise ValueError("Reloaded LightGBM Booster predict() did not return valid probabilities in [0, 1].")
+    cls_ap_23 = average_precision_score(y_cls_23, cls_prob_23)
+    expected_cls_ap_23 = float(frozen["selected_precipitation_model"]["selection_metric_value"])
+    cls_ap_diff = abs(cls_ap_23 - expected_cls_ap_23)
+
+    thr_23 = float(frozen["selected_precipitation_model"]["classification_threshold_2023"])
+    platt_cfg = dict(frozen["selected_precipitation_model"]["calibration_platt_2023"])
+    cls_bin_tuned = (cls_prob_23 >= thr_23).astype(np.int64)
+    cls_bin_default = (cls_prob_23 >= 0.5).astype(np.int64)
+    cls_platt_23 = _apply_platt(cls_prob_23, platt_cfg)
+    ev_tuned_23 = evaluate_classification(y_cls_23, cls_bin_tuned, y_prob=cls_prob_23)
+    ev_platt_23 = evaluate_classification(y_cls_23, (cls_platt_23 >= 0.5).astype(np.int64), y_prob=cls_platt_23)
+
+    return {
+        "verified_on_split": "dev_2023_only",
+        "holdout_2025_accessed": False,
+        "reg_samples_2023": int(len(reg_2023)),
+        "cls_samples_2023": int(len(cls_2023)),
+        "temperature_model": {
+            "artifact_path": str(reg_artifact_path),
+            "native_format": "catboost_cbm",
+            "target_definition": "target_temperature_24h",
+            "feature_count": cb_n_features,
+            "feature_ordering_matches_manifest": True,
+            "native_feature_names_sample": list(cb_loaded.feature_names_ or [])[:3],
+            "tree_count": int(cb_loaded.tree_count_),
+            "reloaded_dev_2023_rmse": float(reg_rmse_23),
+            "manifest_dev_2023_rmse": expected_reg_rmse_23,
+            "abs_rmse_diff": float(reg_rmse_diff),
+            "prediction_semantics": "continuous_celsius",
+        },
+        "precipitation_model": {
+            "artifact_path": str(cls_artifact_path),
+            "native_format": "lightgbm_text_booster",
+            "target_definition": "target_rain_24h (>= 1.0 mm over (t, t+24h])",
+            "feature_count": lgb_n_features,
+            "feature_ordering_matches_manifest": True,
+            "native_feature_names_sample": list(lgb_booster.feature_name())[:3],
+            "tree_count": int(lgb_booster.num_trees()),
+            "decision_threshold_2023": thr_23,
+            "calibration_platt_2023": platt_cfg,
+            "reloaded_dev_2023_ap": float(cls_ap_23),
+            "manifest_dev_2023_ap": expected_cls_ap_23,
+            "abs_ap_diff": float(cls_ap_diff),
+            "dev_2023_tuned_f1": float(ev_tuned_23["f1"]),
+            "dev_2023_positive_count_tuned": int(np.sum(cls_bin_tuned)),
+            "dev_2023_positive_count_default_050": int(np.sum(cls_bin_default)),
+            "dev_2023_platt_ece": float(ev_platt_23["ece"]),
+            "prediction_semantics": "booster.predict returns P(y=1); binary class requires >= decision_threshold_2023",
+        },
+    }
 
 
 def _chronological_subset_indices(n_total: int, max_samples: int) -> np.ndarray:
@@ -2000,8 +2144,34 @@ def run_ensemble_experiments(
         t_ser_start = time.perf_counter()
         reg_ext = ".json" if selected_reg_entry["family"] in {"XGBoost"} else (".txt" if selected_reg_entry["family"] == "LightGBM" else (".cbm" if selected_reg_entry["family"] == "CatBoost" else ".joblib"))
         cls_ext = ".json" if selected_cls_entry["family"] in {"XGBoost"} else (".txt" if selected_cls_entry["family"] == "LightGBM" else (".cbm" if selected_cls_entry["family"] == "CatBoost" else ".joblib"))
-        reg_art_size = _save_sk_or_external(selected_reg_entry["model"], artifacts_dir / f"selected_temperature_model{reg_ext}")
-        cls_art_size = _save_sk_or_external(selected_cls_entry["model"], artifacts_dir / f"selected_precipitation_model{cls_ext}")
+        reg_art_size = _save_sk_or_external(
+            selected_reg_entry["model"],
+            artifacts_dir / f"selected_temperature_model{reg_ext}",
+            metadata={
+                "model_identity": selected_reg_entry["family"],
+                "config_id": selected_reg_entry["config_id"],
+                "target_definition": "target_temperature_24h",
+                "feature_count": len(d_cols),
+                "feature_ordering": d_cols,
+                "decision_threshold": None,
+                "calibration_state": None,
+                "prediction_semantics": "continuous_temperature_celsius",
+            },
+        )
+        cls_art_size = _save_sk_or_external(
+            selected_cls_entry["model"],
+            artifacts_dir / f"selected_precipitation_model{cls_ext}",
+            metadata={
+                "model_identity": selected_cls_entry["family"],
+                "config_id": selected_cls_entry["config_id"],
+                "target_definition": "target_rain_24h (>= 1.0 mm over (t, t+24h])",
+                "feature_count": len(d_cols),
+                "feature_ordering": d_cols,
+                "decision_threshold_2023": float(best_cls_thr),
+                "calibration_state": {"platt_2023": {k: v for k, v in cls_calibrators_2023[selected_cls_entry["family"]][0].items()}},
+                "prediction_semantics": "positive_class_probability_thresholded_at_decision_threshold_2023",
+            },
+        )
         serialization_duration_sec = time.perf_counter() - t_ser_start
         t_ana_start = time.perf_counter()
 

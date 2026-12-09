@@ -13,7 +13,7 @@ from earthcast.ensemble_analysis import (
     extract_walk_forward_fold_indices,
     paired_block_bootstrap,
 )
-from earthcast.ensemble_experiments import run_ensemble_experiments
+from earthcast.ensemble_experiments import run_ensemble_experiments, verify_selected_model_serialization
 from earthcast.ensemble_visualization import TASK07_FIGURE_FILES
 from earthcast.experiments import load_feature_manifest
 from tests.test_pca_and_unsupervised_pipeline import _make_synthetic_frames
@@ -258,3 +258,65 @@ def test_task07_pipeline_quick_and_holdout_guard(
     )
     frozen_alt = json.loads((reports_alt / "frozen-selection-manifest.json").read_text(encoding="utf-8"))
     assert frozen_alt == frozen
+
+
+def test_selected_catboost_and_lightgbm_native_reload_consistency(tmp_path: Path) -> None:
+    catboost = pytest.importorskip("catboost")
+    lgb = pytest.importorskip("lightgbm")
+
+    rng = np.random.default_rng(123)
+    X_syn = rng.normal(size=(160, 6))
+    y_reg_syn = 2.0 * X_syn[:, 0] - 0.7 * X_syn[:, 1] + 0.1 * rng.normal(size=160)
+    y_cls_syn = (X_syn[:, 0] + 0.8 * X_syn[:, 2] > 0.3).astype(np.int64)
+    feat_names = [f"f_{i}" for i in range(6)]
+
+    cb = catboost.CatBoostRegressor(iterations=25, depth=3, learning_rate=0.1, thread_count=1, random_seed=42, allow_writing_files=False, verbose=0)
+    cb.fit(pd.DataFrame(X_syn, columns=feat_names), y_reg_syn)
+    cb_path = tmp_path / "model.cbm"
+    cb.save_model(str(cb_path))
+    cb_reloaded = catboost.CatBoostRegressor()
+    cb_reloaded.load_model(str(cb_path))
+    assert list(cb_reloaded.feature_names_ or []) == feat_names
+    pred_before = np.asarray(cb.predict(X_syn), dtype=np.float64)
+    pred_after = np.asarray(cb_reloaded.predict(X_syn), dtype=np.float64)
+    assert np.max(np.abs(pred_before - pred_after)) <= 1e-12
+
+    clf = lgb.LGBMClassifier(n_estimators=25, num_leaves=7, learning_rate=0.1, n_jobs=1, random_state=42, verbose=-1)
+    X_syn_df = pd.DataFrame(X_syn, columns=feat_names)
+    clf.fit(X_syn_df, y_cls_syn)
+    lgb_path = tmp_path / "model.txt"
+    clf.booster_.save_model(str(lgb_path))
+    booster = lgb.Booster(model_file=str(lgb_path))
+    assert booster.feature_name() == feat_names
+    prob_before = np.asarray(clf.predict_proba(X_syn_df)[:, 1], dtype=np.float64)
+    prob_after = np.asarray(booster.predict(X_syn), dtype=np.float64)
+    assert np.max(np.abs(prob_before - prob_after)) <= 1e-12
+    assert np.array_equal((prob_before >= 0.3).astype(int), (prob_after >= 0.3).astype(int))
+    assert not np.array_equal(prob_after, (prob_after >= 0.3).astype(float))
+
+    # Guarded local Task 07 artifact verification strictly on 2023 dev origins (zero 2025 access)
+    cbm_real = REPO_ROOT / "artifacts" / "modeling" / "task07" / "selected_temperature_model.cbm"
+    txt_real = REPO_ROOT / "artifacts" / "modeling" / "task07" / "selected_precipitation_model.txt"
+    val_real = REPO_ROOT / "data" / "prepared" / "validation_24h.parquet"
+    if cbm_real.exists() and txt_real.exists() and val_real.exists():
+        summary = verify_selected_model_serialization(
+            reg_val_path=val_real,
+            reg_train_path=REPO_ROOT / "data" / "prepared" / "train_24h.parquet",
+            reg_split_manifest_path=REPO_ROOT / "reports" / "data" / "split-manifest.json",
+            cls_val_path=REPO_ROOT / "data" / "prepared" / "classification_validation_24h.parquet",
+            cls_train_path=REPO_ROOT / "data" / "prepared" / "classification_train_24h.parquet",
+            cls_split_manifest_path=REPO_ROOT / "reports" / "modeling" / "task05" / "classification-split-manifest.json",
+            feature_manifest_path=FEATURE_MANIFEST,
+            frozen_manifest_path=REPO_ROOT / "reports" / "modeling" / "task07" / "frozen-selection-manifest.json",
+            reg_artifact_path=cbm_real,
+            cls_artifact_path=txt_real,
+            require_canonical_paths=True,
+        )
+        assert summary["verified_on_split"] == "dev_2023_only"
+        assert summary["holdout_2025_accessed"] is False
+        assert summary["reg_samples_2023"] == 8736
+        assert summary["cls_samples_2023"] == 8736
+        assert summary["temperature_model"]["abs_rmse_diff"] < 1e-10
+        assert summary["precipitation_model"]["abs_ap_diff"] < 1e-10
+        assert summary["precipitation_model"]["decision_threshold_2023"] == pytest.approx(0.3)
+        assert summary["precipitation_model"]["calibration_platt_2023"]["method"] == "platt_sigmoid"
