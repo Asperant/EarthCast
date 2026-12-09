@@ -23,11 +23,13 @@ from earthcast.nn import (
     Tanh,
     Trainer,
     build_mlp_backbone,
+    compute_activation_diagnostics,
     compute_fans,
     he_normal_init,
     initialize_weights,
     load_inference_checkpoint,
     save_inference_checkpoint,
+    track_persistent_inactivity,
     xavier_uniform_init,
     zeros_init,
 )
@@ -415,3 +417,37 @@ def test_synthetic_xor_nonlinear_regression_pytorch_and_multitask_checkpoints(tm
     tp1, rp1 = mt_reloaded.predict(X_pt)
     np.testing.assert_allclose(tp0, tp1, atol=0.0, rtol=0.0)
     np.testing.assert_allclose(rp0, rp1, atol=0.0, rtol=0.0)
+
+
+def test_activation_diagnostics_distinguishes_zero_vs_inactive_neurons() -> None:
+    lin = Linear(2, 2, bias=True, seed=1)
+    lin.weight._apply_optimizer_update(np.array([[1.0, 0.0], [0.0, 1.0]]))
+    assert lin.bias is not None
+    lin.bias._apply_optimizer_update(np.array([0.0, 0.0]))
+    net = Sequential(lin, ReLU())
+
+    # Each neuron fires on one sample, is zero on the other -> zero_activation=0.5, inactive_neuron=0.0
+    X_alt = np.array([[1.0, -1.0], [-1.0, 2.0]])
+    d_alt = compute_activation_diagnostics(net, X_alt, return_inactive_masks=True)
+    relu_alt = d_alt["layers"][1]
+    assert relu_alt["zero_activation_fraction"] == pytest.approx(0.5)
+    assert relu_alt["inactive_neuron_fraction"] == pytest.approx(0.0)
+    assert relu_alt["inactive_neuron_count"] == 0
+    assert "does not prove permanent neuron death" in relu_alt["sample_inactivity_note"]
+
+    # Unit 1 is negative on ALL samples -> zero_activation=0.5, inactive_neuron=0.5 (1/2)
+    X_dead1 = np.array([[1.0, -1.0], [2.0, -2.0]])
+    d_dead1 = compute_activation_diagnostics(net, X_dead1, return_inactive_masks=True)
+    relu_d1 = d_dead1["layers"][1]
+    assert relu_d1["zero_activation_fraction"] == pytest.approx(0.5)
+    assert relu_d1["inactive_neuron_fraction"] == pytest.approx(0.5)
+    assert relu_d1["inactive_neuron_count"] == 1
+
+    # Multi-epoch persistent inactivity intersection across masks
+    pers = track_persistent_inactivity([d_alt["inactive_masks"][1], d_dead1["inactive_masks"][1]])
+    assert pers["persistent_inactive_neuron_count"] == 0
+    assert pers["persistent_inactive_neuron_fraction"] == pytest.approx(0.0)
+
+    pers2 = track_persistent_inactivity([d_dead1["inactive_masks"][1], d_dead1["inactive_masks"][1]])
+    assert pers2["persistent_inactive_neuron_count"] == 1
+    assert pers2["persistent_inactive_neuron_fraction"] == pytest.approx(0.5)

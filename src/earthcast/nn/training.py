@@ -85,45 +85,88 @@ def compute_parameter_norm(model: Module) -> float:
     return float(np.sqrt(sq_sum))
 
 
+def track_persistent_inactivity(
+    epoch_inactive_masks: Sequence[np.ndarray],
+) -> dict[str, Any]:
+    """Summarize neurons that remained zero-output across every recorded epoch sample."""
+    if not epoch_inactive_masks:
+        raise ValueError("epoch_inactive_masks must contain at least one epoch mask.")
+    masks = [np.asarray(m, dtype=bool).reshape(-1) for m in epoch_inactive_masks]
+    n_units = masks[0].size
+    if n_units == 0 or any(m.size != n_units for m in masks):
+        raise ValueError("All epoch inactive masks must be non-empty and match in neuron count.")
+    persistent_mask = np.logical_and.reduce(masks)
+    return {
+        "n_epochs_tracked": len(masks),
+        "total_neurons": int(n_units),
+        "persistent_inactive_neuron_count": int(np.sum(persistent_mask)),
+        "persistent_inactive_neuron_fraction": float(np.mean(persistent_mask)),
+        "note": "Persistent inactivity across finite diagnostic samples does not prove permanent neuron death.",
+    }
+
+
 def compute_activation_diagnostics(
-    model: Sequential,
+    model: Module,
     X_sample: np.ndarray,
     *,
     saturation_eps: float = 1e-3,
+    return_inactive_masks: bool = False,
 ) -> dict[str, Any]:
-    """Inspect intermediate activation distributions, dead-ReLU fractions, and saturation under ``no_grad()``."""
+    """Inspect intermediate activation distributions, zero/inactive ReLU fractions, and saturation under ``no_grad()``."""
+    X_arr = np.asarray(X_sample, dtype=np.float64)
+    if X_arr.ndim != 2 or X_arr.shape[0] == 0 or not np.isfinite(X_arr).all():
+        raise ValueError("X_sample must be a non-empty, finite 2D array.")
     was_training = model.training
     model.eval()
     layer_stats: list[dict[str, Any]] = []
-    with no_grad():
-        cur: Any = Tensor(np.asarray(X_sample, dtype=np.float64), requires_grad=False)
-        for idx, layer in enumerate(model):
-            cur = layer(cur)
-            arr = cur.numpy()
-            entry: dict[str, Any] = {
-                "layer_index": idx,
-                "layer_type": type(layer).__name__,
-                "shape": list(arr.shape),
-                "mean": float(np.mean(arr)),
-                "std": float(np.std(arr)),
-                "min": float(np.min(arr)),
-                "max": float(np.max(arr)),
-                "dead_relu_fraction": None,
-                "saturated_fraction": None,
-                "saturation_threshold_eps": float(saturation_eps),
-            }
-            lname = type(layer).__name__
-            if lname == "ReLU":
-                entry["dead_relu_fraction"] = float(np.mean(arr == 0.0))
-            elif lname == "Tanh":
-                entry["saturated_fraction"] = float(np.mean(np.abs(arr) >= (1.0 - saturation_eps)))
-            elif lname == "Sigmoid":
-                entry["saturated_fraction"] = float(
-                    np.mean((arr <= saturation_eps) | (arr >= (1.0 - saturation_eps)))
-                )
-            layer_stats.append(entry)
-    model.train(was_training)
-    return {"n_samples": int(len(X_sample)), "layers": layer_stats}
+    inactive_masks: dict[int, np.ndarray] = {}
+    layers_iter: Sequence[Module] = list(model) if hasattr(model, "__iter__") else [model]
+    try:
+        with no_grad():
+            cur: Any = Tensor(X_arr, requires_grad=False)
+            for idx, layer in enumerate(layers_iter):
+                cur = layer(cur)
+                arr = cur.numpy()
+                entry: dict[str, Any] = {
+                    "layer_index": idx,
+                    "layer_type": type(layer).__name__,
+                    "shape": list(arr.shape),
+                    "mean": float(np.mean(arr)),
+                    "std": float(np.std(arr)),
+                    "min": float(np.min(arr)),
+                    "max": float(np.max(arr)),
+                    "zero_activation_fraction": None,
+                    "inactive_neuron_fraction": None,
+                    "inactive_neuron_count": None,
+                    "total_neurons": int(arr.shape[-1]) if arr.ndim >= 2 else int(arr.size),
+                    "saturated_fraction": None,
+                    "saturation_threshold_eps": float(saturation_eps),
+                }
+                lname = type(layer).__name__
+                if lname in ("ReLU", "LeakyReLU"):
+                    zero_mask = arr == 0.0
+                    entry["zero_activation_fraction"] = float(np.mean(zero_mask))
+                    sample_axes = tuple(range(arr.ndim - 1)) if arr.ndim >= 2 else ()
+                    unit_inactive = np.all(zero_mask, axis=sample_axes) if sample_axes else zero_mask
+                    entry["inactive_neuron_count"] = int(np.sum(unit_inactive))
+                    entry["inactive_neuron_fraction"] = float(np.mean(unit_inactive))
+                    entry["sample_inactivity_note"] = (
+                        "Inactivity across this finite diagnostic sample does not prove permanent neuron death."
+                    )
+                    inactive_masks[idx] = unit_inactive
+                elif lname == "Tanh":
+                    entry["saturated_fraction"] = float(np.mean(np.abs(arr) >= (1.0 - saturation_eps)))
+                elif lname == "Sigmoid":
+                    entry["saturated_fraction"] = float(
+                        np.mean((arr <= saturation_eps) | (arr >= (1.0 - saturation_eps)))
+                    )
+                layer_stats.append(entry)
+    finally:
+        model.train(was_training)
+    out: dict[str, Any] = {"n_samples": int(len(X_arr)), "layers": layer_stats}
+    if return_inactive_masks:
+        out["inactive_masks"] = inactive_masks
+    return out
 
 
 def predict_batched(

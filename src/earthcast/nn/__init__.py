@@ -39,6 +39,7 @@ from earthcast.nn.training import (
     compute_parameter_norm,
     compute_total_gradient_norm,
     predict_batched,
+    track_persistent_inactivity,
 )
 
 __all__ = [
@@ -72,6 +73,7 @@ __all__ = [
     "predict_batched",
     "save_inference_checkpoint",
     "save_training_checkpoint",
+    "track_persistent_inactivity",
     "xavier_normal_init",
     "xavier_uniform_init",
     "zeros_init",

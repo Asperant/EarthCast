@@ -13,7 +13,10 @@
         "std": 1.5610343600997838,
         "min": -8.547054740434495,
         "max": 7.894976637241071,
-        "dead_relu_fraction": null,
+        "zero_activation_fraction": null,
+        "inactive_neuron_fraction": null,
+        "inactive_neuron_count": null,
+        "total_neurons": 64,
         "saturated_fraction": null,
         "saturation_threshold_eps": 0.001
       },
@@ -28,9 +31,13 @@
         "std": 0.9347864038096575,
         "min": 0.0,
         "max": 7.894976637241071,
-        "dead_relu_fraction": 0.5015869140625,
+        "zero_activation_fraction": 0.5015869140625,
+        "inactive_neuron_fraction": 0.078125,
+        "inactive_neuron_count": 5,
+        "total_neurons": 64,
         "saturated_fraction": null,
-        "saturation_threshold_eps": 0.001
+        "saturation_threshold_eps": 0.001,
+        "sample_inactivity_note": "Inactivity across this finite diagnostic sample does not prove permanent neuron death."
       },
       {
         "layer_index": 2,
@@ -43,7 +50,10 @@
         "std": 1.9203871102101755,
         "min": -6.675072978919772,
         "max": 10.332311912965755,
-        "dead_relu_fraction": null,
+        "zero_activation_fraction": null,
+        "inactive_neuron_fraction": null,
+        "inactive_neuron_count": null,
+        "total_neurons": 32,
         "saturated_fraction": null,
         "saturation_threshold_eps": 0.001
       },
@@ -58,9 +68,13 @@
         "std": 1.0306967793732993,
         "min": 0.0,
         "max": 10.332311912965755,
-        "dead_relu_fraction": 0.6419677734375,
+        "zero_activation_fraction": 0.6419677734375,
+        "inactive_neuron_fraction": 0.28125,
+        "inactive_neuron_count": 9,
+        "total_neurons": 32,
         "saturated_fraction": null,
-        "saturation_threshold_eps": 0.001
+        "saturation_threshold_eps": 0.001,
+        "sample_inactivity_note": "Inactivity across this finite diagnostic sample does not prove permanent neuron death."
       },
       {
         "layer_index": 4,
@@ -73,7 +87,10 @@
         "std": 0.45055274655335875,
         "min": -1.7241028872234838,
         "max": -0.08877053040579586,
-        "dead_relu_fraction": null,
+        "zero_activation_fraction": null,
+        "inactive_neuron_fraction": null,
+        "inactive_neuron_count": null,
+        "total_neurons": 1,
         "saturated_fraction": null,
         "saturation_threshold_eps": 0.001
       }
@@ -93,7 +110,10 @@
         "std": 2.3209081984854394,
         "min": -9.636066340360458,
         "max": 8.56509923196532,
-        "dead_relu_fraction": null,
+        "zero_activation_fraction": null,
+        "inactive_neuron_fraction": null,
+        "inactive_neuron_count": null,
+        "total_neurons": 64,
         "saturated_fraction": null,
         "saturation_threshold_eps": 0.001
       },
@@ -108,9 +128,13 @@
         "std": 1.4229261909318907,
         "min": 0.0,
         "max": 8.56509923196532,
-        "dead_relu_fraction": 0.4576416015625,
+        "zero_activation_fraction": 0.4576416015625,
+        "inactive_neuron_fraction": 0.046875,
+        "inactive_neuron_count": 3,
+        "total_neurons": 64,
         "saturated_fraction": null,
-        "saturation_threshold_eps": 0.001
+        "saturation_threshold_eps": 0.001,
+        "sample_inactivity_note": "Inactivity across this finite diagnostic sample does not prove permanent neuron death."
       },
       {
         "layer_index": 2,
@@ -123,7 +147,10 @@
         "std": 2.8178286806600354,
         "min": -9.221490175069393,
         "max": 10.043794629699043,
-        "dead_relu_fraction": null,
+        "zero_activation_fraction": null,
+        "inactive_neuron_fraction": null,
+        "inactive_neuron_count": null,
+        "total_neurons": 32,
         "saturated_fraction": null,
         "saturation_threshold_eps": 0.001
       },
@@ -138,9 +165,13 @@
         "std": 1.6261740003540852,
         "min": 0.0,
         "max": 10.043794629699043,
-        "dead_relu_fraction": 0.529296875,
+        "zero_activation_fraction": 0.529296875,
+        "inactive_neuron_fraction": 0.125,
+        "inactive_neuron_count": 4,
+        "total_neurons": 32,
         "saturated_fraction": null,
-        "saturation_threshold_eps": 0.001
+        "saturation_threshold_eps": 0.001,
+        "sample_inactivity_note": "Inactivity across this finite diagnostic sample does not prove permanent neuron death."
       },
       {
         "layer_index": 4,
@@ -153,7 +184,10 @@
         "std": 4.1527594890397035,
         "min": -7.4706579652726814,
         "max": 11.49699840054011,
-        "dead_relu_fraction": null,
+        "zero_activation_fraction": null,
+        "inactive_neuron_fraction": null,
+        "inactive_neuron_count": null,
+        "total_neurons": 1,
         "saturated_fraction": null,
         "saturation_threshold_eps": 0.001
       }
@@ -174,5 +208,6 @@
     "2.bias": 0.025544385985221938,
     "4.weight": 0.22444987601241642,
     "4.bias": 0.0016468316400950174
-  }
+  },
+  "diagnostic_terminology_provenance": "Recomputed on 2023 dev sample (n=256) from original Task 09 checkpoints to separate zero_activation_fraction from sample-level inactive_neuron_fraction."
 }

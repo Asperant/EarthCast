@@ -224,17 +224,27 @@ def generate_task09_figures(
         x_d = np.arange(len(layers_diag))
         means = [l["mean"] for l in layers_diag]
         stds = [l["std"] for l in layers_diag]
-        dead = [l["dead_relu_fraction"] if l["dead_relu_fraction"] is not None else (l["saturated_fraction"] or 0.0) for l in layers_diag]
+        zero_frac = [
+            l.get("zero_activation_fraction")
+            if l.get("zero_activation_fraction") is not None
+            else (l.get("saturated_fraction") or 0.0)
+            for l in layers_diag
+        ]
+        inact_frac = [l.get("inactive_neuron_fraction") for l in layers_diag]
         ax.bar(x_d - 0.18, means, width=0.35, color=COLORS["blue"], label="Mean Activation")
         ax.bar(x_d + 0.18, stds, width=0.35, color=COLORS["teal"], label="Activation Std")
         ax2_twin = ax.twinx()
-        ax2_twin.plot(x_d, dead, marker="o", color=COLORS["orange"], linewidth=2.0, label="Dead ReLU / Saturated Frac")
-        ax2_twin.set_ylabel("Dead / Saturated Fraction", color=COLORS["orange"])
-        ax2_twin.set_ylim(0, max(0.5, max(dead) * 1.32))
+        ax2_twin.plot(x_d, zero_frac, marker="o", color=COLORS["orange"], linewidth=2.0, label="Zero Activation / Saturated Frac")
+        if any(v is not None for v in inact_frac):
+            clean_inact = [0.0 if v is None else float(v) for v in inact_frac]
+            ax2_twin.plot(x_d, clean_inact, marker="s", linestyle="--", color=COLORS["red"], linewidth=1.8, label="Sample-Inactive Neuron Frac")
+        ax2_twin.set_ylabel("Zero / Inactive / Saturated Frac", color=COLORS["orange"])
+        top_twin = max(zero_frac + [0.0 if v is None else float(v) for v in inact_frac])
+        ax2_twin.set_ylim(0, max(0.5, top_twin * 1.35))
         y_hi = max(max(means), max(stds))
         y_lo = min(0.0, min(means))
         span = max(1e-6, y_hi - y_lo)
-        ax.set_ylim(y_lo - 0.03 * span, y_hi + 0.28 * span)
+        ax.set_ylim(y_lo - 0.03 * span, y_hi + 0.30 * span)
         ax.set_xticks(x_d, labels_d, fontsize=8.8)
         ax.set_ylabel("Activation Mean / Std")
         ax.set_title("Hidden Layer Activation Statistics (Selected Temp MLP, Dev 2023)")
