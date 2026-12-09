@@ -29,6 +29,8 @@ from earthcast.nn.initialization import (
 )
 from earthcast.nn.layers import Linear
 from earthcast.nn.module import Module
+from earthcast.nn.dropout import Dropout
+from earthcast.nn.normalization import BatchNorm1d, LayerNorm
 from earthcast.nn.parameter import Parameter
 from earthcast.nn.sequential import Sequential
 from earthcast.nn.training import (
@@ -43,8 +45,11 @@ from earthcast.nn.training import (
 )
 
 __all__ = [
+    "BatchNorm1d",
+    "Dropout",
     "INITIALIZATION_METHODS",
     "Identity",
+    "LayerNorm",
     "LeakyReLU",
     "Linear",
     "Module",
