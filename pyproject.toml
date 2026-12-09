@@ -43,6 +43,7 @@ earthcast-train-classification = "earthcast.classification_experiments:main"
 earthcast-train-unsupervised = "earthcast.unsupervised_experiments:main"
 earthcast-train-ensembles = "earthcast.ensemble_experiments:main"
 earthcast-verify-autodiff = "earthcast.autodiff_experiments:main"
+earthcast-train-mlp = "earthcast.neural_experiments:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
