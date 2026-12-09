@@ -451,3 +451,60 @@ def test_activation_diagnostics_distinguishes_zero_vs_inactive_neurons() -> None
     pers2 = track_persistent_inactivity([d_dead1["inactive_masks"][1], d_dead1["inactive_masks"][1]])
     assert pers2["persistent_inactive_neuron_count"] == 1
     assert pers2["persistent_inactive_neuron_fraction"] == pytest.approx(0.5)
+
+
+def test_trainer_stop_conditions_distinction() -> None:
+    rng = np.random.default_rng(11)
+    X_tr = rng.normal(size=(16, 2))
+    y_tr = 3.0 * X_tr[:, 0] - 2.0 * X_tr[:, 1]
+    X_dev = rng.normal(size=(8, 2))
+    y_dev = 3.0 * X_dev[:, 0] - 2.0 * X_dev[:, 1]
+
+    # 1. Completing max_epochs without loss_tol -> completed_budget=True, converged=False
+    net_b = build_mlp_backbone(2, (), 1, seed=42)
+    res_budget = Trainer(
+        net_b, Adam(0.01), lambda p, t: half_mse_loss(p.reshape(-1), t),
+        batch_size=None, max_epochs=2, patience=None, seed=42,
+    ).fit(X_tr, y_tr)
+    assert res_budget["status"] == "completed_budget"
+    assert res_budget["stop_reason"] == "max_epochs_reached"
+    assert res_budget["completed_budget"] is True
+    assert res_budget["training_completed"] is True
+    assert res_budget["converged"] is False
+    assert res_budget["early_stopped"] is False
+    assert res_budget["diverged"] is False
+
+    # 2. Early stopping -> early_stopped=True, converged=False
+    net_e = build_mlp_backbone(2, (8,), 1, seed=42)
+    res_es = Trainer(
+        net_e, Adam(1e-7), lambda p, t: half_mse_loss(p.reshape(-1), t),
+        batch_size=None, max_epochs=10, patience=1, min_delta=1.0, seed=42,
+    ).fit(X_tr, y_tr, X_dev=X_dev, y_dev=y_dev)
+    assert res_es["status"] == "early_stopped"
+    assert res_es["stop_reason"] == "early_stopping"
+    assert res_es["early_stopped"] is True
+    assert res_es["training_completed"] is True
+    assert res_es["converged"] is False
+    assert res_es["completed_budget"] is False
+
+    # 3. Explicit convergence criterion (loss_tol) -> converged=True
+    net_c = build_mlp_backbone(2, (), 1, seed=42)
+    res_conv = Trainer(
+        net_c, GradientDescent(1e-8), lambda p, t: half_mse_loss(p.reshape(-1), t),
+        batch_size=None, max_epochs=10, patience=None, loss_tol=1e-2, seed=42,
+    ).fit(X_tr, y_tr)
+    assert res_conv["status"] == "converged"
+    assert res_conv["stop_reason"] == "converged_loss_tolerance"
+    assert res_conv["converged"] is True
+    assert res_conv["training_completed"] is True
+
+    # 4. Numerical divergence -> diverged=True, training_completed=False
+    net_d = build_mlp_backbone(2, (8,), 1, seed=42)
+    res_div = Trainer(
+        net_d, GradientDescent(50.0), lambda p, t: half_mse_loss(p.reshape(-1), t),
+        batch_size=None, max_epochs=5, patience=None, seed=42,
+    ).fit(X_tr, y_tr)
+    assert res_div["status"] == "diverged"
+    assert res_div["diverged"] is True
+    assert res_div["converged"] is False
+    assert res_div["training_completed"] is False

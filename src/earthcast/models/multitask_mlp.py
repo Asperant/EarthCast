@@ -250,85 +250,109 @@ class MultiTaskMLP:
         best_state: dict[str, np.ndarray] | None = None
         epochs_no_imp = 0
         diverged = False
+        interrupted = False
         stop_reason = "max_epochs_reached"
         t0 = time.perf_counter()
 
-        for epoch in range(1, self.max_epochs + 1):
-            self.network_.train(True)
-            batches = (
-                (np.arange(n, dtype=np.int64),)
-                if is_full
-                else iter_batches(n, int(self.batch_size), shuffle=True, rng=rng)
-            )
-            sh_gnorms, tot_gnorms = [], []
-            for idx in batches:
-                self.network_.zero_grad()
-                t_out, r_out = self.network_(Tensor(X_tr[idx], requires_grad=False))
-                l_temp = half_mse_loss(t_out, yt_tr_scaled[idx])
-                l_rain = binary_cross_entropy_with_logits(r_out, yr_tr_f[idx])
-                total = self.lambda_temp * l_temp + self.lambda_rain * l_rain
-                if self.l2_lambda > 0.0:
-                    total = total + l2_regularization(_weight_tensors(self.network_), self.l2_lambda)
-                if not np.isfinite(total.item()):
-                    diverged = True
-                    stop_reason = "diverged_loss"
-                    break
-                total.backward()
-                sh_gnorms.append(self.network_.shared_gradient_norm())
-                tot_gnorms.append(compute_total_gradient_norm(self.network_))
-                optimizer_step(self.network_.parameters(), self.optimizer)
-
-            if diverged:
-                break
-
-            tr_ev = self._eval_split(X_tr, yt_tr_scaled, yr_tr_f)
-            history["epoch"].append(epoch)
-            history["train_total_loss"].append(tr_ev["total_loss"])
-            history["train_temp_loss"].append(tr_ev["temp_loss"])
-            history["train_rain_loss"].append(tr_ev["rain_loss"])
-            history["shared_grad_norm"].append(float(np.mean(sh_gnorms)) if sh_gnorms else 0.0)
-            history["total_grad_norm"].append(float(np.mean(tot_gnorms)) if tot_gnorms else 0.0)
-            history["param_norm"].append(compute_parameter_norm(self.network_))
-
-            if has_dev:
-                assert X_dev is not None and yt_dev_scaled is not None and yr_dev_f is not None
-                assert yt_dev_raw is not None and yr_dev_int is not None
-                dv_ev = self._eval_split(X_dev, yt_dev_scaled, yr_dev_f)
-                dev_t_pred = self.temp_scaler_.inverse_transform(dv_ev["temp_pred_scaled"])
-                dev_r_prob = stable_sigmoid(dv_ev["rain_logits"])
-                dev_rmse = float(root_mean_squared_error(yt_dev_raw, dev_t_pred))
-                dev_ap = float(average_precision_score(yr_dev_int, dev_r_prob))
-
-                history["dev_total_loss"].append(dv_ev["total_loss"])
-                history["dev_temp_loss"].append(dv_ev["temp_loss"])
-                history["dev_rain_loss"].append(dv_ev["rain_loss"])
-                history["dev_temp_rmse"].append(dev_rmse)
-                history["dev_rain_ap"].append(dev_ap)
-
-                if best_dev_loss is None or dv_ev["total_loss"] < (best_dev_loss - self.min_delta):
-                    best_dev_loss = float(dv_ev["total_loss"])
-                    best_epoch = epoch
-                    best_state = self.network_.state_dict()
-                    epochs_no_imp = 0
-                else:
-                    epochs_no_imp += 1
-                    if self.patience is not None and epochs_no_imp >= self.patience:
-                        stop_reason = "early_stopping"
+        try:
+            for epoch in range(1, self.max_epochs + 1):
+                self.network_.train(True)
+                batches = (
+                    (np.arange(n, dtype=np.int64),)
+                    if is_full
+                    else iter_batches(n, int(self.batch_size), shuffle=True, rng=rng)
+                )
+                sh_gnorms, tot_gnorms = [], []
+                for idx in batches:
+                    self.network_.zero_grad()
+                    t_out, r_out = self.network_(Tensor(X_tr[idx], requires_grad=False))
+                    l_temp = half_mse_loss(t_out, yt_tr_scaled[idx])
+                    l_rain = binary_cross_entropy_with_logits(r_out, yr_tr_f[idx])
+                    total = self.lambda_temp * l_temp + self.lambda_rain * l_rain
+                    if self.l2_lambda > 0.0:
+                        total = total + l2_regularization(_weight_tensors(self.network_), self.l2_lambda)
+                    if not np.isfinite(total.item()):
+                        diverged = True
+                        stop_reason = "diverged_loss"
                         break
-            else:
-                history["dev_total_loss"].append(None)
-                history["dev_temp_loss"].append(None)
-                history["dev_rain_loss"].append(None)
-                history["dev_temp_rmse"].append(None)
-                history["dev_rain_ap"].append(None)
+                    total.backward()
+                    sh_gnorms.append(self.network_.shared_gradient_norm())
+                    tot_gnorms.append(compute_total_gradient_norm(self.network_))
+                    try:
+                        optimizer_step(self.network_.parameters(), self.optimizer)
+                    except ValueError:
+                        diverged = True
+                        stop_reason = "diverged_parameter_overflow"
+                        break
 
-        if best_state is not None and not diverged:
+                if diverged:
+                    break
+
+                tr_ev = self._eval_split(X_tr, yt_tr_scaled, yr_tr_f)
+                history["epoch"].append(epoch)
+                history["train_total_loss"].append(tr_ev["total_loss"])
+                history["train_temp_loss"].append(tr_ev["temp_loss"])
+                history["train_rain_loss"].append(tr_ev["rain_loss"])
+                history["shared_grad_norm"].append(float(np.mean(sh_gnorms)) if sh_gnorms else 0.0)
+                history["total_grad_norm"].append(float(np.mean(tot_gnorms)) if tot_gnorms else 0.0)
+                history["param_norm"].append(compute_parameter_norm(self.network_))
+
+                if has_dev:
+                    assert X_dev is not None and yt_dev_scaled is not None and yr_dev_f is not None
+                    assert yt_dev_raw is not None and yr_dev_int is not None
+                    dv_ev = self._eval_split(X_dev, yt_dev_scaled, yr_dev_f)
+                    dev_t_pred = self.temp_scaler_.inverse_transform(dv_ev["temp_pred_scaled"])
+                    dev_r_prob = stable_sigmoid(dv_ev["rain_logits"])
+                    dev_rmse = float(root_mean_squared_error(yt_dev_raw, dev_t_pred))
+                    dev_ap = float(average_precision_score(yr_dev_int, dev_r_prob))
+
+                    history["dev_total_loss"].append(dv_ev["total_loss"])
+                    history["dev_temp_loss"].append(dv_ev["temp_loss"])
+                    history["dev_rain_loss"].append(dv_ev["rain_loss"])
+                    history["dev_temp_rmse"].append(dev_rmse)
+                    history["dev_rain_ap"].append(dev_ap)
+
+                    if best_dev_loss is None or dv_ev["total_loss"] < (best_dev_loss - self.min_delta):
+                        best_dev_loss = float(dv_ev["total_loss"])
+                        best_epoch = epoch
+                        best_state = self.network_.state_dict()
+                        epochs_no_imp = 0
+                    else:
+                        epochs_no_imp += 1
+                        if self.patience is not None and epochs_no_imp >= self.patience:
+                            stop_reason = "early_stopping"
+                            break
+                else:
+                    history["dev_total_loss"].append(None)
+                    history["dev_temp_loss"].append(None)
+                    history["dev_rain_loss"].append(None)
+                    history["dev_temp_rmse"].append(None)
+                    history["dev_rain_ap"].append(None)
+        except KeyboardInterrupt:
+            interrupted = True
+            stop_reason = "interrupted"
+
+        if best_state is not None and not diverged and not interrupted:
             self.network_.load_state_dict(best_state, strict=True)
         self.network_.eval()
 
+        if diverged:
+            status = "diverged"
+        elif interrupted:
+            status = "interrupted"
+        elif stop_reason == "early_stopping":
+            status = "early_stopped"
+        else:
+            status = "completed_budget"
+
         self.fit_summary_ = {
-            "converged": not diverged,
+            "status": status,
+            "training_completed": (not diverged) and (not interrupted),
+            "completed_budget": stop_reason == "max_epochs_reached",
+            "early_stopped": stop_reason == "early_stopping",
+            "converged": False,
             "diverged": diverged,
+            "interrupted": interrupted,
             "stop_reason": stop_reason,
             "epochs_completed": len(history["epoch"]),
             "best_epoch": int(best_epoch),

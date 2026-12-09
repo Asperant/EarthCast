@@ -986,6 +986,7 @@ def run_neural_experiments(
                 "param_count": model.parameter_count(),
                 "best_epoch": model.fit_summary_["best_epoch"],
                 "epochs_completed": model.fit_summary_["epochs_completed"],
+                "training_completed": model.fit_summary_["training_completed"],
                 "converged": model.fit_summary_["converged"],
                 "stop_reason": model.fit_summary_["stop_reason"],
                 "dev_2023_primary": dev_rmse,
@@ -1033,6 +1034,7 @@ def run_neural_experiments(
                 "param_count": model.parameter_count(),
                 "best_epoch": model.fit_summary_["best_epoch"],
                 "epochs_completed": model.fit_summary_["epochs_completed"],
+                "training_completed": model.fit_summary_["training_completed"],
                 "converged": model.fit_summary_["converged"],
                 "stop_reason": model.fit_summary_["stop_reason"],
                 "dev_2023_primary": dev_ap,
@@ -1070,11 +1072,11 @@ def run_neural_experiments(
 
     # Strict 2023-only model selection
     best_reg_id = min(
-        [r for r in search_rows if r["task"] == "regression" and r["converged"]],
+        [r for r in search_rows if r["task"] == "regression" and r["training_completed"]],
         key=lambda r: r["dev_2023_primary"],
     )["config_id"]
     best_cls_id = max(
-        [r for r in search_rows if r["task"] == "classification" and r["converged"]],
+        [r for r in search_rows if r["task"] == "classification" and r["training_completed"]],
         key=lambda r: r["dev_2023_primary"],
     )["config_id"]
     best_mt_id = min(

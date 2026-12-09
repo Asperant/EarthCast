@@ -210,6 +210,7 @@ class Trainer:
         monitor_mode: str = "min",
         max_grad_norm: float | None = None,
         divergence_threshold: float = 1e9,
+        loss_tol: float | None = None,
     ) -> None:
         if monitor_mode not in ("min", "max"):
             raise ValueError(f"monitor_mode must be 'min' or 'max'; got {monitor_mode!r}.")
@@ -221,6 +222,8 @@ class Trainer:
             raise ValueError(f"patience must be >= 1 or None; got {patience}.")
         if max_grad_norm is not None and (not np.isfinite(max_grad_norm) or max_grad_norm <= 0.0):
             raise ValueError(f"max_grad_norm must be positive and finite; got {max_grad_norm!r}.")
+        if loss_tol is not None and (not np.isfinite(loss_tol) or loss_tol < 0.0):
+            raise ValueError(f"loss_tol must be non-negative and finite; got {loss_tol!r}.")
 
         self.model = model
         self.optimizer = optimizer
@@ -233,6 +236,7 @@ class Trainer:
         self.monitor_mode = monitor_mode
         self.max_grad_norm = max_grad_norm
         self.divergence_threshold = float(divergence_threshold)
+        self.loss_tol = float(loss_tol) if loss_tol is not None else None
 
     def _compute_loss(
         self,
@@ -339,122 +343,154 @@ class Trainer:
 
         is_full_batch = self.batch_size is None or self.batch_size >= n_samples
         diverged = False
+        interrupted = False
         stop_reason = "max_epochs_reached"
+        prev_train_loss: float | None = history["train_loss"][-1] if history["train_loss"] else None
         t_fit_start = time.perf_counter()
 
-        for epoch in range(start_epoch, self.max_epochs + 1):
-            t_ep = time.perf_counter()
-            self.model.train(True)
-            batches = (
-                (np.arange(n_samples, dtype=np.int64),)
-                if is_full_batch
-                else iter_batches(n_samples, int(self.batch_size), shuffle=True, rng=rng)
-            )
-            epoch_grad_norms: list[float] = []
-
-            for idx in batches:
-                self.model.zero_grad()
-                xb = Tensor(X_tr[idx], requires_grad=False)
-                yb = y_tr[idx]
-                sw_b = sample_weights[idx] if sample_weights is not None else None
-                preds = self.model(xb)
-                loss = self._compute_loss(preds, yb, sw_b)
-                loss_val = loss.item()
-                if not np.isfinite(loss_val) or loss_val > self.divergence_threshold:
-                    diverged = True
-                    stop_reason = "diverged_loss"
-                    break
-
-                try:
-                    loss.backward()
-                except ValueError:
-                    diverged = True
-                    stop_reason = "diverged_nonfinite_gradient"
-                    break
-
-                gnorm = compute_total_gradient_norm(self.model)
-                if not np.isfinite(gnorm):
-                    diverged = True
-                    stop_reason = "diverged_nonfinite_gradient"
-                    break
-                if self.max_grad_norm is not None and gnorm > self.max_grad_norm:
-                    scale = self.max_grad_norm / (gnorm + 1e-12)
-                    for param in self.model.parameters():
-                        if param.grad is not None:
-                            param.grad = param.grad * scale
-                    gnorm = float(self.max_grad_norm)
-
-                epoch_grad_norms.append(gnorm)
-                try:
-                    optimizer_step(self.model.parameters(), self.optimizer)
-                except ValueError:
-                    diverged = True
-                    stop_reason = "diverged_parameter_overflow"
-                    break
-
-            if diverged:
-                break
-
-            train_loss_ep, _ = self.evaluate_dataset(X_tr, y_tr, sample_weights=sample_weights)
-            pnorm_ep = compute_parameter_norm(self.model)
-            mean_gnorm_ep = float(np.mean(epoch_grad_norms)) if epoch_grad_norms else 0.0
-
-            dev_loss_ep: float | None = None
-            dev_metric_ep: float | None = None
-            if X_dev is not None and y_dev is not None:
-                dev_loss_ep, dev_preds = self.evaluate_dataset(
-                    X_dev, y_dev, sample_weights=dev_sample_weights
+        try:
+            for epoch in range(start_epoch, self.max_epochs + 1):
+                t_ep = time.perf_counter()
+                self.model.train(True)
+                batches = (
+                    (np.arange(n_samples, dtype=np.int64),)
+                    if is_full_batch
+                    else iter_batches(n_samples, int(self.batch_size), shuffle=True, rng=rng)
                 )
-                monitored = (
-                    float(eval_metric_fn(np.asarray(y_dev), dev_preds))
-                    if eval_metric_fn is not None
-                    else float(dev_loss_ep)
-                )
-                dev_metric_ep = monitored
-                if self._is_improved(monitored, best_metric):
-                    best_metric = monitored
-                    best_epoch = epoch
-                    best_state = self.model.state_dict()
-                    epochs_no_imp = 0
-                else:
-                    epochs_no_imp += 1
+                epoch_grad_norms: list[float] = []
 
-            history["epoch"].append(int(epoch))
-            history["train_loss"].append(float(train_loss_ep))
-            history["dev_loss"].append(dev_loss_ep)
-            history["dev_metric"].append(dev_metric_ep)
-            history["grad_norm"].append(mean_gnorm_ep)
-            history["param_norm"].append(pnorm_ep)
-            history["epoch_duration_sec"].append(float(time.perf_counter() - t_ep))
+                for idx in batches:
+                    self.model.zero_grad()
+                    xb = Tensor(X_tr[idx], requires_grad=False)
+                    yb = y_tr[idx]
+                    sw_b = sample_weights[idx] if sample_weights is not None else None
+                    preds = self.model(xb)
+                    loss = self._compute_loss(preds, yb, sw_b)
+                    loss_val = loss.item()
+                    if not np.isfinite(loss_val) or loss_val > self.divergence_threshold:
+                        diverged = True
+                        stop_reason = "diverged_loss"
+                        break
 
-            if save_checkpoint_path is not None:
-                save_training_checkpoint(
-                    save_checkpoint_path,
-                    model=self.model,
-                    optimizer=self.optimizer,
-                    rng=rng,
-                    epoch=epoch,
-                    best_epoch=best_epoch,
-                    best_metric=best_metric,
-                    epochs_without_improvement=epochs_no_imp,
-                    best_state_dict=best_state,
-                    training_history=history,
-                    architecture=architecture or {"model": type(self.model).__name__},
-                    feature_ordering=feature_ordering,
-                    seed=self.seed,
-                )
+                    try:
+                        loss.backward()
+                    except ValueError:
+                        diverged = True
+                        stop_reason = "diverged_nonfinite_gradient"
+                        break
 
-            if self.patience is not None and X_dev is not None and epochs_no_imp >= self.patience:
-                stop_reason = "early_stopping"
-                break
+                    gnorm = compute_total_gradient_norm(self.model)
+                    if not np.isfinite(gnorm):
+                        diverged = True
+                        stop_reason = "diverged_nonfinite_gradient"
+                        break
+                    if self.max_grad_norm is not None and gnorm > self.max_grad_norm:
+                        scale = self.max_grad_norm / (gnorm + 1e-12)
+                        for param in self.model.parameters():
+                            if param.grad is not None:
+                                param.grad = param.grad * scale
+                        gnorm = float(self.max_grad_norm)
 
-        if best_state is not None and not diverged:
+                    epoch_grad_norms.append(gnorm)
+                    try:
+                        optimizer_step(self.model.parameters(), self.optimizer)
+                    except ValueError:
+                        diverged = True
+                        stop_reason = "diverged_parameter_overflow"
+                        break
+
+                if diverged:
+                    break
+
+                train_loss_ep, _ = self.evaluate_dataset(X_tr, y_tr, sample_weights=sample_weights)
+                pnorm_ep = compute_parameter_norm(self.model)
+                mean_gnorm_ep = float(np.mean(epoch_grad_norms)) if epoch_grad_norms else 0.0
+
+                dev_loss_ep: float | None = None
+                dev_metric_ep: float | None = None
+                if X_dev is not None and y_dev is not None:
+                    dev_loss_ep, dev_preds = self.evaluate_dataset(
+                        X_dev, y_dev, sample_weights=dev_sample_weights
+                    )
+                    monitored = (
+                        float(eval_metric_fn(np.asarray(y_dev), dev_preds))
+                        if eval_metric_fn is not None
+                        else float(dev_loss_ep)
+                    )
+                    dev_metric_ep = monitored
+                    if self._is_improved(monitored, best_metric):
+                        best_metric = monitored
+                        best_epoch = epoch
+                        best_state = self.model.state_dict()
+                        epochs_no_imp = 0
+                    else:
+                        epochs_no_imp += 1
+
+                history["epoch"].append(int(epoch))
+                history["train_loss"].append(float(train_loss_ep))
+                history["dev_loss"].append(dev_loss_ep)
+                history["dev_metric"].append(dev_metric_ep)
+                history["grad_norm"].append(mean_gnorm_ep)
+                history["param_norm"].append(pnorm_ep)
+                history["epoch_duration_sec"].append(float(time.perf_counter() - t_ep))
+
+                if save_checkpoint_path is not None:
+                    save_training_checkpoint(
+                        save_checkpoint_path,
+                        model=self.model,
+                        optimizer=self.optimizer,
+                        rng=rng,
+                        epoch=epoch,
+                        best_epoch=best_epoch,
+                        best_metric=best_metric,
+                        epochs_without_improvement=epochs_no_imp,
+                        best_state_dict=best_state,
+                        training_history=history,
+                        architecture=architecture or {"model": type(self.model).__name__},
+                        feature_ordering=feature_ordering,
+                        seed=self.seed,
+                    )
+
+                if (
+                    self.loss_tol is not None
+                    and prev_train_loss is not None
+                    and abs(prev_train_loss - float(train_loss_ep)) <= self.loss_tol
+                ):
+                    stop_reason = "converged_loss_tolerance"
+                    break
+                prev_train_loss = float(train_loss_ep)
+
+                if self.patience is not None and X_dev is not None and epochs_no_imp >= self.patience:
+                    stop_reason = "early_stopping"
+                    break
+        except KeyboardInterrupt:
+            interrupted = True
+            stop_reason = "interrupted"
+
+        if best_state is not None and not diverged and not interrupted:
             self.model.load_state_dict(best_state, strict=True)
 
         self.model.eval()
+        converged = stop_reason == "converged_loss_tolerance"
+        if diverged:
+            status = "diverged"
+        elif interrupted:
+            status = "interrupted"
+        elif converged:
+            status = "converged"
+        elif stop_reason == "early_stopping":
+            status = "early_stopped"
+        else:
+            status = "completed_budget"
+
         return {
-            "converged": not diverged,
+            "status": status,
+            "training_completed": (not diverged) and (not interrupted),
+            "completed_budget": stop_reason == "max_epochs_reached",
+            "early_stopped": stop_reason == "early_stopping",
+            "converged": converged,
             "diverged": diverged,
+            "interrupted": interrupted,
             "stop_reason": stop_reason,
             "epochs_completed": len(history["epoch"]),
             "best_epoch": int(best_epoch),
