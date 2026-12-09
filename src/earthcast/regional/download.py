@@ -230,6 +230,59 @@ def download_regional_partitions(
     return manifest_record
 
 
+def _load_permitted_single_cell_observations(
+    *,
+    legacy_raw_dir: Path = Path("data/raw"),
+    prepared_train_path: Path = Path("data/prepared/train_24h.parquet"),
+    prepared_val_path: Path = Path("data/prepared/validation_24h.parquet"),
+    years: tuple[int, ...] = (2018,),
+) -> tuple[pd.DataFrame, str]:
+    """Load permitted single-cell historical observations (never accessing 2025 holdout)."""
+    if any(int(y) >= 2025 for y in years):
+        raise PermissionError("Forbidden 2025+ year requested in single-cell legacy comparison")
+
+    raw_ready = legacy_raw_dir.exists() and all(
+        (legacy_raw_dir / f"{int(y)}-01-01_{int(y)}-12-31.json").exists() for y in years
+    )
+    if raw_ready:
+        legacy_df, _ = load_historical_raw_weather(legacy_raw_dir, years=years)
+        legacy_df = legacy_df.copy()
+        legacy_df["timestamp"] = pd.to_datetime(legacy_df["timestamp"], utc=True)
+        rad = np.deg2rad(np.nan_to_num(legacy_df["wind_direction_10m"].to_numpy(dtype=np.float64), nan=0.0))
+        legacy_df["wind_direction_sin"] = np.sin(rad)
+        legacy_df["wind_direction_cos"] = np.cos(rad)
+        return legacy_df, "legacy_annual_raw_json"
+
+    from earthcast.experiments import validate_input_paths_before_read
+    from earthcast.regional.config import CANONICAL_DYNAMIC_CHANNELS
+
+    needed_paths: list[Path] = []
+    if any(int(y) <= 2022 for y in years):
+        needed_paths.append(prepared_train_path)
+    if any(int(y) in (2023, 2024) for y in years):
+        needed_paths.append(prepared_val_path)
+    if not needed_paths:
+        raise ValueError(f"No permitted years provided: {years}")
+
+    validate_input_paths_before_read(
+        prepared_train_path,
+        prepared_val_path,
+        require_canonical_paths=False,
+    )
+    cols = ["forecast_origin", *CANONICAL_DYNAMIC_CHANNELS]
+    frames = [pd.read_parquet(p, columns=cols) for p in needed_paths if p.exists()]
+    if not frames:
+        raise FileNotFoundError(
+            f"Neither raw annual JSONs in {legacy_raw_dir} nor prepared parquets {needed_paths} exist."
+        )
+    combined = pd.concat(frames, ignore_index=True).rename(columns={"forecast_origin": "timestamp"})
+    combined["timestamp"] = pd.to_datetime(combined["timestamp"], utc=True)
+    if bool((combined["timestamp"].dt.year >= 2025).any()):
+        raise PermissionError("Forbidden 2025+ rows detected in prepared single-cell comparison")
+    combined = combined[combined["timestamp"].dt.year.isin([int(y) for y in years])].reset_index(drop=True)
+    return combined, "prepared_single_cell_parquet"
+
+
 def compare_center_cell_with_legacy(
     tensor_f64: np.ndarray,
     timestamps_utc: pd.DatetimeIndex,
@@ -237,51 +290,40 @@ def compare_center_cell_with_legacy(
     legacy_raw_dir: Path = Path("data/raw"),
     *,
     years: tuple[int, ...] = (2018,),
+    prepared_train_path: Path = Path("data/prepared/train_24h.parquet"),
+    prepared_val_path: Path = Path("data/prepared/validation_24h.parquet"),
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Compare regional center cell (4,4) against permitted Task 01 annual raw JSONs."""
-    legacy_df, source_files = load_historical_raw_weather(legacy_raw_dir, years=years)
-    del source_files
-    legacy_df = legacy_df.copy()
-    legacy_df["timestamp"] = pd.to_datetime(legacy_df["timestamp"], utc=True)
+    """Compare regional center cell (4,4) against permitted Task 01/02 single-cell observations."""
+    from earthcast.regional.config import CANONICAL_DYNAMIC_CHANNELS
+
+    legacy_df, source_kind = _load_permitted_single_cell_observations(
+        legacy_raw_dir=legacy_raw_dir,
+        prepared_train_path=prepared_train_path,
+        prepared_val_path=prepared_val_path,
+        years=years,
+    )
 
     center_ts = pd.DataFrame({"timestamp": timestamps_utc})
-    center_ts["temperature_2m"] = grid.extract_center_cell(tensor_f64[:, 0])
-    center_ts["dew_point_2m"] = grid.extract_center_cell(tensor_f64[:, 1])
-    center_ts["relative_humidity_2m"] = grid.extract_center_cell(tensor_f64[:, 2])
-    center_ts["precipitation"] = grid.extract_center_cell(tensor_f64[:, 3])
-    center_ts["surface_pressure"] = grid.extract_center_cell(tensor_f64[:, 4])
-    center_ts["pressure_msl"] = grid.extract_center_cell(tensor_f64[:, 5])
-    center_ts["wind_speed_10m"] = grid.extract_center_cell(tensor_f64[:, 6])
-    center_ts["cloud_cover"] = grid.extract_center_cell(tensor_f64[:, 9])
-    center_ts["shortwave_radiation"] = grid.extract_center_cell(tensor_f64[:, 10])
+    for idx, ch in enumerate(CANONICAL_DYNAMIC_CHANNELS):
+        center_ts[ch] = grid.extract_center_cell(tensor_f64[:, idx])
 
     merged = center_ts.merge(legacy_df, on="timestamp", suffixes=("_regional", "_legacy"), how="inner")
     if merged.empty:
-        raise ValueError("Zero overlapping UTC timestamps found between regional center cell and legacy raw data")
+        raise ValueError("Zero overlapping UTC timestamps found between regional center cell and legacy observations")
 
-    compare_vars = (
-        "temperature_2m",
-        "dew_point_2m",
-        "relative_humidity_2m",
-        "precipitation",
-        "surface_pressure",
-        "pressure_msl",
-        "wind_speed_10m",
-        "cloud_cover",
-        "shortwave_radiation",
-    )
     rows: list[dict[str, Any]] = []
-    for var in compare_vars:
+    for var in CANONICAL_DYNAMIC_CHANNELS:
         reg_v = merged[f"{var}_regional"].to_numpy(dtype=np.float64)
         leg_v = merged[f"{var}_legacy"].to_numpy(dtype=np.float64)
         diff = reg_v - leg_v
         abs_diff = np.abs(diff)
         std_r = float(np.std(reg_v))
         std_l = float(np.std(leg_v))
-        corr = float(np.corrcoef(reg_v, leg_v)[0, 1]) if std_r > 1e-12 and std_l > 1e-12 else 1.0 if np.allclose(reg_v, leg_v) else 0.0
+        corr = float(np.corrcoef(reg_v, leg_v)[0, 1]) if std_r > 1e-12 and std_l > 1e-12 else (1.0 if np.allclose(reg_v, leg_v) else 0.0)
         rows.append(
             {
                 "variable": var,
+                "comparison_source": source_kind,
                 "n_matched": int(len(merged)),
                 "mae": float(np.mean(abs_diff)),
                 "max_abs_diff": float(np.max(abs_diff)),

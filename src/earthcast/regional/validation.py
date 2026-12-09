@@ -1,0 +1,190 @@
+"""Temporal, spatial, meteorological, and cross-variable quality assurance for regional stores."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+import pandas as pd
+
+from earthcast.regional.config import (
+    CANONICAL_DYNAMIC_CHANNELS,
+    expected_hourly_steps,
+    validate_permitted_timestamps,
+)
+from earthcast.regional.grid import RegionalGridConfig
+from earthcast.regional.storage import open_regional_xarray
+
+
+def validate_regional_store(
+    store_path: Path,
+    *,
+    grid: RegionalGridConfig | None = None,
+    reports_dir: Path | None = None,
+) -> dict[str, Any]:
+    """Run hard integrity checks and soft meteorological diagnostics on a regional Zarr store."""
+    ds = open_regional_xarray(store_path)
+    try:
+        g = grid or RegionalGridConfig.from_dict(json.loads(ds.attrs["grid_config_json"]))
+
+        # 1. Temporal QA
+        ts_utc = pd.DatetimeIndex(pd.to_datetime(ds["time"].values, utc=True))
+        validate_permitted_timestamps(ts_utc)
+        has_duplicates = bool(ts_utc.has_duplicates)
+        is_monotonic = bool(ts_utc.is_monotonic_increasing)
+        diffs_sec = np.diff(ts_utc.asi8) // 1_000_000_000
+        missing_hours = int(np.sum(diffs_sec != 3600)) if len(diffs_sec) > 0 else 0
+        expected_steps = expected_hourly_steps(ts_utc[0].date(), ts_utc[-1].date())
+        temporal_ok = (not has_duplicates) and is_monotonic and (missing_hours == 0) and (len(ts_utc) == expected_steps)
+        if not temporal_ok:
+            raise ValueError(
+                f"Temporal validation failed: duplicates={has_duplicates}, monotonic={is_monotonic}, "
+                f"gaps={missing_hours}, len={len(ts_utc)} vs expected={expected_steps}"
+            )
+
+        # 2. Spatial & schema QA
+        channels = tuple(str(c) for c in ds["channel"].values)
+        if channels != CANONICAL_DYNAMIC_CHANNELS:
+            raise ValueError(f"Channel order mismatch: {channels} != {CANONICAL_DYNAMIC_CHANNELS}")
+
+        obs_lats = np.asarray(ds["latitude"].values, dtype=np.float64)
+        obs_lons = np.asarray(ds["longitude"].values, dtype=np.float64)
+        coord_check = g.verify_coordinates(obs_lats, obs_lons, atol=0.15)
+
+        weather_da = ds["weather"]
+        if tuple(weather_da.dims) != ("time", "channel", "latitude", "longitude"):
+            raise ValueError(f"Unexpected weather dimensions: {weather_da.dims}")
+        if weather_da.shape[1:] != (len(CANONICAL_DYNAMIC_CHANNELS), g.grid_height, g.grid_width):
+            raise ValueError(f"Unexpected spatial/channel shape: {weather_da.shape}")
+
+        # 3. Streaming meteorological & cross-variable checks (chunk by chunk along time)
+        hard_failures: list[str] = []
+        non_finite_counts = {ch: 0 for ch in CANONICAL_DYNAMIC_CHANNELS}
+        precip_neg_count = 0
+        precip_neg_min = 0.0
+        wind_neg_count = 0
+        rh_out_of_range_count = 0
+        cloud_out_of_range_count = 0
+        sp_out_of_range_count = 0
+        msl_out_of_range_count = 0
+        rad_neg_count = 0
+        rad_neg_min = 0.0
+        dew_above_temp_count = 0
+        wind_norm_err_max = 0.0
+        spatial_diff_sum = np.zeros(len(CANONICAL_DYNAMIC_CHANNELS), dtype=np.float64)
+
+        ch_idx = {name: i for i, name in enumerate(CANONICAL_DYNAMIC_CHANNELS)}
+        total_t = int(weather_da.shape[0])
+        block = 1000
+        for start in range(0, total_t, block):
+            arr = np.asarray(weather_da.isel(time=slice(start, min(start + block, total_t))).values, dtype=np.float64)
+            for idx, ch in enumerate(CANONICAL_DYNAMIC_CHANNELS):
+                nf = int(np.sum(~np.isfinite(arr[:, idx])))
+                non_finite_counts[ch] += nf
+                # Check spatial non-degeneracy relative to center cell
+                center_slice = arr[:, idx, g.center_row, g.center_col][:, None, None]
+                spatial_diff_sum[idx] += float(np.sum(np.abs(arr[:, idx] - center_slice)))
+
+            t2m = arr[:, ch_idx["temperature_2m"]]
+            d2m = arr[:, ch_idx["dew_point_2m"]]
+            rh = arr[:, ch_idx["relative_humidity_2m"]]
+            pr = arr[:, ch_idx["precipitation"]]
+            sp = arr[:, ch_idx["surface_pressure"]]
+            msl = arr[:, ch_idx["pressure_msl"]]
+            wspd = arr[:, ch_idx["wind_speed_10m"]]
+            wsin = arr[:, ch_idx["wind_direction_sin"]]
+            wcos = arr[:, ch_idx["wind_direction_cos"]]
+            cld = arr[:, ch_idx["cloud_cover"]]
+            rad = arr[:, ch_idx["shortwave_radiation"]]
+
+            if np.any(pr < 0.0):
+                precip_neg_count += int(np.sum(pr < 0.0))
+                precip_neg_min = min(precip_neg_min, float(np.min(pr)))
+                if float(np.min(pr)) < -1e-4:
+                    hard_failures.append(f"Materially negative precipitation detected: min={float(np.min(pr))}")
+            if np.any(wspd < 0.0):
+                wind_neg_count += int(np.sum(wspd < 0.0))
+                if float(np.min(wspd)) < -1e-4:
+                    hard_failures.append(f"Negative wind speed detected: min={float(np.min(wspd))}")
+            rh_bad = (rh < -1e-3) | (rh > 100.05)
+            if np.any(rh_bad):
+                rh_out_of_range_count += int(np.sum(rh_bad))
+                hard_failures.append(f"Relative humidity out of [0, 100] range: {int(np.sum(rh_bad))} values")
+            cld_bad = (cld < -1e-3) | (cld > 100.05)
+            if np.any(cld_bad):
+                cloud_out_of_range_count += int(np.sum(cld_bad))
+                hard_failures.append(f"Cloud cover out of [0, 100] range: {int(np.sum(cld_bad))} values")
+
+            sp_out = (sp < 600.0) | (sp > 1080.0)
+            msl_out = (msl < 920.0) | (msl > 1080.0)
+            sp_out_of_range_count += int(np.sum(sp_out))
+            msl_out_of_range_count += int(np.sum(msl_out))
+            if np.any(sp_out) or np.any(msl_out):
+                hard_failures.append(f"Extreme invalid pressures detected: sp={int(np.sum(sp_out))}, msl={int(np.sum(msl_out))}")
+
+            if np.any(rad < 0.0):
+                rad_neg_count += int(np.sum(rad < 0.0))
+                rad_neg_min = min(rad_neg_min, float(np.min(rad)))
+                if float(np.min(rad)) < -1e-3:
+                    hard_failures.append(f"Negative radiation beyond rounding tolerance: {float(np.min(rad))}")
+
+            dew_above_temp_count += int(np.sum(d2m > t2m + 0.25))
+            vec_err = np.abs((wsin ** 2 + wcos ** 2) - 1.0)
+            wind_norm_err_max = max(wind_norm_err_max, float(np.max(vec_err)))
+            if float(np.max(vec_err)) > 1e-3:
+                hard_failures.append(f"Wind unit vector norm error exceeded 1e-3: {float(np.max(vec_err))}")
+
+        if sum(non_finite_counts.values()) > 0:
+            hard_failures.append(f"Non-finite entries found: {non_finite_counts}")
+        if g.n_cells > 1:
+            degenerate_channels = [
+                CANONICAL_DYNAMIC_CHANNELS[i]
+                for i in range(len(CANONICAL_DYNAMIC_CHANNELS))
+                if spatial_diff_sum[i] <= 0.0
+            ]
+            if degenerate_channels:
+                hard_failures.append(f"Spatially constant (cloned cell) channels: {degenerate_channels}")
+
+        report = {
+            "store_path": str(store_path),
+            "validation_passed": len(hard_failures) == 0,
+            "holdout_2025_accessed": False,
+            "temporal_qa": {
+                "n_timesteps": int(len(ts_utc)),
+                "expected_hourly_steps": int(expected_steps),
+                "first_timestamp_utc": ts_utc[0].isoformat(),
+                "last_timestamp_utc": ts_utc[-1].isoformat(),
+                "has_duplicates": has_duplicates,
+                "is_monotonic_increasing": is_monotonic,
+                "missing_hourly_gaps": missing_hours,
+            },
+            "spatial_qa": coord_check,
+            "meteorological_qa": {
+                "non_finite_counts": non_finite_counts,
+                "precip_negative_count": precip_neg_count,
+                "precip_negative_min": precip_neg_min,
+                "wind_negative_count": wind_neg_count,
+                "rh_out_of_range_count": rh_out_of_range_count,
+                "cloud_out_of_range_count": cloud_out_of_range_count,
+                "surface_pressure_out_of_range_count": sp_out_of_range_count,
+                "msl_pressure_out_of_range_count": msl_out_of_range_count,
+                "radiation_negative_count": rad_neg_count,
+                "radiation_negative_min": rad_neg_min,
+            },
+            "cross_variable_diagnostics": {
+                "dew_point_exceeds_temp_by_gt_0_25C_count": dew_above_temp_count,
+                "wind_vector_norm_max_abs_err": wind_norm_err_max,
+                "note": "Observations are preserved verbatim without silent clipping.",
+            },
+            "hard_failures": hard_failures,
+        }
+        if reports_dir is not None:
+            reports_dir.mkdir(parents=True, exist_ok=True)
+            (reports_dir / "regional-quality-report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
+        if hard_failures:
+            raise ValueError(f"Regional data quality validation failed: {hard_failures}")
+        return report
+    finally:
+        ds.close()
