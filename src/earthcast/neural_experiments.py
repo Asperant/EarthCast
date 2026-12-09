@@ -282,7 +282,7 @@ def _load_guarded_datasets(
     reg_groups = {g.key: g for g in build_feature_groups(feat_manifest)}
     cls_groups = {g.key: g for g in build_classification_feature_groups(feat_manifest)}
     d_cols = list(reg_groups["E_full_features"].features)
-    b19_cols = list(reg_groups["C_current_plus_calendar"].features)
+    b19_cols = list(reg_groups["C_current_and_calendar"].features)
     c87_cols = list(cls_groups["C_meteo_history"].features)
     u4_cols = [c for c in d_cols if c not in CALENDAR_FEATURES]
 
