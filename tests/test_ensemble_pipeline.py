@@ -201,3 +201,60 @@ def test_task07_pipeline_quick_and_holdout_guard(
     assert (rt_df["eval_sample_count"] == 160).all()
     assert (rt_df["fit_duration_sec"] > 0.0).all()
     assert (rt_df["infer_duration_sec"] > 0.0).all()
+
+    reg_lb_labels = set(pd.read_csv(reports_dir / "regression-leaderboard.csv")["model_label"].tolist())
+    cls_lb_labels = set(pd.read_csv(reports_dir / "classification-leaderboard.csv")["model_label"].tolist())
+    eval_cands = frozen["evaluated_candidates"]
+    cand_reg_labels = {c["model_label"] for c in eval_cands if c["task"] == "regression"}
+    cand_cls_labels = {c["model_label"] for c in eval_cands if c["task"] == "classification"}
+    assert reg_lb_labels == cand_reg_labels
+    assert cls_lb_labels == cand_cls_labels
+    required_keys = {
+        "model_label",
+        "task",
+        "model_family",
+        "representation",
+        "feature_ordering",
+        "preprocessing",
+        "hyperparameters",
+        "random_state",
+        "training_sample_scope",
+        "selected_boosting_iteration",
+        "classification_threshold",
+        "calibration_configuration",
+    }
+    for cand in eval_cands:
+        assert required_keys.issubset(cand.keys())
+
+    # Anti-2024-leakage check: corrupting 2024 labels must leave frozen-selection-manifest identical
+    reg_va_corrupt = reg_va_df.copy()
+    cls_va_corrupt = cls_va_df.copy()
+    mask_2024_r = pd.to_datetime(reg_va_corrupt["forecast_origin"], utc=True).dt.year == 2024
+    mask_2024_c = pd.to_datetime(cls_va_corrupt["forecast_origin"], utc=True).dt.year == 2024
+    reg_va_corrupt.loc[mask_2024_r, "target_temperature_24h"] = -999.0
+    flipped_cls = 1 - cls_va_corrupt.loc[mask_2024_c, "target_rain_24h"]
+    cls_va_corrupt.loc[mask_2024_c, "target_rain_24h"] = flipped_cls
+    cls_va_corrupt.loc[mask_2024_c, "target_precipitation_sum_24h"] = np.where(flipped_cls == 1, 5.0, 0.0)
+    reg_va_corrupt_path = tmp_path / "reg_val_corrupt.parquet"
+    cls_va_corrupt_path = tmp_path / "cls_val_corrupt.parquet"
+    reg_va_corrupt.to_parquet(reg_va_corrupt_path, index=False)
+    cls_va_corrupt.to_parquet(cls_va_corrupt_path, index=False)
+
+    reports_alt = tmp_path / "reports_task07_alt"
+    run_ensemble_experiments(
+        reg_train_path=reg_tr_path,
+        reg_val_path=reg_va_corrupt_path,
+        reg_split_manifest_path=tmp_path / "missing_reg_manifest.json",
+        cls_train_path=cls_tr_path,
+        cls_val_path=cls_va_corrupt_path,
+        cls_split_manifest_path=tmp_path / "missing_cls_manifest.json",
+        feature_manifest_path=FEATURE_MANIFEST,
+        reports_dir=reports_alt,
+        artifacts_dir=tmp_path / "artifacts_task07_alt",
+        quick=True,
+        require_canonical_paths=False,
+        seed=42,
+        n_jobs=1,
+    )
+    frozen_alt = json.loads((reports_alt / "frozen-selection-manifest.json").read_text(encoding="utf-8"))
+    assert frozen_alt == frozen

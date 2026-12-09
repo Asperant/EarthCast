@@ -1295,7 +1295,7 @@ def run_ensemble_experiments(
         ]
         selected_cls_entry = max((cls_candidates[f] for f in main_cls_families), key=lambda d: d["dev_2023_metric"])
 
-        # Tune F1 threshold strictly on dev_2023 for each selected classification family
+        # Tune F1 threshold & calibrators strictly on dev_2023 BEFORE Phase D evaluation
         thr_grid = np.linspace(0.05, 0.90, 35)
         cls_thresholds_2023: dict[str, float] = {}
         cls_calibrators_2023: dict[str, tuple[dict[str, Any], dict[str, Any]]] = {}
@@ -1306,6 +1306,215 @@ def run_ensemble_experiments(
             platt_st, iso_st, _, _ = _fit_2023_platt_and_isotonic(p23, y_cls_dev)
             cls_calibrators_2023[fam] = (platt_st, iso_st)
 
+        # Fit reference baselines, linear models, and custom subset thresholds in Phase C
+        t0 = time.perf_counter()
+        pers_model = PersistenceModel(horizon_hours=24).fit(train_df)
+        pers_fit_s = time.perf_counter() - t0
+        t0 = time.perf_counter()
+        clim_model = ClimatologyModel(horizon_hours=24, target_timestamp_column="target_timestamp", target_value_column="target_temperature_24h").fit(train_df)
+        clim_fit_s = time.perf_counter() - t0
+
+        t0 = time.perf_counter()
+        ols_140 = NumPyLinearRegression().fit(X_140_tr_std, y_reg_tr)
+        ols_fit_s = time.perf_counter() - t0
+        t0 = time.perf_counter()
+        ridge_140 = RidgeRegression(alpha=0.01, solver="analytical").fit(X_140_tr_std, y_reg_tr)
+        ridge_fit_s = time.perf_counter() - t0
+        t0 = time.perf_counter()
+        ridge_pca = RidgeRegression(alpha=0.01, solver="analytical").fit(X_pca132_tr, y_reg_tr)
+        ridge_pca_fit_s = time.perf_counter() - t0
+
+        t0 = time.perf_counter()
+        hist_bl = HistoricalPrevalenceBaseline().fit(cls_tr_df, y_cls_tr)
+        hist_fit_s = time.perf_counter() - t0
+        t0 = time.perf_counter()
+        cal_bl = CalendarProbabilityBaseline().fit(cls_tr_df, y_cls_tr)
+        cal_fit_s = time.perf_counter() - t0
+        t0 = time.perf_counter()
+        p_pers_bl = PrecipitationPersistenceBaseline().fit(cls_tr_df)
+        ppers_fit_s = time.perf_counter() - t0
+
+        c_cols = list(t7_group_map["C_meteo_history_87"].features)
+        t0_prep87 = time.perf_counter()
+        sc_87 = Standardizer().fit(X_raw_tr["C_meteo_history_87"], feature_names=c_cols)
+        X_87_tr_std = sc_87.transform(X_raw_tr["C_meteo_history_87"])
+        X_87_dev_std = sc_87.transform(X_raw_dev["C_meteo_history_87"])
+        X_87_eval_std = sc_87.transform(X_raw_eval["C_meteo_history_87"])
+        sc87_dur_s = time.perf_counter() - t0_prep87
+
+        lr_epochs = 15 if quick else 45
+        t0 = time.perf_counter()
+        lr_87 = LogisticRegression(l2_lambda=1e-4, optimizer=Adam(0.01), batch_size=512, max_epochs=lr_epochs, seed=seed).fit(X_87_tr_std, y_cls_tr)
+        lr87_fit_s = time.perf_counter() - t0
+        t0 = time.perf_counter()
+        lr_140 = LogisticRegression(l2_lambda=1e-4, optimizer=Adam(0.01), batch_size=512, max_epochs=lr_epochs, seed=seed).fit(X_140_tr_std, y_cls_tr)
+        lr140_fit_s = time.perf_counter() - t0
+        t0 = time.perf_counter()
+        lr_pca75 = LogisticRegression(l2_lambda=1e-4, optimizer=Adam(0.01), batch_size=512, max_epochs=lr_epochs, seed=seed).fit(X_pca75_tr, y_cls_tr)
+        lrpca_fit_s = time.perf_counter() - t0
+        t0 = time.perf_counter()
+        svm_140 = LinearSVM(l2_lambda=1e-4, optimizer=Adam(0.01), batch_size=512, max_epochs=lr_epochs, seed=seed).fit(X_140_tr_std, y_cls_tr)
+        svm140_fit_s = time.perf_counter() - t0
+
+        lr87_23 = lr_87.predict_proba(X_87_dev_std)
+        lr87_thr, _ = _select_best_threshold_on_dev(y_cls_dev, lr87_23, "LogisticRegression (87F)", thr_grid)
+        lr140_23 = lr_140.predict_proba(X_140_dev_std)
+        lr140_thr, _ = _select_best_threshold_on_dev(y_cls_dev, lr140_23, "LogisticRegression (140F)", thr_grid)
+        lrpca_23 = lr_pca75.predict_proba(X_pca75_dev)
+        lrpca_thr, _ = _select_best_threshold_on_dev(y_cls_dev, lrpca_23, f"PCA({pca75_k}) + LogReg", thr_grid)
+        gbc_23 = custom_gbc.predict_proba(X_dv_140)
+        gbc_thr, _ = _select_best_threshold_on_dev(y_cls_dev, gbc_23, "Custom GradBoost", thr_grid)
+
+        rep_cls_thresholds: dict[str, float] = {}
+        for rk in rep_models_cls:
+            if rk == "D_full_140":
+                continue
+            p23_rk = cls_candidates[f"HGB Rep ({rk})"]["dev_prob"]
+            thr_rk, _ = _select_best_threshold_on_dev(y_cls_dev, p23_rk, f"HGB ({rk})", thr_grid)
+            rep_cls_thresholds[rk] = float(thr_rk)
+
+        pca132_cols = [f"PC{i + 1}" for i in range(X_pca132_tr.shape[1])]
+        pca75_cols = [f"PC{i + 1}" for i in range(pca75_k)]
+        n_tr_full = int(len(train_df))
+
+        def _cand_entry(
+            *,
+            model_label: str,
+            task: str,
+            model_family: str,
+            representation: str,
+            feature_ordering: list[str],
+            preprocessing: str,
+            hyperparameters: dict[str, Any],
+            random_state: int | None,
+            training_sample_scope: str,
+            selected_boosting_iteration: int | None,
+            classification_threshold: float | None,
+            calibration_configuration: Any,
+        ) -> dict[str, Any]:
+            return {
+                "model_label": model_label,
+                "task": task,
+                "model_family": model_family,
+                "representation": representation,
+                "feature_count": len(feature_ordering),
+                "feature_ordering": feature_ordering,
+                "preprocessing": preprocessing,
+                "hyperparameters": hyperparameters,
+                "random_state": random_state,
+                "training_sample_scope": training_sample_scope,
+                "selected_boosting_iteration": selected_boosting_iteration,
+                "classification_threshold": classification_threshold,
+                "calibration_configuration": calibration_configuration,
+            }
+
+        evaluated_candidates: list[dict[str, Any]] = [
+            _cand_entry(model_label="Persistence (24h)", task="regression", model_family="Baseline", representation="Current", feature_ordering=["temperature_2m"], preprocessing="none", hyperparameters={"horizon_hours": 24}, random_state=None, training_sample_scope="rule_based", selected_boosting_iteration=None, classification_threshold=None, calibration_configuration=None),
+            _cand_entry(model_label="Climatology", task="regression", model_family="Baseline", representation="Calendar", feature_ordering=["forecast_origin_month", "target_hour_utc"], preprocessing="train_only_calendar_groupby", hyperparameters={"horizon_hours": 24}, random_state=None, training_sample_scope=f"full_train (n={n_tr_full})", selected_boosting_iteration=None, classification_threshold=None, calibration_configuration=None),
+            _cand_entry(model_label="OLS (140F)", task="regression", model_family="Linear", representation="D_full_140", feature_ordering=d_cols, preprocessing="Standardizer (train-only 2015-2022)", hyperparameters={"solver": "numpy.linalg.lstsq", "fit_intercept": True}, random_state=None, training_sample_scope=f"full_train (n={n_tr_full})", selected_boosting_iteration=None, classification_threshold=None, calibration_configuration=None),
+            _cand_entry(model_label="Ridge (alpha=0.01, 140F)", task="regression", model_family="Linear", representation="D_full_140", feature_ordering=d_cols, preprocessing="Standardizer (train-only 2015-2022)", hyperparameters={"alpha": 0.01, "solver": "analytical"}, random_state=None, training_sample_scope=f"full_train (n={n_tr_full})", selected_boosting_iteration=None, classification_threshold=None, calibration_configuration=None),
+            _cand_entry(model_label="PCA(132) + Ridge", task="regression", model_family="Linear", representation="F_pca", feature_ordering=pca132_cols, preprocessing="Standardizer(140F) + NumPyPCA(132, train-only)", hyperparameters={"alpha": 0.01, "solver": "analytical", "n_components": len(pca132_cols)}, random_state=None, training_sample_scope=f"full_train (n={n_tr_full})", selected_boosting_iteration=None, classification_threshold=None, calibration_configuration=None),
+            _cand_entry(model_label="Custom DecisionTree (d=8)", task="regression", model_family="CustomTree", representation="D_full_140", feature_ordering=d_cols, preprocessing="none (raw features)", hyperparameters={"max_depth": 8, "min_samples_leaf": 50, "max_bins": 64}, random_state=seed, training_sample_scope=f"full_train (n={n_tr_full})", selected_boosting_iteration=None, classification_threshold=None, calibration_configuration=None),
+            _cand_entry(model_label=f"Custom Bagging ({last_bag_r.n_estimators}t)", task="regression", model_family="CustomEnsemble", representation="D_full_140", feature_ordering=d_cols, preprocessing="none (raw features)", hyperparameters={"n_estimators": last_bag_r.n_estimators, "max_depth": 10, "min_samples_leaf": 10, "max_bins": 64}, random_state=seed, training_sample_scope=f"subset_n={sub_n_custom} (chronological)", selected_boosting_iteration=None, classification_threshold=None, calibration_configuration=None),
+            _cand_entry(model_label=f"Custom RandomForest ({last_rf_r.n_estimators}t)", task="regression", model_family="CustomEnsemble", representation="D_full_140", feature_ordering=d_cols, preprocessing="none (raw features)", hyperparameters={"n_estimators": last_rf_r.n_estimators, "max_depth": 10, "min_samples_leaf": 10, "max_features": "sqrt", "max_bins": 64}, random_state=seed, training_sample_scope=f"subset_n={sub_n_custom} (chronological)", selected_boosting_iteration=None, classification_threshold=None, calibration_configuration=None),
+            _cand_entry(model_label=f"Custom GradBoost ({custom_gbr.best_iteration_}s)", task="regression", model_family="CustomBoosting", representation="D_full_140", feature_ordering=d_cols, preprocessing="none (raw features)", hyperparameters={"n_estimators": gb_n_est, "learning_rate": 0.1, "max_depth": 3, "min_samples_leaf": 20, "subsample": 0.8, "max_bins": 64, "early_stopping_rounds": 10}, random_state=seed, training_sample_scope=f"subset_n={sub_n_custom} (chronological)", selected_boosting_iteration=int(custom_gbr.best_iteration_), classification_threshold=None, calibration_configuration=None),
+        ]
+        for fam in main_reg_families:
+            evaluated_candidates.append(
+                _cand_entry(
+                    model_label=f"{fam} (140F)",
+                    task="regression",
+                    model_family="TreeEnsemble",
+                    representation="D_full_140",
+                    feature_ordering=d_cols,
+                    preprocessing="none (raw features; residual subtracts temperature_2m)" if "Residual" in fam else "none (raw features)",
+                    hyperparameters=reg_candidates[fam]["params"],
+                    random_state=seed,
+                    training_sample_scope=f"full_train (n={n_tr_full})",
+                    selected_boosting_iteration=reg_candidates[fam]["best_iteration"],
+                    classification_threshold=None,
+                    calibration_configuration=None,
+                )
+            )
+        for rk, (_, _, r_cols) in rep_models_reg.items():
+            if rk == "D_full_140":
+                continue
+            cand_rk = reg_candidates[f"HGB Rep ({rk})"]
+            prep_rk = "Standardizer(140F) + NumPyPCA(132)" if rk == "F_pca" else ("raw 140F + KMeans(K=4) onehot & distances" if rk == "E_full_plus_regimes" else "none (raw subset)")
+            evaluated_candidates.append(
+                _cand_entry(
+                    model_label=f"HGB ({rk})",
+                    task="regression",
+                    model_family="TreeEnsemble",
+                    representation=rk,
+                    feature_ordering=r_cols,
+                    preprocessing=prep_rk,
+                    hyperparameters={"max_iter": 80 if quick else 220, "learning_rate": 0.04, "max_depth": 5, "min_samples_leaf": 30, "l2_regularization": 1.0},
+                    random_state=seed,
+                    training_sample_scope=f"full_train (n={n_tr_full})",
+                    selected_boosting_iteration=cand_rk["best_iteration"],
+                    classification_threshold=None,
+                    calibration_configuration=None,
+                )
+            )
+
+        evaluated_candidates.extend(
+            [
+                _cand_entry(model_label="Historical Prevalence", task="classification", model_family="Baseline", representation="None", feature_ordering=[], preprocessing="train_only_class_frequency", hyperparameters={}, random_state=None, training_sample_scope=f"full_train (n={n_tr_full})", selected_boosting_iteration=None, classification_threshold=0.5, calibration_configuration="none"),
+                _cand_entry(model_label="Calendar (Month, Hour)", task="classification", model_family="Baseline", representation="Calendar", feature_ordering=["month", "hour_of_day"], preprocessing="train_only_calendar_groupby", hyperparameters={"smoothing": 1.0}, random_state=None, training_sample_scope=f"full_train (n={n_tr_full})", selected_boosting_iteration=None, classification_threshold=0.5, calibration_configuration="none"),
+                _cand_entry(model_label="24h Precip Persistence", task="classification", model_family="Baseline", representation="precip_24h", feature_ordering=["precipitation_rolling_sum_24h"], preprocessing="none", hyperparameters={"rain_threshold_mm": 1.0}, random_state=None, training_sample_scope="rule_based", selected_boosting_iteration=None, classification_threshold=1.0, calibration_configuration="none"),
+                _cand_entry(model_label="LogisticRegression (87F)", task="classification", model_family="Linear", representation="C_meteo_history_87", feature_ordering=c_cols, preprocessing="Standardizer (87F, train-only)", hyperparameters={"l2_lambda": 1e-4, "optimizer": "Adam(0.01)", "batch_size": 512, "max_epochs": lr_epochs}, random_state=seed, training_sample_scope=f"full_train (n={n_tr_full})", selected_boosting_iteration=None, classification_threshold=float(lr87_thr), calibration_configuration="none"),
+                _cand_entry(model_label="LogisticRegression (140F)", task="classification", model_family="Linear", representation="D_full_140", feature_ordering=d_cols, preprocessing="Standardizer (140F, train-only)", hyperparameters={"l2_lambda": 1e-4, "optimizer": "Adam(0.01)", "batch_size": 512, "max_epochs": lr_epochs}, random_state=seed, training_sample_scope=f"full_train (n={n_tr_full})", selected_boosting_iteration=None, classification_threshold=float(lr140_thr), calibration_configuration="none"),
+                _cand_entry(model_label=f"PCA({pca75_k}) + LogReg", task="classification", model_family="Linear", representation="F_pca", feature_ordering=pca75_cols, preprocessing=f"Standardizer(140F) + NumPyPCA({pca75_k}, train-only)", hyperparameters={"l2_lambda": 1e-4, "optimizer": "Adam(0.01)", "batch_size": 512, "max_epochs": lr_epochs}, random_state=seed, training_sample_scope=f"full_train (n={n_tr_full})", selected_boosting_iteration=None, classification_threshold=float(lrpca_thr), calibration_configuration="none"),
+                _cand_entry(model_label="LinearSVM (140F, hinge)", task="classification", model_family="Linear", representation="D_full_140", feature_ordering=d_cols, preprocessing="Standardizer (140F, train-only)", hyperparameters={"l2_lambda": 1e-4, "optimizer": "Adam(0.01)", "batch_size": 512, "max_epochs": lr_epochs, "loss": "hinge"}, random_state=seed, training_sample_scope=f"full_train (n={n_tr_full})", selected_boosting_iteration=None, classification_threshold=0.0, calibration_configuration="none (uncalibrated margin)"),
+                _cand_entry(model_label="Custom DecisionTree (d=8)", task="classification", model_family="CustomTree", representation="D_full_140", feature_ordering=d_cols, preprocessing="none (raw features)", hyperparameters={"criterion": "gini", "max_depth": 8, "min_samples_leaf": 50, "max_bins": 64}, random_state=seed, training_sample_scope=f"full_train (n={n_tr_full})", selected_boosting_iteration=None, classification_threshold=0.5, calibration_configuration="none"),
+                _cand_entry(model_label=f"Custom Bagging ({last_bag_c.n_estimators}t)", task="classification", model_family="CustomEnsemble", representation="D_full_140", feature_ordering=d_cols, preprocessing="none (raw features)", hyperparameters={"n_estimators": last_bag_c.n_estimators, "max_depth": 10, "min_samples_leaf": 10, "max_bins": 64}, random_state=seed, training_sample_scope=f"subset_n={sub_n_custom} (stratified)", selected_boosting_iteration=None, classification_threshold=0.5, calibration_configuration="none"),
+                _cand_entry(model_label=f"Custom RandomForest ({last_rf_c.n_estimators}t)", task="classification", model_family="CustomEnsemble", representation="D_full_140", feature_ordering=d_cols, preprocessing="none (raw features)", hyperparameters={"n_estimators": last_rf_c.n_estimators, "max_depth": 10, "min_samples_leaf": 10, "max_features": "sqrt", "max_bins": 64}, random_state=seed, training_sample_scope=f"subset_n={sub_n_custom} (stratified)", selected_boosting_iteration=None, classification_threshold=0.5, calibration_configuration="none"),
+                _cand_entry(model_label=f"Custom BinaryAdaBoost ({len(ada_cls.estimators_)}s)", task="classification", model_family="CustomBoosting", representation="D_full_140", feature_ordering=d_cols, preprocessing="none (raw features)", hyperparameters={"n_estimators": ada_n_est, "learning_rate": 0.5, "max_depth": 1, "max_bins": 64}, random_state=seed, training_sample_scope=f"subset_n={sub_n_custom} (stratified)", selected_boosting_iteration=len(ada_cls.estimators_), classification_threshold=0.0, calibration_configuration="none (uncalibrated margin)"),
+                _cand_entry(model_label=f"Custom GradBoost ({custom_gbc.best_iteration_}s)", task="classification", model_family="CustomBoosting", representation="D_full_140", feature_ordering=d_cols, preprocessing="none (raw features)", hyperparameters={"n_estimators": gb_n_est, "learning_rate": 0.1, "max_depth": 3, "min_samples_leaf": 20, "subsample": 0.8, "max_bins": 64, "leaf_update": "newton", "early_stopping_rounds": 10}, random_state=seed, training_sample_scope=f"subset_n={sub_n_custom} (stratified)", selected_boosting_iteration=int(custom_gbc.best_iteration_), classification_threshold=float(gbc_thr), calibration_configuration="none"),
+            ]
+        )
+        for fam in main_cls_families:
+            platt_st, _ = cls_calibrators_2023[fam]
+            evaluated_candidates.append(
+                _cand_entry(
+                    model_label=f"{fam} (140F)",
+                    task="classification",
+                    model_family="TreeEnsemble",
+                    representation="D_full_140",
+                    feature_ordering=d_cols,
+                    preprocessing="none (raw features)",
+                    hyperparameters=cls_candidates[fam]["params"],
+                    random_state=seed,
+                    training_sample_scope=f"full_train (n={n_tr_full})",
+                    selected_boosting_iteration=cls_candidates[fam]["best_iteration"],
+                    classification_threshold=cls_thresholds_2023[fam],
+                    calibration_configuration={"platt_2023": dict(platt_st), "isotonic_2023": "fitted_on_dev_2023"},
+                )
+            )
+        for rk, (_, _, r_cols) in rep_models_cls.items():
+            if rk == "D_full_140":
+                continue
+            cand_rk = cls_candidates[f"HGB Rep ({rk})"]
+            c_cols_rk = pca75_cols if rk == "F_pca" else r_cols
+            prep_rk = f"Standardizer(140F) + NumPyPCA({pca75_k})" if rk == "F_pca" else ("raw 140F + KMeans(K=4) onehot & distances" if rk == "E_full_plus_regimes" else "none (raw subset)")
+            evaluated_candidates.append(
+                _cand_entry(
+                    model_label=f"HGB ({rk})",
+                    task="classification",
+                    model_family="TreeEnsemble",
+                    representation=rk,
+                    feature_ordering=c_cols_rk,
+                    preprocessing=prep_rk,
+                    hyperparameters={"max_iter": 80 if quick else 220, "learning_rate": 0.04, "max_depth": 5, "min_samples_leaf": 30, "l2_regularization": 1.0},
+                    random_state=seed,
+                    training_sample_scope=f"full_train (n={n_tr_full})",
+                    selected_boosting_iteration=cand_rk["best_iteration"],
+                    classification_threshold=rep_cls_thresholds[rk],
+                    calibration_configuration="none",
+                )
+            )
+
         # Write FROZEN SELECTION MANIFEST strictly before ANY 2024 metric computation!
         frozen_manifest = {
             "frozen_before_2024_eval": True,
@@ -1313,7 +1522,7 @@ def run_ensemble_experiments(
             "training_sample_identity": {
                 "reg_train_sha256": _sha256_file(reg_tr_res),
                 "cls_train_sha256": _sha256_file(cls_tr_res),
-                "n_train": int(len(train_df)),
+                "n_train": n_tr_full,
             },
             "feature_ordering": d_cols,
             "selected_temperature_model": {
@@ -1323,6 +1532,9 @@ def run_ensemble_experiments(
                 "selected_boosting_iteration": selected_reg_entry["best_iteration"],
                 "selection_metric": "dev_2023_rmse",
                 "selection_metric_value": selected_reg_entry["dev_2023_metric"],
+                "preprocessing": "none (raw features)",
+                "feature_ordering": d_cols,
+                "training_sample_scope": f"full_train (n={n_tr_full})",
                 "random_state": seed,
             },
             "selected_precipitation_model": {
@@ -1334,6 +1546,9 @@ def run_ensemble_experiments(
                 "selection_metric_value": selected_cls_entry["dev_2023_metric"],
                 "classification_threshold_2023": cls_thresholds_2023[selected_cls_entry["family"]],
                 "calibration_platt_2023": {k: v for k, v in cls_calibrators_2023[selected_cls_entry["family"]][0].items()},
+                "preprocessing": "none (raw features)",
+                "feature_ordering": d_cols,
+                "training_sample_scope": f"full_train (n={n_tr_full})",
                 "random_state": seed,
             },
             "per_family_frozen_configs": {
@@ -1357,6 +1572,7 @@ def run_ensemble_experiments(
                     for f in main_cls_families
                 },
             },
+            "evaluated_candidates": evaluated_candidates,
         }
         _write_json(reports_dir / "frozen-selection-manifest.json", frozen_manifest)
 
@@ -1372,12 +1588,6 @@ def run_ensemble_experiments(
         pr_plot_items: list[dict[str, Any]] = []
 
         # Reference Baselines (Recomputed identically on year-isolated 2023 and 2024)
-        t0 = time.perf_counter()
-        pers_model = PersistenceModel(horizon_hours=24).fit(train_df)
-        pers_fit_s = time.perf_counter() - t0
-        t0 = time.perf_counter()
-        clim_model = ClimatologyModel(horizon_hours=24, target_timestamp_column="target_timestamp", target_value_column="target_temperature_24h").fit(train_df)
-        clim_fit_s = time.perf_counter() - t0
         pers_23 = pers_model.predict(dev_df)
         t0 = time.perf_counter()
         pers_24 = pers_model.predict(eval_df)
@@ -1454,27 +1664,18 @@ def run_ensemble_experiments(
         _add_reg_lb("Persistence (24h)", "Baseline", "Current", "rule_based", pers_23, pers_24, pers_fit_s, pers_inf_s)
         _add_reg_lb("Climatology", "Baseline", "Calendar", "full_train", clim_23, clim_24, clim_fit_s, clim_inf_s)
 
-        t0 = time.perf_counter()
-        ols_140 = NumPyLinearRegression().fit(X_140_tr_std, y_reg_tr)
-        ols_fit_s = time.perf_counter() - t0
         ols_23 = ols_140.predict(X_140_dev_std)
         t0 = time.perf_counter()
         ols_24 = ols_140.predict(X_140_eval_std)
         ols_inf_s = time.perf_counter() - t0
         _add_reg_lb("OLS (140F)", "Linear", "D_full_140", "full_train", ols_23, ols_24, ols_fit_s, ols_inf_s, preprocess_s=sc_140_duration_sec)
 
-        t0 = time.perf_counter()
-        ridge_140 = RidgeRegression(alpha=0.01, solver="analytical").fit(X_140_tr_std, y_reg_tr)
-        ridge_fit_s = time.perf_counter() - t0
         ridge_23 = ridge_140.predict(X_140_dev_std)
         t0 = time.perf_counter()
         ridge_24 = ridge_140.predict(X_140_eval_std)
         ridge_inf_s = time.perf_counter() - t0
         _add_reg_lb("Ridge (alpha=0.01, 140F)", "Linear", "D_full_140", "full_train", ridge_23, ridge_24, ridge_fit_s, ridge_inf_s, preprocess_s=sc_140_duration_sec)
 
-        t0 = time.perf_counter()
-        ridge_pca = RidgeRegression(alpha=0.01, solver="analytical").fit(X_pca132_tr, y_reg_tr)
-        ridge_pca_fit_s = time.perf_counter() - t0
         ridge_pca_23 = ridge_pca.predict(X_pca132_dev)
         t0 = time.perf_counter()
         ridge_pca_24 = ridge_pca.predict(X_pca132_eval)
@@ -1634,16 +1835,6 @@ def run_ensemble_experiments(
                 }
             )
 
-        t0 = time.perf_counter()
-        hist_bl = HistoricalPrevalenceBaseline().fit(cls_tr_df, y_cls_tr)
-        hist_fit_s = time.perf_counter() - t0
-        t0 = time.perf_counter()
-        cal_bl = CalendarProbabilityBaseline().fit(cls_tr_df, y_cls_tr)
-        cal_fit_s = time.perf_counter() - t0
-        t0 = time.perf_counter()
-        p_pers_bl = PrecipitationPersistenceBaseline().fit(cls_tr_df)
-        ppers_fit_s = time.perf_counter() - t0
-
         hist_23 = hist_bl.predict_proba(cls_dev_2023)
         t0 = time.perf_counter()
         hist_24 = hist_bl.predict_proba(cls_eval_2024)
@@ -1690,51 +1881,20 @@ def run_ensemble_experiments(
             }
         )
 
-        # LogisticRegression 87F, 140F, PCA(75), LinearSVM
-        c_cols = list(t7_group_map["C_meteo_history_87"].features)
-        t0_prep87 = time.perf_counter()
-        sc_87 = Standardizer().fit(X_raw_tr["C_meteo_history_87"], feature_names=c_cols)
-        X_87_tr_std = sc_87.transform(X_raw_tr["C_meteo_history_87"])
-        X_87_dev_std = sc_87.transform(X_raw_dev["C_meteo_history_87"])
-        X_87_eval_std = sc_87.transform(X_raw_eval["C_meteo_history_87"])
-        sc87_dur_s = time.perf_counter() - t0_prep87
-
-        lr_epochs = 15 if quick else 45
-        t0 = time.perf_counter()
-        lr_87 = LogisticRegression(l2_lambda=1e-4, optimizer=Adam(0.01), batch_size=512, max_epochs=lr_epochs, seed=seed).fit(X_87_tr_std, y_cls_tr)
-        lr87_fit_s = time.perf_counter() - t0
-
-        t0 = time.perf_counter()
-        lr_140 = LogisticRegression(l2_lambda=1e-4, optimizer=Adam(0.01), batch_size=512, max_epochs=lr_epochs, seed=seed).fit(X_140_tr_std, y_cls_tr)
-        lr140_fit_s = time.perf_counter() - t0
-
-        t0 = time.perf_counter()
-        lr_pca75 = LogisticRegression(l2_lambda=1e-4, optimizer=Adam(0.01), batch_size=512, max_epochs=lr_epochs, seed=seed).fit(X_pca75_tr, y_cls_tr)
-        lrpca_fit_s = time.perf_counter() - t0
-
-        t0 = time.perf_counter()
-        svm_140 = LinearSVM(l2_lambda=1e-4, optimizer=Adam(0.01), batch_size=512, max_epochs=lr_epochs, seed=seed).fit(X_140_tr_std, y_cls_tr)
-        svm140_fit_s = time.perf_counter() - t0
-
-        lr87_23 = lr_87.predict_proba(X_87_dev_std)
+        # Evaluate Phase-C fitted LogisticRegression 87F, 140F, PCA(75), LinearSVM with frozen 2023 thresholds
         t0 = time.perf_counter()
         lr87_24 = lr_87.predict_proba(X_87_eval_std)
         lr87_inf_s = time.perf_counter() - t0
-        lr87_thr, _ = _select_best_threshold_on_dev(y_cls_dev, lr87_23, "LogisticRegression (87F)", thr_grid)
         _add_cls_lb("LogisticRegression (87F)", "Linear", "C_meteo_history_87", "full_train", lr87_23, lr87_24, lr87_thr, lr87_fit_s, lr87_inf_s, add_curves=True, preprocess_s=sc87_dur_s)
 
-        lr140_23 = lr_140.predict_proba(X_140_dev_std)
         t0 = time.perf_counter()
         lr140_24 = lr_140.predict_proba(X_140_eval_std)
         lr140_inf_s = time.perf_counter() - t0
-        lr140_thr, _ = _select_best_threshold_on_dev(y_cls_dev, lr140_23, "LogisticRegression (140F)", thr_grid)
         _add_cls_lb("LogisticRegression (140F)", "Linear", "D_full_140", "full_train", lr140_23, lr140_24, lr140_thr, lr140_fit_s, lr140_inf_s, add_curves=True, preprocess_s=sc_140_duration_sec)
 
-        lrpca_23 = lr_pca75.predict_proba(X_pca75_dev)
         t0 = time.perf_counter()
         lrpca_24 = lr_pca75.predict_proba(X_pca75_eval)
         lrpca_inf_s = time.perf_counter() - t0
-        lrpca_thr, _ = _select_best_threshold_on_dev(y_cls_dev, lrpca_23, f"PCA({pca75_k}) + LogReg", thr_grid)
         _add_cls_lb(f"PCA({pca75_k}) + LogReg", "Linear", "F_pca", "full_train", lrpca_23, lrpca_24, lrpca_thr, lrpca_fit_s, lrpca_inf_s, preprocess_s=sc_140_duration_sec + pca_duration_sec)
 
         svm_23 = svm_140.decision_function(X_140_dev_std)
@@ -1764,11 +1924,9 @@ def run_ensemble_experiments(
         ada_inf_s = time.perf_counter() - t0
         _add_cls_lb(f"Custom BinaryAdaBoost ({len(ada_cls.estimators_)}s)", "CustomBoosting", "D_full_140", f"subset_n={sub_n_custom}", ada_cls.decision_function(X_dv_140), ada_24, 0.0, ada_cls.fit_duration_sec_, ada_inf_s, ada_cls, is_prob=False)
 
-        gbc_23 = custom_gbc.predict_proba(X_dv_140)
         t0 = time.perf_counter()
         gbc_24 = custom_gbc.predict_proba(X_ev_140)
         gbc_inf_s = time.perf_counter() - t0
-        gbc_thr, _ = _select_best_threshold_on_dev(y_cls_dev, gbc_23, "Custom GradBoost", thr_grid)
         _add_cls_lb(f"Custom GradBoost ({custom_gbc.best_iteration_}s)", "CustomBoosting", "D_full_140", f"subset_n={sub_n_custom}", gbc_23, gbc_24, gbc_thr, custom_gbc.fit_duration_sec_, gbc_inf_s, custom_gbc)
 
         # Frozen optimized full-data library classifiers + Calibration Table
@@ -1815,12 +1973,12 @@ def run_ensemble_experiments(
                     calib_plot_items.append(_calib_item(f"{fam} Platt(2023)", p24_platt))
                     calib_plot_items.append(_calib_item(f"{fam} Isotonic(2023)", p24_iso))
 
-        # Add HGB Representation comparison rows
+        # Add HGB Representation comparison rows using frozen Phase-C thresholds
         for rk, (m_rep_c, r_ev_c, _) in rep_models_cls.items():
             if rk == "D_full_140":
                 continue
             p23_rk = cls_candidates[f"HGB Rep ({rk})"]["dev_prob"]
-            thr_rk, _ = _select_best_threshold_on_dev(y_cls_dev, p23_rk, f"HGB ({rk})", thr_grid)
+            thr_rk = rep_cls_thresholds[rk]
             t0 = time.perf_counter()
             p24_rk = m_rep_c.predict_proba(r_ev_c)[:, 1]
             rep_c_inf_s = time.perf_counter() - t0
