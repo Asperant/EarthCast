@@ -57,7 +57,13 @@ def _accumulate_grad(
         )
     tid = id(target)
     if tid in grad_buffers:
-        grad_buffers[tid] = grad_buffers[tid] + arr
+        with np.errstate(over="ignore", invalid="ignore"):
+            combined = grad_buffers[tid] + arr
+        if not np.isfinite(combined).all():
+            raise ValueError(
+                f"Non-finite accumulated gradient detected during backward pass at op={target._op or 'leaf'}."
+            )
+        grad_buffers[tid] = combined
     else:
         grad_buffers[tid] = arr.copy()
 
@@ -115,14 +121,25 @@ def reverse_mode_backward(root: Tensor, gradient: np.ndarray | float | None = No
         if node._backward is not None:
             node._backward(node_grad, grad_buffers)
 
+    # Validate all leaf accumulations before mutating any leaf._grad so errors stay atomic.
+    pending_leaf_grads: list[tuple[Tensor, np.ndarray]] = []
     for node in topo:
         if node.is_leaf and node.requires_grad:
             g = grad_buffers.get(id(node))
             if g is not None:
                 if node._grad is None:
-                    node._grad = g.copy()
+                    combined = g.copy()
                 else:
-                    node._grad = node._grad + g
+                    with np.errstate(over="ignore", invalid="ignore"):
+                        combined = node._grad + g
+                if not np.isfinite(combined).all():
+                    raise ValueError(
+                        f"Non-finite accumulated leaf gradient detected for Tensor(label={node.label!r}, shape={node.shape})."
+                    )
+                pending_leaf_grads.append((node, combined))
+
+    for node, final_grad in pending_leaf_grads:
+        node._grad = final_grad
 
 
 def inspect_graph(root: Tensor) -> dict[str, Any]:

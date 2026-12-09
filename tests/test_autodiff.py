@@ -397,3 +397,25 @@ def test_stale_computational_graph_rejected_without_partial_grads() -> None:
         loss.backward()
     np.testing.assert_allclose(b.grad, b_grad_before, atol=0.0, rtol=0.0)
 
+
+def test_gradient_accumulation_overflow_is_rejected_atomically() -> None:
+    # 1. Forward stays finite (0.0), while two backward branch contributions sum past float64 max
+    x = Tensor(0.5, requires_grad=True)
+    y = (x * 1.2e308) + ((x - 1.0) * 1.2e308)
+    with pytest.raises(ValueError, match="Non-finite accumulated gradient"):
+        y.backward()
+    assert x.grad is None
+
+    # 2. Existing finite leaf gradient + new finite contribution overflowing across sibling leaves
+    w1 = Tensor(1.0, requires_grad=True, label="w1")
+    w2 = Tensor(0.0, requires_grad=True, label="w2")
+    w1.grad = np.array(5.0, dtype=np.float64)
+    w2.grad = np.array(1e308, dtype=np.float64)
+    loss = w1 + (w2 * 1e308)
+    with pytest.raises(ValueError, match="Non-finite accumulated leaf gradient"):
+        loss.backward()
+    # Neither w1.grad nor w2.grad may be partially corrupted on failure
+    assert float(w1.grad) == 5.0
+    assert float(w2.grad) == 1e308
+
+
