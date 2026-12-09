@@ -1,0 +1,7 @@
+{
+  "regression_reload_max_abs_diff": 0.0,
+  "classification_reload_prob_max_abs_diff": 0.0,
+  "multitask_temp_max_abs_diff": 0.0,
+  "multitask_rain_max_abs_diff": 0.0,
+  "reg_save_seconds": 0.006519091999507509
+}

@@ -1,0 +1,29 @@
+{
+  "pytorch_practical": {
+    "available": true,
+    "regression": {
+      "fit_seconds": 3.8040409409995846,
+      "eval_metric": 1.957584177120132,
+      "epochs": 19,
+      "dtype": "float32"
+    },
+    "classification": {
+      "fit_seconds": 1.3748585310004273,
+      "eval_metric": 0.8158014175789718,
+      "epochs": 5,
+      "dtype": "float32"
+    }
+  },
+  "dropout": {
+    "available": true,
+    "forward_max_diff": 0.0,
+    "grad_max_diff": 0.0
+  },
+  "activations": {
+    "available": true,
+    "silu_fwd_max_diff": 4.440892098500626e-16,
+    "silu_grad_max_diff": 2.220446049250313e-16,
+    "gelu_fwd_max_diff": 3.253613351875343e-16,
+    "gelu_grad_max_diff": 2.856486182999058e-15
+  }
+}

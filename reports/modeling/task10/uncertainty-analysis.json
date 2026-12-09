@@ -1,0 +1,73 @@
+{
+  "block_length": 168,
+  "comparisons": [
+    {
+      "label": "Temp RMSE: T10 Sel - T09 Ref (\u00b0C)",
+      "delta_mean": 0.08377861591469937,
+      "ci_low": 0.040642809551783475,
+      "ci_high": 0.1332202012715193,
+      "metric": "RMSE",
+      "block_length_hours": 168,
+      "n_replicates_requested": 300,
+      "n_replicates_valid": 300,
+      "model_a_point": 1.9332780900852695,
+      "model_b_point": 1.8508132516431899,
+      "point_diff_a_minus_b": 0.08246483844207964,
+      "bootstrap_mean_diff": 0.08377861591469937,
+      "bootstrap_std_diff": 0.023779081100768713,
+      "ci_95_low": 0.040642809551783475,
+      "ci_95_high": 0.1332202012715193
+    },
+    {
+      "label": "Temp RMSE: T10 Sel - LightGBM (\u00b0C)",
+      "delta_mean": 0.13008792977105924,
+      "ci_low": 0.07403914473140331,
+      "ci_high": 0.18965769434582502,
+      "metric": "RMSE",
+      "block_length_hours": 168,
+      "n_replicates_requested": 300,
+      "n_replicates_valid": 300,
+      "model_a_point": 1.9332780900852695,
+      "model_b_point": 1.7999287385402998,
+      "point_diff_a_minus_b": 0.13334935154496974,
+      "bootstrap_mean_diff": 0.13008792977105924,
+      "bootstrap_std_diff": 0.029605194300812203,
+      "ci_95_low": 0.07403914473140331,
+      "ci_95_high": 0.18965769434582502
+    },
+    {
+      "label": "Rain AP: T10 Sel - T09 Ref",
+      "delta_mean": 0.0185083601182128,
+      "ci_low": 0.0015464182943291916,
+      "ci_high": 0.03580275431852285,
+      "metric": "AP",
+      "block_length_hours": 168,
+      "n_replicates_requested": 300,
+      "n_replicates_valid": 300,
+      "model_a_point": 0.8172153055070127,
+      "model_b_point": 0.8023433845480595,
+      "point_diff_a_minus_b": 0.014871920958953178,
+      "bootstrap_mean_diff": 0.0185083601182128,
+      "bootstrap_std_diff": 0.00867277375355478,
+      "ci_95_low": 0.0015464182943291916,
+      "ci_95_high": 0.03580275431852285
+    },
+    {
+      "label": "Rain AP: T10 Sel - LightGBM",
+      "delta_mean": -0.006862247236933564,
+      "ci_low": -0.036490194482617366,
+      "ci_high": 0.018966574152589195,
+      "metric": "AP",
+      "block_length_hours": 168,
+      "n_replicates_requested": 300,
+      "n_replicates_valid": 300,
+      "model_a_point": 0.8172153055070127,
+      "model_b_point": 0.823871491415235,
+      "point_diff_a_minus_b": -0.006656185908222256,
+      "bootstrap_mean_diff": -0.006862247236933564,
+      "bootstrap_std_diff": 0.014294814575077348,
+      "ci_95_low": -0.036490194482617366,
+      "ci_95_high": 0.018966574152589195
+    }
+  ]
+}

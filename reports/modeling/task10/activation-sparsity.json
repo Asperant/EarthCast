@@ -1,0 +1,70 @@
+{
+  "models": [
+    {
+      "label": "T09 Temp Ref",
+      "zero_activation_fraction": 0.57177734375,
+      "inactive_neuron_fraction": 0.14583333333333334,
+      "persistent_inactive_fraction": 0.09375
+    },
+    {
+      "label": "T10 Temp Sel",
+      "zero_activation_fraction": 0.0,
+      "inactive_neuron_fraction": 0.0,
+      "persistent_inactive_fraction": 0.0
+    },
+    {
+      "label": "T09 Rain Ref",
+      "zero_activation_fraction": 0.49346923828125,
+      "inactive_neuron_fraction": 0.07291666666666667,
+      "persistent_inactive_fraction": 0.041666666666666664
+    },
+    {
+      "label": "T10 Rain Sel",
+      "zero_activation_fraction": 0.568389892578125,
+      "inactive_neuron_fraction": 0.08333333333333333,
+      "persistent_inactive_fraction": 0.020833333333333332
+    }
+  ],
+  "persistent_traces": [
+    {
+      "label": "T09 Temp Ref",
+      "epochs": [
+        1,
+        11,
+        7
+      ],
+      "inactive_fractions": [
+        0.11458333333333333,
+        0.14583333333333334,
+        0.14583333333333334
+      ]
+    },
+    {
+      "label": "T10 Temp Sel",
+      "epochs": [
+        1,
+        11,
+        19
+      ],
+      "inactive_fractions": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "label": "T09 Rain Ref",
+      "epochs": [
+        1,
+        11,
+        4
+      ],
+      "inactive_fractions": [
+        0.0625,
+        0.07291666666666667,
+        0.07291666666666667
+      ]
+    }
+  ],
+  "note": "Inactivity on a finite diagnostic sample does not prove permanent neuron death."
+}

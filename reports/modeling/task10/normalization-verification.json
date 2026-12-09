@@ -1,0 +1,17 @@
+{
+  "available": true,
+  "batchnorm": {
+    "forward_max_diff": 4.440892098500626e-16,
+    "dx_max_diff": 8.881784197001252e-16,
+    "dgamma_max_diff": 1.7763568394002505e-15,
+    "dbeta_max_diff": 0.0,
+    "running_mean_max_diff": 0.0,
+    "running_var_max_diff": 2.220446049250313e-16
+  },
+  "layernorm": {
+    "forward_max_diff": 6.661338147750939e-16,
+    "dx_max_diff": 1.3322676295501878e-15,
+    "dgamma_max_diff": 1.3322676295501878e-15,
+    "dbeta_max_diff": 0.0
+  }
+}

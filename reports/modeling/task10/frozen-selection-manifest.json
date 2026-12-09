@@ -1,0 +1,935 @@
+{
+  "protocol": "Train 2015-2022 -> Selection/Early-Stopping/Threshold/Calibration 2023 ONLY -> Freeze -> Eval 2024",
+  "holdout_2025_accessed": false,
+  "data_source": "real_antalya_guarded",
+  "dataset_fingerprints": {
+    "reg_train_sha256": "8108d9026abf47d18e50971b7455b225951d6d8ba7ba88cf228190ae40957f08",
+    "reg_val_sha256": "c41e3ad40dc67ca8c41a7c89b248bcb815afcf4d67ca2aadc2ab752d6018ab59",
+    "cls_train_sha256": "f813873401c420ed2a9d7b458f38120c5d38744ced3f4467042bfbdfa6c186c7",
+    "cls_val_sha256": "62ef13e317fcb8990053b1c752fd0feaf1113d40db2f8b0090e79367112449dc"
+  },
+  "seed": 42,
+  "selected_temperature": {
+    "candidate_id": "t10_reg_gelu_ln",
+    "representation": "B_19",
+    "feature_ordering": [
+      "temperature_2m",
+      "relative_humidity_2m",
+      "dew_point_2m",
+      "precipitation",
+      "surface_pressure",
+      "pressure_msl",
+      "wind_speed_10m",
+      "cloud_cover",
+      "shortwave_radiation",
+      "wind_direction_sin",
+      "wind_direction_cos",
+      "hour_of_day_sin",
+      "hour_of_day_cos",
+      "day_of_week_sin",
+      "day_of_week_cos",
+      "month_sin",
+      "month_cos",
+      "day_of_year_sin",
+      "day_of_year_cos"
+    ],
+    "spec": {
+      "candidate_id": "t10_reg_gelu_ln",
+      "rep": "B_19",
+      "hidden": [
+        64,
+        32
+      ],
+      "act": "gelu",
+      "init": "he_normal",
+      "opt": {
+        "name": "adamw",
+        "learning_rate": 0.003,
+        "weight_decay": 0.001
+      },
+      "bs": 512,
+      "dropout_p": 0.0,
+      "norm": "layernorm",
+      "norm_pos": "post",
+      "residual_blk": false,
+      "residual_mode": false,
+      "clip": 5.0,
+      "scheduler": null
+    },
+    "best_epoch": 19,
+    "dev_2023_rmse": 1.6802488440355061,
+    "parameter_count": 3585
+  },
+  "selected_precipitation": {
+    "candidate_id": "t10_cls_dropout_01",
+    "representation": "C_87",
+    "feature_ordering": [
+      "temperature_2m",
+      "relative_humidity_2m",
+      "dew_point_2m",
+      "precipitation",
+      "surface_pressure",
+      "pressure_msl",
+      "wind_speed_10m",
+      "cloud_cover",
+      "shortwave_radiation",
+      "wind_direction_sin",
+      "wind_direction_cos",
+      "hour_of_day_sin",
+      "hour_of_day_cos",
+      "day_of_week_sin",
+      "day_of_week_cos",
+      "month_sin",
+      "month_cos",
+      "day_of_year_sin",
+      "day_of_year_cos",
+      "temperature_2m_lag_1h",
+      "temperature_2m_lag_3h",
+      "temperature_2m_lag_6h",
+      "temperature_2m_lag_12h",
+      "temperature_2m_lag_24h",
+      "temperature_2m_lag_48h",
+      "temperature_2m_lag_72h",
+      "temperature_2m_lag_168h",
+      "relative_humidity_2m_lag_1h",
+      "relative_humidity_2m_lag_6h",
+      "relative_humidity_2m_lag_24h",
+      "relative_humidity_2m_lag_72h",
+      "relative_humidity_2m_lag_168h",
+      "dew_point_2m_lag_1h",
+      "dew_point_2m_lag_6h",
+      "dew_point_2m_lag_24h",
+      "dew_point_2m_lag_72h",
+      "dew_point_2m_lag_168h",
+      "surface_pressure_lag_1h",
+      "surface_pressure_lag_6h",
+      "surface_pressure_lag_24h",
+      "surface_pressure_lag_72h",
+      "surface_pressure_lag_168h",
+      "pressure_msl_lag_1h",
+      "pressure_msl_lag_6h",
+      "pressure_msl_lag_24h",
+      "pressure_msl_lag_72h",
+      "pressure_msl_lag_168h",
+      "precipitation_lag_1h",
+      "precipitation_lag_6h",
+      "precipitation_lag_24h",
+      "precipitation_lag_72h",
+      "precipitation_lag_168h",
+      "cloud_cover_lag_1h",
+      "cloud_cover_lag_6h",
+      "cloud_cover_lag_24h",
+      "cloud_cover_lag_72h",
+      "cloud_cover_lag_168h",
+      "relative_humidity_2m_rolling_mean_24h",
+      "relative_humidity_2m_rolling_std_24h",
+      "relative_humidity_2m_rolling_mean_168h",
+      "relative_humidity_2m_rolling_std_168h",
+      "dew_point_2m_rolling_mean_24h",
+      "dew_point_2m_rolling_std_24h",
+      "dew_point_2m_rolling_mean_168h",
+      "dew_point_2m_rolling_std_168h",
+      "surface_pressure_rolling_mean_24h",
+      "surface_pressure_rolling_std_24h",
+      "surface_pressure_rolling_mean_168h",
+      "surface_pressure_rolling_std_168h",
+      "pressure_msl_rolling_mean_24h",
+      "pressure_msl_rolling_std_24h",
+      "pressure_msl_rolling_mean_168h",
+      "pressure_msl_rolling_std_168h",
+      "precipitation_rolling_sum_3h",
+      "precipitation_rolling_sum_6h",
+      "precipitation_rolling_sum_12h",
+      "precipitation_rolling_sum_24h",
+      "precipitation_rolling_sum_72h",
+      "precipitation_rolling_sum_168h",
+      "cloud_cover_rolling_mean_24h",
+      "cloud_cover_rolling_mean_168h",
+      "surface_pressure_change_3h",
+      "pressure_msl_change_3h",
+      "surface_pressure_change_6h",
+      "pressure_msl_change_6h",
+      "surface_pressure_change_24h",
+      "pressure_msl_change_24h"
+    ],
+    "spec": {
+      "candidate_id": "t10_cls_dropout_01",
+      "rep": "C_87",
+      "hidden": [
+        64,
+        32
+      ],
+      "act": "relu",
+      "init": "he_normal",
+      "opt": {
+        "name": "adam",
+        "learning_rate": 0.003
+      },
+      "bs": 512,
+      "dropout_p": 0.1,
+      "norm": null,
+      "norm_pos": "post",
+      "residual_blk": false,
+      "class_weight": null,
+      "clip": null,
+      "scheduler": null
+    },
+    "best_epoch": 5,
+    "dev_2023_ap": 0.8460791753495521,
+    "frozen_threshold_f1_2023": 0.3,
+    "platt_threshold_2023": 0.35,
+    "isotonic_threshold_2023": 0.325,
+    "platt_coef": {
+      "method": "platt_sigmoid",
+      "coef": 0.7779152362572658,
+      "intercept": 0.005297112161503565,
+      "dev_h2_ece_before": 0.025546937307675825,
+      "dev_h2_ece_after": 0.012204155607426452,
+      "dev_h2_brier_before": 0.06314437474444021,
+      "dev_h2_brier_after": 0.06190185879573135
+    },
+    "parameter_count": 7745
+  },
+  "selected_multitask": {
+    "candidate_id": "mt_t10_reg_w2_1",
+    "spec": {
+      "mt_id": "mt_t10_reg_w2_1",
+      "hidden": [
+        128,
+        64
+      ],
+      "act": "gelu",
+      "opt": {
+        "name": "adamw",
+        "learning_rate": 0.0025,
+        "weight_decay": 0.003
+      },
+      "dropout_p": 0.15,
+      "norm": "layernorm",
+      "residual_blk": false,
+      "clip": 5.0,
+      "scheduler": {
+        "name": "warmup_cosine",
+        "warmup_steps": 2,
+        "total_steps": 22,
+        "eta_min": 0.0002,
+        "start_factor": 0.3
+      },
+      "lt": 2.0,
+      "lr": 1.0
+    },
+    "best_epoch": 19
+  },
+  "predeclared_regression_candidates": [
+    {
+      "candidate_id": "t10_reg_t09_ref",
+      "rep": "B_19",
+      "hidden": [
+        64,
+        32
+      ],
+      "act": "relu",
+      "init": "he_normal",
+      "opt": {
+        "name": "adam",
+        "learning_rate": 0.005
+      },
+      "bs": 512,
+      "dropout_p": 0.0,
+      "norm": null,
+      "norm_pos": "post",
+      "residual_blk": false,
+      "residual_mode": false,
+      "clip": null,
+      "scheduler": null
+    },
+    {
+      "candidate_id": "t10_reg_dropout_01",
+      "rep": "B_19",
+      "hidden": [
+        64,
+        32
+      ],
+      "act": "relu",
+      "init": "he_normal",
+      "opt": {
+        "name": "adam",
+        "learning_rate": 0.005
+      },
+      "bs": 512,
+      "dropout_p": 0.1,
+      "norm": null,
+      "norm_pos": "post",
+      "residual_blk": false,
+      "residual_mode": false,
+      "clip": null,
+      "scheduler": null
+    },
+    {
+      "candidate_id": "t10_reg_dropout_02",
+      "rep": "B_19",
+      "hidden": [
+        64,
+        32
+      ],
+      "act": "relu",
+      "init": "he_normal",
+      "opt": {
+        "name": "adam",
+        "learning_rate": 0.005
+      },
+      "bs": 512,
+      "dropout_p": 0.2,
+      "norm": null,
+      "norm_pos": "post",
+      "residual_blk": false,
+      "residual_mode": false,
+      "clip": null,
+      "scheduler": null
+    },
+    {
+      "candidate_id": "t10_reg_batchnorm",
+      "rep": "B_19",
+      "hidden": [
+        64,
+        32
+      ],
+      "act": "relu",
+      "init": "he_normal",
+      "opt": {
+        "name": "adam",
+        "learning_rate": 0.004
+      },
+      "bs": 512,
+      "dropout_p": 0.0,
+      "norm": "batchnorm",
+      "norm_pos": "post",
+      "residual_blk": false,
+      "residual_mode": false,
+      "clip": null,
+      "scheduler": null
+    },
+    {
+      "candidate_id": "t10_reg_layernorm",
+      "rep": "B_19",
+      "hidden": [
+        64,
+        32
+      ],
+      "act": "relu",
+      "init": "he_normal",
+      "opt": {
+        "name": "adam",
+        "learning_rate": 0.004
+      },
+      "bs": 512,
+      "dropout_p": 0.0,
+      "norm": "layernorm",
+      "norm_pos": "post",
+      "residual_blk": false,
+      "residual_mode": false,
+      "clip": null,
+      "scheduler": null
+    },
+    {
+      "candidate_id": "t10_reg_adamw_1e3",
+      "rep": "B_19",
+      "hidden": [
+        64,
+        32
+      ],
+      "act": "relu",
+      "init": "he_normal",
+      "opt": {
+        "name": "adamw",
+        "learning_rate": 0.004,
+        "weight_decay": 0.001
+      },
+      "bs": 512,
+      "dropout_p": 0.0,
+      "norm": null,
+      "norm_pos": "post",
+      "residual_blk": false,
+      "residual_mode": false,
+      "clip": null,
+      "scheduler": null
+    },
+    {
+      "candidate_id": "t10_reg_adamw_1e2",
+      "rep": "B_19",
+      "hidden": [
+        64,
+        32
+      ],
+      "act": "relu",
+      "init": "he_normal",
+      "opt": {
+        "name": "adamw",
+        "learning_rate": 0.004,
+        "weight_decay": 0.01
+      },
+      "bs": 512,
+      "dropout_p": 0.0,
+      "norm": null,
+      "norm_pos": "post",
+      "residual_blk": false,
+      "residual_mode": false,
+      "clip": null,
+      "scheduler": null
+    },
+    {
+      "candidate_id": "t10_reg_warmup_cosine",
+      "rep": "B_19",
+      "hidden": [
+        64,
+        32
+      ],
+      "act": "relu",
+      "init": "he_normal",
+      "opt": {
+        "name": "adam",
+        "learning_rate": 0.005
+      },
+      "bs": 512,
+      "dropout_p": 0.0,
+      "norm": null,
+      "norm_pos": "post",
+      "residual_blk": false,
+      "residual_mode": false,
+      "clip": null,
+      "scheduler": {
+        "name": "warmup_cosine",
+        "warmup_steps": 2,
+        "total_steps": 22,
+        "eta_min": 0.0002,
+        "start_factor": 0.3
+      }
+    },
+    {
+      "candidate_id": "t10_reg_plateau",
+      "rep": "B_19",
+      "hidden": [
+        64,
+        32
+      ],
+      "act": "relu",
+      "init": "he_normal",
+      "opt": {
+        "name": "adam",
+        "learning_rate": 0.005
+      },
+      "bs": 512,
+      "dropout_p": 0.0,
+      "norm": null,
+      "norm_pos": "post",
+      "residual_blk": false,
+      "residual_mode": false,
+      "clip": null,
+      "scheduler": {
+        "name": "reduce_on_plateau",
+        "mode": "min",
+        "factor": 0.5,
+        "patience": 2,
+        "min_lr": 0.0002
+      }
+    },
+    {
+      "candidate_id": "t10_reg_gelu_ln",
+      "rep": "B_19",
+      "hidden": [
+        64,
+        32
+      ],
+      "act": "gelu",
+      "init": "he_normal",
+      "opt": {
+        "name": "adamw",
+        "learning_rate": 0.003,
+        "weight_decay": 0.001
+      },
+      "bs": 512,
+      "dropout_p": 0.0,
+      "norm": "layernorm",
+      "norm_pos": "post",
+      "residual_blk": false,
+      "residual_mode": false,
+      "clip": 5.0,
+      "scheduler": null
+    },
+    {
+      "candidate_id": "t10_reg_residual_19",
+      "rep": "B_19",
+      "hidden": [
+        64,
+        64
+      ],
+      "act": "gelu",
+      "init": "he_normal",
+      "opt": {
+        "name": "adamw",
+        "learning_rate": 0.003,
+        "weight_decay": 0.001
+      },
+      "bs": 512,
+      "dropout_p": 0.1,
+      "norm": "layernorm",
+      "norm_pos": "pre",
+      "residual_blk": true,
+      "residual_mode": false,
+      "clip": 5.0,
+      "scheduler": {
+        "name": "warmup_cosine",
+        "warmup_steps": 2,
+        "total_steps": 22,
+        "eta_min": 0.0002,
+        "start_factor": 0.3
+      }
+    },
+    {
+      "candidate_id": "t10_reg_combined_140",
+      "rep": "D_140",
+      "hidden": [
+        128,
+        64,
+        32
+      ],
+      "act": "gelu",
+      "init": "he_normal",
+      "opt": {
+        "name": "adamw",
+        "learning_rate": 0.0025,
+        "weight_decay": 0.005
+      },
+      "bs": 512,
+      "dropout_p": 0.15,
+      "norm": "layernorm",
+      "norm_pos": "post",
+      "residual_blk": false,
+      "residual_mode": false,
+      "clip": 5.0,
+      "scheduler": {
+        "name": "warmup_cosine",
+        "warmup_steps": 2,
+        "total_steps": 22,
+        "eta_min": 0.0002,
+        "start_factor": 0.3
+      }
+    },
+    {
+      "candidate_id": "t10_reg_combined_140_res",
+      "rep": "D_140",
+      "hidden": [
+        128,
+        64,
+        32
+      ],
+      "act": "gelu",
+      "init": "he_normal",
+      "opt": {
+        "name": "adamw",
+        "learning_rate": 0.0025,
+        "weight_decay": 0.005
+      },
+      "bs": 512,
+      "dropout_p": 0.15,
+      "norm": "layernorm",
+      "norm_pos": "post",
+      "residual_blk": false,
+      "residual_mode": true,
+      "clip": 5.0,
+      "scheduler": {
+        "name": "warmup_cosine",
+        "warmup_steps": 2,
+        "total_steps": 22,
+        "eta_min": 0.0002,
+        "start_factor": 0.3
+      }
+    },
+    {
+      "candidate_id": "t10_reg_combined_19_silu",
+      "rep": "B_19",
+      "hidden": [
+        128,
+        64,
+        32
+      ],
+      "act": "silu",
+      "init": "he_normal",
+      "opt": {
+        "name": "adamw",
+        "learning_rate": 0.003,
+        "weight_decay": 0.001
+      },
+      "bs": 512,
+      "dropout_p": 0.1,
+      "norm": "batchnorm",
+      "norm_pos": "post",
+      "residual_blk": false,
+      "residual_mode": false,
+      "clip": 5.0,
+      "scheduler": {
+        "name": "warmup_cosine",
+        "warmup_steps": 2,
+        "total_steps": 22,
+        "eta_min": 0.0002,
+        "start_factor": 0.3
+      }
+    }
+  ],
+  "predeclared_classification_candidates": [
+    {
+      "candidate_id": "t10_cls_t09_ref",
+      "rep": "C_87",
+      "hidden": [
+        64,
+        32
+      ],
+      "act": "relu",
+      "init": "he_normal",
+      "opt": {
+        "name": "adam",
+        "learning_rate": 0.003
+      },
+      "bs": 512,
+      "dropout_p": 0.0,
+      "norm": null,
+      "norm_pos": "post",
+      "residual_blk": false,
+      "class_weight": null,
+      "clip": null,
+      "scheduler": null
+    },
+    {
+      "candidate_id": "t10_cls_dropout_01",
+      "rep": "C_87",
+      "hidden": [
+        64,
+        32
+      ],
+      "act": "relu",
+      "init": "he_normal",
+      "opt": {
+        "name": "adam",
+        "learning_rate": 0.003
+      },
+      "bs": 512,
+      "dropout_p": 0.1,
+      "norm": null,
+      "norm_pos": "post",
+      "residual_blk": false,
+      "class_weight": null,
+      "clip": null,
+      "scheduler": null
+    },
+    {
+      "candidate_id": "t10_cls_dropout_02",
+      "rep": "C_87",
+      "hidden": [
+        64,
+        32
+      ],
+      "act": "relu",
+      "init": "he_normal",
+      "opt": {
+        "name": "adam",
+        "learning_rate": 0.003
+      },
+      "bs": 512,
+      "dropout_p": 0.2,
+      "norm": null,
+      "norm_pos": "post",
+      "residual_blk": false,
+      "class_weight": null,
+      "clip": null,
+      "scheduler": null
+    },
+    {
+      "candidate_id": "t10_cls_batchnorm",
+      "rep": "C_87",
+      "hidden": [
+        64,
+        32
+      ],
+      "act": "relu",
+      "init": "he_normal",
+      "opt": {
+        "name": "adam",
+        "learning_rate": 0.003
+      },
+      "bs": 512,
+      "dropout_p": 0.0,
+      "norm": "batchnorm",
+      "norm_pos": "post",
+      "residual_blk": false,
+      "class_weight": null,
+      "clip": null,
+      "scheduler": null
+    },
+    {
+      "candidate_id": "t10_cls_layernorm",
+      "rep": "C_87",
+      "hidden": [
+        64,
+        32
+      ],
+      "act": "relu",
+      "init": "he_normal",
+      "opt": {
+        "name": "adam",
+        "learning_rate": 0.003
+      },
+      "bs": 512,
+      "dropout_p": 0.0,
+      "norm": "layernorm",
+      "norm_pos": "post",
+      "residual_blk": false,
+      "class_weight": null,
+      "clip": null,
+      "scheduler": null
+    },
+    {
+      "candidate_id": "t10_cls_adamw_1e3",
+      "rep": "C_87",
+      "hidden": [
+        64,
+        32
+      ],
+      "act": "relu",
+      "init": "he_normal",
+      "opt": {
+        "name": "adamw",
+        "learning_rate": 0.003,
+        "weight_decay": 0.001
+      },
+      "bs": 512,
+      "dropout_p": 0.0,
+      "norm": null,
+      "norm_pos": "post",
+      "residual_blk": false,
+      "class_weight": null,
+      "clip": null,
+      "scheduler": null
+    },
+    {
+      "candidate_id": "t10_cls_adamw_1e2",
+      "rep": "C_87",
+      "hidden": [
+        64,
+        32
+      ],
+      "act": "relu",
+      "init": "he_normal",
+      "opt": {
+        "name": "adamw",
+        "learning_rate": 0.003,
+        "weight_decay": 0.01
+      },
+      "bs": 512,
+      "dropout_p": 0.0,
+      "norm": null,
+      "norm_pos": "post",
+      "residual_blk": false,
+      "class_weight": null,
+      "clip": null,
+      "scheduler": null
+    },
+    {
+      "candidate_id": "t10_cls_warmup_cosine",
+      "rep": "C_87",
+      "hidden": [
+        64,
+        32
+      ],
+      "act": "relu",
+      "init": "he_normal",
+      "opt": {
+        "name": "adam",
+        "learning_rate": 0.003
+      },
+      "bs": 512,
+      "dropout_p": 0.0,
+      "norm": null,
+      "norm_pos": "post",
+      "residual_blk": false,
+      "class_weight": null,
+      "clip": null,
+      "scheduler": {
+        "name": "warmup_cosine",
+        "warmup_steps": 2,
+        "total_steps": 22,
+        "eta_min": 0.0002,
+        "start_factor": 0.3
+      }
+    },
+    {
+      "candidate_id": "t10_cls_plateau",
+      "rep": "C_87",
+      "hidden": [
+        64,
+        32
+      ],
+      "act": "relu",
+      "init": "he_normal",
+      "opt": {
+        "name": "adam",
+        "learning_rate": 0.003
+      },
+      "bs": 512,
+      "dropout_p": 0.0,
+      "norm": null,
+      "norm_pos": "post",
+      "residual_blk": false,
+      "class_weight": null,
+      "clip": null,
+      "scheduler": {
+        "name": "reduce_on_plateau",
+        "mode": "max",
+        "factor": 0.5,
+        "patience": 2,
+        "min_lr": 0.0002
+      }
+    },
+    {
+      "candidate_id": "t10_cls_silu_ln",
+      "rep": "C_87",
+      "hidden": [
+        64,
+        32
+      ],
+      "act": "silu",
+      "init": "he_normal",
+      "opt": {
+        "name": "adamw",
+        "learning_rate": 0.003,
+        "weight_decay": 0.001
+      },
+      "bs": 512,
+      "dropout_p": 0.0,
+      "norm": "layernorm",
+      "norm_pos": "post",
+      "residual_blk": false,
+      "class_weight": null,
+      "clip": 5.0,
+      "scheduler": null
+    },
+    {
+      "candidate_id": "t10_cls_residual_87",
+      "rep": "C_87",
+      "hidden": [
+        64,
+        64
+      ],
+      "act": "gelu",
+      "init": "he_normal",
+      "opt": {
+        "name": "adamw",
+        "learning_rate": 0.0025,
+        "weight_decay": 0.005
+      },
+      "bs": 512,
+      "dropout_p": 0.15,
+      "norm": "layernorm",
+      "norm_pos": "pre",
+      "residual_blk": true,
+      "class_weight": null,
+      "clip": 5.0,
+      "scheduler": {
+        "name": "warmup_cosine",
+        "warmup_steps": 2,
+        "total_steps": 22,
+        "eta_min": 0.0002,
+        "start_factor": 0.3
+      }
+    },
+    {
+      "candidate_id": "t10_cls_combined_140",
+      "rep": "D_140",
+      "hidden": [
+        128,
+        64,
+        32
+      ],
+      "act": "gelu",
+      "init": "he_normal",
+      "opt": {
+        "name": "adamw",
+        "learning_rate": 0.002,
+        "weight_decay": 0.005
+      },
+      "bs": 512,
+      "dropout_p": 0.2,
+      "norm": "layernorm",
+      "norm_pos": "post",
+      "residual_blk": false,
+      "class_weight": null,
+      "clip": 5.0,
+      "scheduler": {
+        "name": "warmup_cosine",
+        "warmup_steps": 2,
+        "total_steps": 22,
+        "eta_min": 0.0002,
+        "start_factor": 0.3
+      }
+    },
+    {
+      "candidate_id": "t10_cls_combined_87_bn",
+      "rep": "C_87",
+      "hidden": [
+        128,
+        64,
+        32
+      ],
+      "act": "gelu",
+      "init": "he_normal",
+      "opt": {
+        "name": "adamw",
+        "learning_rate": 0.0025,
+        "weight_decay": 0.005
+      },
+      "bs": 512,
+      "dropout_p": 0.15,
+      "norm": "batchnorm",
+      "norm_pos": "post",
+      "residual_blk": false,
+      "class_weight": null,
+      "clip": 5.0,
+      "scheduler": {
+        "name": "warmup_cosine",
+        "warmup_steps": 2,
+        "total_steps": 22,
+        "eta_min": 0.0002,
+        "start_factor": 0.3
+      }
+    },
+    {
+      "candidate_id": "t10_cls_balanced_combined_87",
+      "rep": "C_87",
+      "hidden": [
+        128,
+        64,
+        32
+      ],
+      "act": "gelu",
+      "init": "he_normal",
+      "opt": {
+        "name": "adamw",
+        "learning_rate": 0.0025,
+        "weight_decay": 0.005
+      },
+      "bs": 512,
+      "dropout_p": 0.15,
+      "norm": "batchnorm",
+      "norm_pos": "post",
+      "residual_blk": false,
+      "class_weight": "balanced",
+      "clip": 5.0,
+      "scheduler": {
+        "name": "warmup_cosine",
+        "warmup_steps": 2,
+        "total_steps": 22,
+        "eta_min": 0.0002,
+        "start_factor": 0.3
+      }
+    }
+  ]
+}
