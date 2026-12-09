@@ -1,0 +1,52 @@
+{
+  "cases": [
+    {
+      "param_label": "Reg W1",
+      "autodiff_vs_manual_abs": 0.0,
+      "autodiff_vs_pytorch_abs": 6.938893903907228e-18,
+      "fd_max_abs_error": 1.0152318916101244e-10
+    },
+    {
+      "param_label": "Reg b1",
+      "autodiff_vs_manual_abs": 0.0,
+      "autodiff_vs_pytorch_abs": 1.3877787807814457e-17,
+      "fd_max_abs_error": 5.2112654469471664e-11
+    },
+    {
+      "param_label": "Reg W2",
+      "autodiff_vs_manual_abs": 0.0,
+      "autodiff_vs_pytorch_abs": 8.326672684688674e-17,
+      "fd_max_abs_error": 4.153785648774999e-11
+    },
+    {
+      "param_label": "Reg b2",
+      "autodiff_vs_manual_abs": 0.0,
+      "autodiff_vs_pytorch_abs": 0.0,
+      "fd_max_abs_error": 6.692757459347831e-11
+    },
+    {
+      "param_label": "Cls W1",
+      "autodiff_vs_manual_abs": 6.938893903907228e-18,
+      "autodiff_vs_pytorch_abs": 6.938893903907228e-18,
+      "fd_max_abs_error": null
+    },
+    {
+      "param_label": "Cls b1",
+      "autodiff_vs_manual_abs": 6.938893903907228e-18,
+      "autodiff_vs_pytorch_abs": 6.938893903907228e-18,
+      "fd_max_abs_error": null
+    },
+    {
+      "param_label": "Cls W2",
+      "autodiff_vs_manual_abs": 1.0408340855860843e-17,
+      "autodiff_vs_pytorch_abs": 1.9081958235744878e-17,
+      "fd_max_abs_error": null
+    },
+    {
+      "param_label": "Cls b2",
+      "autodiff_vs_manual_abs": 2.7755575615628914e-17,
+      "autodiff_vs_pytorch_abs": 2.7755575615628914e-17,
+      "fd_max_abs_error": null
+    }
+  ]
+}

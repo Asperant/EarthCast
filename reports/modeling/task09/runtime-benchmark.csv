@@ -1,0 +1,8 @@
+label,task,implementation,fit_duration_sec,infer_duration_sec,param_count,n_train,n_eval
+Custom Temp MLP (reg_med_19),regression,Custom Autodiff (float64),3.997675660008099,0.01553108001826331,3393,69936,8760
+Custom Rain MLP (cls_med_87),classification,Custom Autodiff (float64),5.895930781000061,0.02758450200781226,7745,69936,8760
+MultiTask MLP (mt_w1_1),multitask,Custom Autodiff (float64),10.224588906014105,0.025627933006035164,11170,69936,8760
+PyTorch Temp MLP (float64),regression,PyTorch (float64),3.3287866840255447,0.01634207699680701,3393,69936,8760
+PyTorch Temp MLP (float32),regression,PyTorch (float32),2.830401120998431,0.006530935002956539,3393,69936,8760
+PyTorch Rain MLP (float64),classification,PyTorch (float64),5.21374726301292,0.02433638900402002,7745,69936,8760
+PyTorch Rain MLP (float32),classification,PyTorch (float32),4.450131493998924,0.007042098994133994,7745,69936,8760

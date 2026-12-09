@@ -1,0 +1,25 @@
+task,config_id,representation,hidden_dims,activation,init_method,optimizer,learning_rate,batch_size,l2_lambda,variant,param_count,best_epoch,epochs_completed,converged,stop_reason,dev_2023_primary,fit_duration_sec
+regression,reg_lin_140,D_140,[],relu,he_normal,adam,0.01,512,0.0,direct,141,5,11,True,early_stopping,1.7764565759247175,3.157200985995587
+regression,reg_shallow_140,D_140,[32],relu,he_normal,adam,0.005,512,0.0,direct,4545,5,11,True,early_stopping,1.7886419773027846,5.225772127014352
+regression,reg_med_140,D_140,"[64, 32]",relu,he_normal,adam,0.003,512,0.0,direct,11137,7,13,True,early_stopping,1.8237010622843584,9.596174200007226
+regression,reg_large_140,D_140,"[128, 64, 32]",relu,he_normal,adam,0.003,512,0.0,direct,28417,3,9,True,early_stopping,1.815689497846241,11.964436826994643
+regression,reg_med_bs256_140,D_140,"[64, 32]",relu,he_normal,adam,0.003,256,0.0,direct,11137,3,9,True,early_stopping,1.8025431254114632,7.174016306991689
+regression,reg_med_l2_140,D_140,"[64, 32]",relu,he_normal,adam,0.003,512,0.0001,direct,11137,7,13,True,early_stopping,1.7955682341980317,10.7184086140187
+regression,reg_med_tanh_140,D_140,"[64, 32]",tanh,xavier_normal,adam,0.003,512,0.0,direct,11137,4,10,True,early_stopping,1.8708615184745883,6.433198992017424
+regression,reg_med_87,C_87,"[64, 32]",relu,he_normal,adam,0.003,512,0.0,direct,7745,3,9,True,early_stopping,1.8710756620294529,4.421510400017723
+regression,reg_med_19,B_19,"[64, 32]",relu,he_normal,adam,0.005,512,0.0,direct,3393,7,13,True,early_stopping,1.699843493669926,3.997675660008099
+regression,reg_med_residual_140,D_140,"[64, 32]",relu,he_normal,adam,0.003,512,0.0001,residual,11137,3,9,True,early_stopping,1.7343473463785584,7.2790678039891645
+regression,reg_med_mom_140,D_140,"[64, 32]",relu,he_normal,momentum,0.01,512,0.0,direct,11137,21,24,True,max_epochs_reached,1.777226230786988,16.54285449901363
+regression,reg_med_pca75,F_pca75,"[64, 32]",relu,he_normal,adam,0.003,512,0.0,direct,6977,5,11,True,early_stopping,1.8373115549765333,4.7398489019833505
+classification,cls_lin_140,D_140,[],relu,he_normal,adam,0.01,512,0.0,unweighted,141,9,15,True,early_stopping,0.8234699976137725,4.547729654004797
+classification,cls_shallow_140,D_140,[32],relu,he_normal,adam,0.005,512,0.0,unweighted,4545,1,7,True,early_stopping,0.8291157495889419,3.238283037993824
+classification,cls_med_140,D_140,"[64, 32]",relu,he_normal,adam,0.003,512,0.0,unweighted,11137,1,7,True,early_stopping,0.8339898709798256,5.0584170689980965
+classification,cls_large_140,D_140,"[128, 64, 32]",relu,he_normal,adam,0.003,512,0.0,unweighted,28417,1,7,True,early_stopping,0.8310680853428036,9.485690861998592
+classification,cls_med_bs256_140,D_140,"[64, 32]",relu,he_normal,adam,0.003,256,0.0,unweighted,11137,1,7,True,early_stopping,0.8329908918006401,5.80203737699776
+classification,cls_med_l2_140,D_140,"[64, 32]",relu,he_normal,adam,0.003,512,0.0001,unweighted,11137,1,7,True,early_stopping,0.8351674281170609,6.556086835014867
+classification,cls_med_tanh_140,D_140,"[64, 32]",tanh,xavier_normal,adam,0.003,512,0.0,unweighted,11137,2,8,True,early_stopping,0.8306046397131714,6.051150737999706
+classification,cls_med_balanced_140,D_140,"[64, 32]",relu,he_normal,adam,0.003,512,0.0001,balanced,11137,1,7,True,early_stopping,0.8333538948442313,7.647091107995948
+classification,cls_med_87,C_87,"[64, 32]",relu,he_normal,adam,0.003,512,0.0,unweighted,7745,4,10,True,early_stopping,0.8404868343597878,5.895930781000061
+classification,cls_med_19,B_19,"[64, 32]",relu,he_normal,adam,0.005,512,0.0,unweighted,3393,4,10,True,early_stopping,0.8397480835533956,3.5759495419915766
+classification,cls_med_mom_140,D_140,"[64, 32]",relu,he_normal,momentum,0.01,512,0.0,unweighted,11137,4,10,True,early_stopping,0.8304139244142192,7.488641733012628
+classification,cls_med_pca75,F_pca75,"[64, 32]",relu,he_normal,adam,0.003,512,0.0,unweighted,6977,1,7,True,early_stopping,0.8251502933994352,3.4609956460190006

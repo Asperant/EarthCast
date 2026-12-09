@@ -1,0 +1,19 @@
+{
+  "xor": {
+    "linear_acc": 0.75,
+    "mlp_acc": 1.0
+  },
+  "nonlinear_sin_quad": {
+    "rmse_linear": 0.8030118154722464,
+    "rmse_shallow": 0.020658858053850006,
+    "rmse_deep": 0.03896203252489015
+  },
+  "memorization_train_rmse": 0.08561348143627219,
+  "divergent_run": {
+    "optimizer": "GradientDescent(lr=50.0)",
+    "converged": false,
+    "diverged": true,
+    "stop_reason": "diverged_loss",
+    "epochs_completed": 1
+  }
+}

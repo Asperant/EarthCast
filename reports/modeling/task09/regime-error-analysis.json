@@ -1,0 +1,130 @@
+{
+  "evaluation_period": "2024_internal_comparison",
+  "note": "Overlapping 24h positive forecast origins are not independent precipitation events.",
+  "regime_errors": [
+    {
+      "regime_id": 0,
+      "regime_label": "R0: Temperate Clear / Fair",
+      "n_samples": 2581,
+      "positive_origins": 250,
+      "temp_rmse": 1.8375974084368558,
+      "rain_ap": 0.5256492864867789,
+      "rain_fnr_tuned": 0.548
+    },
+    {
+      "regime_id": 1,
+      "regime_label": "R1: Cool Crisp Dry",
+      "n_samples": 1992,
+      "positive_origins": 411,
+      "temp_rmse": 1.720530353350536,
+      "rain_ap": 0.657129545490998,
+      "rain_fnr_tuned": 0.45012165450121655
+    },
+    {
+      "regime_id": 2,
+      "regime_label": "R2: Hot Dry Clear Summer",
+      "n_samples": 3053,
+      "positive_origins": 204,
+      "temp_rmse": 1.8275207100063546,
+      "rain_ap": 0.22826943421324875,
+      "rain_fnr_tuned": 0.9558823529411765
+    },
+    {
+      "regime_id": 3,
+      "regime_label": "R3: Cool-Humid Cyclonic / Rainy",
+      "n_samples": 1134,
+      "positive_origins": 876,
+      "temp_rmse": 2.1411319692557695,
+      "rain_ap": 0.9735450414097524,
+      "rain_fnr_tuned": 0.05365296803652968
+    }
+  ],
+  "summer_rain_scopes": [
+    {
+      "scope_label": "All 2024",
+      "n_samples": 8760,
+      "positive_origins": 1741,
+      "ap": 0.8023433845480595,
+      "fnr": 0.32395175186674324,
+      "f1_tuned": 0.7096774193548387
+    },
+    {
+      "scope_label": "R2 All-Year",
+      "n_samples": 3053,
+      "positive_origins": 204,
+      "ap": 0.22826943421324875,
+      "fnr": 0.9558823529411765,
+      "f1_tuned": 0.08071748878923767
+    },
+    {
+      "scope_label": "JJA Summer",
+      "n_samples": 2208,
+      "positive_origins": 107,
+      "ap": 0.2805686084346391,
+      "fnr": 0.9813084112149533,
+      "f1_tuned": 0.03636363636363636
+    },
+    {
+      "scope_label": "R2 intersect JJA",
+      "n_samples": 2167,
+      "positive_origins": 107,
+      "ap": 0.28091310310404255,
+      "fnr": 0.9813084112149533,
+      "f1_tuned": 0.03636363636363636
+    }
+  ],
+  "paired_block_bootstrap_168h": {
+    "temp_mlp_vs_ridge_140f": {
+      "metric": "rmse",
+      "block_length_hours": 168,
+      "n_replicates_requested": 300,
+      "n_replicates_valid": 300,
+      "model_a_point": 1.8508132516431899,
+      "model_b_point": 1.8127135705431807,
+      "point_diff_a_minus_b": 0.038099681100009164,
+      "bootstrap_mean_diff": 0.03457477492032377,
+      "bootstrap_std_diff": 0.031006686381838202,
+      "ci_95_low": -0.02392170765033391,
+      "ci_95_high": 0.09615190950326508
+    },
+    "rain_mlp_vs_logreg_87f": {
+      "metric": "ap",
+      "block_length_hours": 168,
+      "n_replicates_requested": 300,
+      "n_replicates_valid": 300,
+      "model_a_point": 0.8023433845480595,
+      "model_b_point": 0.8206457260049376,
+      "point_diff_a_minus_b": -0.018302341456878035,
+      "bootstrap_mean_diff": -0.02174111726124273,
+      "bootstrap_std_diff": 0.013779617638000119,
+      "ci_95_low": -0.04973759036623855,
+      "ci_95_high": 0.003450685690329875
+    },
+    "temp_mlp_vs_task07_catboost": {
+      "metric": "rmse",
+      "block_length_hours": 168,
+      "n_replicates_requested": 300,
+      "n_replicates_valid": 300,
+      "model_a_point": 1.8508132516431899,
+      "model_b_point": 1.800931654663107,
+      "point_diff_a_minus_b": 0.04988159698008299,
+      "bootstrap_mean_diff": 0.04640174993190552,
+      "bootstrap_std_diff": 0.025042801047096306,
+      "ci_95_low": 0.0028858288721853487,
+      "ci_95_high": 0.103729083038811
+    },
+    "rain_mlp_vs_task07_lightgbm": {
+      "metric": "ap",
+      "block_length_hours": 168,
+      "n_replicates_requested": 300,
+      "n_replicates_valid": 300,
+      "model_a_point": 0.8023433845480595,
+      "model_b_point": 0.8261205379609325,
+      "point_diff_a_minus_b": -0.02377715341287301,
+      "bootstrap_mean_diff": -0.026838721892780366,
+      "bootstrap_std_diff": 0.01329985001387552,
+      "ci_95_low": -0.0546613770595462,
+      "ci_95_high": -0.0004671649269794147
+    }
+  }
+}

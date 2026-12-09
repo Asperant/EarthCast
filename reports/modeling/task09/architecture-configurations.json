@@ -1,0 +1,425 @@
+{
+  "example_140_128_64_32_1_params": 28417,
+  "regression_candidates": [
+    {
+      "config_id": "reg_lin_140",
+      "rep": "D_140",
+      "hidden": [],
+      "act": "relu",
+      "init": "he_normal",
+      "opt": {
+        "name": "adam",
+        "learning_rate": 0.01
+      },
+      "bs": 512,
+      "l2": 0.0,
+      "residual": false
+    },
+    {
+      "config_id": "reg_shallow_140",
+      "rep": "D_140",
+      "hidden": [
+        32
+      ],
+      "act": "relu",
+      "init": "he_normal",
+      "opt": {
+        "name": "adam",
+        "learning_rate": 0.005
+      },
+      "bs": 512,
+      "l2": 0.0,
+      "residual": false
+    },
+    {
+      "config_id": "reg_med_140",
+      "rep": "D_140",
+      "hidden": [
+        64,
+        32
+      ],
+      "act": "relu",
+      "init": "he_normal",
+      "opt": {
+        "name": "adam",
+        "learning_rate": 0.003
+      },
+      "bs": 512,
+      "l2": 0.0,
+      "residual": false
+    },
+    {
+      "config_id": "reg_large_140",
+      "rep": "D_140",
+      "hidden": [
+        128,
+        64,
+        32
+      ],
+      "act": "relu",
+      "init": "he_normal",
+      "opt": {
+        "name": "adam",
+        "learning_rate": 0.003
+      },
+      "bs": 512,
+      "l2": 0.0,
+      "residual": false
+    },
+    {
+      "config_id": "reg_med_bs256_140",
+      "rep": "D_140",
+      "hidden": [
+        64,
+        32
+      ],
+      "act": "relu",
+      "init": "he_normal",
+      "opt": {
+        "name": "adam",
+        "learning_rate": 0.003
+      },
+      "bs": 256,
+      "l2": 0.0,
+      "residual": false
+    },
+    {
+      "config_id": "reg_med_l2_140",
+      "rep": "D_140",
+      "hidden": [
+        64,
+        32
+      ],
+      "act": "relu",
+      "init": "he_normal",
+      "opt": {
+        "name": "adam",
+        "learning_rate": 0.003
+      },
+      "bs": 512,
+      "l2": 0.0001,
+      "residual": false
+    },
+    {
+      "config_id": "reg_med_tanh_140",
+      "rep": "D_140",
+      "hidden": [
+        64,
+        32
+      ],
+      "act": "tanh",
+      "init": "xavier_normal",
+      "opt": {
+        "name": "adam",
+        "learning_rate": 0.003
+      },
+      "bs": 512,
+      "l2": 0.0,
+      "residual": false
+    },
+    {
+      "config_id": "reg_med_87",
+      "rep": "C_87",
+      "hidden": [
+        64,
+        32
+      ],
+      "act": "relu",
+      "init": "he_normal",
+      "opt": {
+        "name": "adam",
+        "learning_rate": 0.003
+      },
+      "bs": 512,
+      "l2": 0.0,
+      "residual": false
+    },
+    {
+      "config_id": "reg_med_19",
+      "rep": "B_19",
+      "hidden": [
+        64,
+        32
+      ],
+      "act": "relu",
+      "init": "he_normal",
+      "opt": {
+        "name": "adam",
+        "learning_rate": 0.005
+      },
+      "bs": 512,
+      "l2": 0.0,
+      "residual": false
+    },
+    {
+      "config_id": "reg_med_residual_140",
+      "rep": "D_140",
+      "hidden": [
+        64,
+        32
+      ],
+      "act": "relu",
+      "init": "he_normal",
+      "opt": {
+        "name": "adam",
+        "learning_rate": 0.003
+      },
+      "bs": 512,
+      "l2": 0.0001,
+      "residual": true
+    },
+    {
+      "config_id": "reg_med_mom_140",
+      "rep": "D_140",
+      "hidden": [
+        64,
+        32
+      ],
+      "act": "relu",
+      "init": "he_normal",
+      "opt": {
+        "name": "momentum",
+        "learning_rate": 0.01,
+        "beta": 0.9
+      },
+      "bs": 512,
+      "l2": 0.0,
+      "residual": false
+    },
+    {
+      "config_id": "reg_med_pca75",
+      "rep": "F_pca75",
+      "hidden": [
+        64,
+        32
+      ],
+      "act": "relu",
+      "init": "he_normal",
+      "opt": {
+        "name": "adam",
+        "learning_rate": 0.003
+      },
+      "bs": 512,
+      "l2": 0.0,
+      "residual": false
+    }
+  ],
+  "classification_candidates": [
+    {
+      "config_id": "cls_lin_140",
+      "rep": "D_140",
+      "hidden": [],
+      "act": "relu",
+      "init": "he_normal",
+      "opt": {
+        "name": "adam",
+        "learning_rate": 0.01
+      },
+      "bs": 512,
+      "l2": 0.0,
+      "cw": null
+    },
+    {
+      "config_id": "cls_shallow_140",
+      "rep": "D_140",
+      "hidden": [
+        32
+      ],
+      "act": "relu",
+      "init": "he_normal",
+      "opt": {
+        "name": "adam",
+        "learning_rate": 0.005
+      },
+      "bs": 512,
+      "l2": 0.0,
+      "cw": null
+    },
+    {
+      "config_id": "cls_med_140",
+      "rep": "D_140",
+      "hidden": [
+        64,
+        32
+      ],
+      "act": "relu",
+      "init": "he_normal",
+      "opt": {
+        "name": "adam",
+        "learning_rate": 0.003
+      },
+      "bs": 512,
+      "l2": 0.0,
+      "cw": null
+    },
+    {
+      "config_id": "cls_large_140",
+      "rep": "D_140",
+      "hidden": [
+        128,
+        64,
+        32
+      ],
+      "act": "relu",
+      "init": "he_normal",
+      "opt": {
+        "name": "adam",
+        "learning_rate": 0.003
+      },
+      "bs": 512,
+      "l2": 0.0,
+      "cw": null
+    },
+    {
+      "config_id": "cls_med_bs256_140",
+      "rep": "D_140",
+      "hidden": [
+        64,
+        32
+      ],
+      "act": "relu",
+      "init": "he_normal",
+      "opt": {
+        "name": "adam",
+        "learning_rate": 0.003
+      },
+      "bs": 256,
+      "l2": 0.0,
+      "cw": null
+    },
+    {
+      "config_id": "cls_med_l2_140",
+      "rep": "D_140",
+      "hidden": [
+        64,
+        32
+      ],
+      "act": "relu",
+      "init": "he_normal",
+      "opt": {
+        "name": "adam",
+        "learning_rate": 0.003
+      },
+      "bs": 512,
+      "l2": 0.0001,
+      "cw": null
+    },
+    {
+      "config_id": "cls_med_tanh_140",
+      "rep": "D_140",
+      "hidden": [
+        64,
+        32
+      ],
+      "act": "tanh",
+      "init": "xavier_normal",
+      "opt": {
+        "name": "adam",
+        "learning_rate": 0.003
+      },
+      "bs": 512,
+      "l2": 0.0,
+      "cw": null
+    },
+    {
+      "config_id": "cls_med_balanced_140",
+      "rep": "D_140",
+      "hidden": [
+        64,
+        32
+      ],
+      "act": "relu",
+      "init": "he_normal",
+      "opt": {
+        "name": "adam",
+        "learning_rate": 0.003
+      },
+      "bs": 512,
+      "l2": 0.0001,
+      "cw": "balanced"
+    },
+    {
+      "config_id": "cls_med_87",
+      "rep": "C_87",
+      "hidden": [
+        64,
+        32
+      ],
+      "act": "relu",
+      "init": "he_normal",
+      "opt": {
+        "name": "adam",
+        "learning_rate": 0.003
+      },
+      "bs": 512,
+      "l2": 0.0,
+      "cw": null
+    },
+    {
+      "config_id": "cls_med_19",
+      "rep": "B_19",
+      "hidden": [
+        64,
+        32
+      ],
+      "act": "relu",
+      "init": "he_normal",
+      "opt": {
+        "name": "adam",
+        "learning_rate": 0.005
+      },
+      "bs": 512,
+      "l2": 0.0,
+      "cw": null
+    },
+    {
+      "config_id": "cls_med_mom_140",
+      "rep": "D_140",
+      "hidden": [
+        64,
+        32
+      ],
+      "act": "relu",
+      "init": "he_normal",
+      "opt": {
+        "name": "momentum",
+        "learning_rate": 0.01,
+        "beta": 0.9
+      },
+      "bs": 512,
+      "l2": 0.0,
+      "cw": null
+    },
+    {
+      "config_id": "cls_med_pca75",
+      "rep": "F_pca75",
+      "hidden": [
+        64,
+        32
+      ],
+      "act": "relu",
+      "init": "he_normal",
+      "opt": {
+        "name": "adam",
+        "learning_rate": 0.003
+      },
+      "bs": 512,
+      "l2": 0.0,
+      "cw": null
+    }
+  ],
+  "multitask_weights": [
+    {
+      "lambda_temp": 1.0,
+      "lambda_rain": 1.0
+    },
+    {
+      "lambda_temp": 2.0,
+      "lambda_rain": 1.0
+    },
+    {
+      "lambda_temp": 1.0,
+      "lambda_rain": 2.0
+    }
+  ]
+}

@@ -14,9 +14,10 @@ Given weather information available at or before a UTC forecast origin t, predic
 - **Completed (Task 05)**: Leakage-safe 24h binary rain event classification (`target_rain_24h`, `>= 1.0 mm` over `(t, t+24h]`), classification baselines, NumPy `LogisticRegression`, `KNNClassifier`, `GaussianNaiveBayes`, and hinge-loss `LinearSVM` evaluated under chronological `2015–2022` train -> `2023` dev selection -> `2024` frozen comparison, plus calibration and error analysis.
 - **Completed (Task 06)**: From-scratch NumPy `KMeans`, `DBSCAN`, `AgglomerativeClustering`, `NumPyPCA`, and clustering metrics; unsupervised weather regime discovery (`K=4` calendar-free regimes), PCA compression (`80/90/95/99%` variance at `k=16/29/42/67`), downstream PCA forecasting, cluster feature augmentation, and regime-stratified error analysis.
 - **Completed (Task 07)**: From-scratch NumPy CART `DecisionTreeRegressor`/`DecisionTreeClassifier`, `BaggingRegressor`/`BaggingClassifier` (with OOB diagnostics), `RandomForestRegressor`/`RandomForestClassifier`, `BinaryAdaBoostClassifier`, and `GradientBoostingRegressor`/`GradientBoostingClassifier`; scikit-learn & CPU-only `XGBoost`/`LightGBM`/`CatBoost` benchmarks; walk-forward validation (`2019–2022` internal folds); `dev_2023` frozen selection; `eval_2024` internal comparison; permutation & `TreeExplainer` SHAP explainability; regime/summer rain error analysis; and paired moving-block bootstrap uncertainty quantification.
-- **Completed (Task 08)**: NumPy reverse-mode automatic differentiation engine (`earthcast.autodiff`: `Tensor` in `float64`, dynamic DAG, iterative topological traversal, broadcasting reductions via `sum_to_shape`, arithmetic/elementwise/reduction/shape/`matmul`/`getitem` operations, numerically stable losses, central finite-difference & `torch.float64` reference verification, Task 04 optimizer adapter, DOT/JSON graph exports, and measured CPU runtime/memory benchmarks).
+- **Completed (Task 08)**: NumPy reverse-mode automatic differentiation engine (`earthcast.autodiff`: `Tensor` in `float64`, dynamic DAG, iterative topological traversal, stale-graph/overflow/duplicate-parameter protections, `no_grad()`, broadcasting reductions via `sum_to_shape`, arithmetic/elementwise/reduction/shape/`matmul`/`getitem` operations, numerically stable losses, central finite-difference & `torch.float64` reference verification, Task 04 optimizer adapter, DOT/JSON graph exports, and measured CPU runtime/memory benchmarks).
+- **Completed (Task 09)**: Modular neural network engine (`earthcast.nn`: `Parameter`, `Module`, `Linear`, activation layers, `Sequential`, Xavier/He/normal/zero initializers, safe JSON+NPZ inference & resumable training checkpoints, `Trainer` with exact partial-batch loss and `dev_2023` early stopping), `MLPRegressor`, `MLPClassifier`, `MultiTaskMLP`, manual/autodiff/finite-difference/PyTorch backpropagation & trajectory parity (`<= 1.67e-16`), bounded CPU architecture/hyperparameter search, PyTorch practical comparisons, shared-trunk multi-task learning, regime/summer error analysis, seed stability, and 26 visualization figures.
 - **Holdout Test Policy**: The 2025 test split (`data/prepared/test_24h.parquet`, raw `2025` JSON, and full-period 2015–2025 tables) remains strictly untouched and is blocked prior to file reads.
-- **Next (Task 09)**: Multilayer Perceptrons and neural architectures built atop the Task 08 Tensor/autodiff and Task 04 optimizer engines under the same strict holdout protocol.
+- **Next (Task 10)**: Advanced neural regularization (Dropout, normalization, learning-rate schedules, weight decay) and sequence/deep architectures under the same strict holdout protocol.
 
 ## Dataset
 
@@ -92,9 +93,10 @@ earthcast-train-classification
 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 earthcast-train-unsupervised
 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 earthcast-train-ensembles --n-jobs 4
 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 earthcast-verify-autodiff
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 earthcast-train-mlp --n-threads 1
 ~~~
 
-Use `--quick` with `earthcast-train-optimization`, `earthcast-train-classification`, `earthcast-train-unsupervised`, `earthcast-train-ensembles`, or `earthcast-verify-autodiff` for a fast CPU smoke run (`--synthetic-only` runs Task 08 without Parquet inputs).
+Use `--quick` with `earthcast-train-optimization`, `earthcast-train-classification`, `earthcast-train-unsupervised`, `earthcast-train-ensembles`, `earthcast-verify-autodiff`, or `earthcast-train-mlp` for a fast CPU smoke run (`--synthetic-only` runs Task 08 and Task 09 without Parquet inputs).
 
 ## Task 03 Validation Results (2023–2024 Validation Split)
 
@@ -294,13 +296,68 @@ optimizer_step([w, b], opt)
 
 See `reports/modeling/task08/summary.md`, `supported-operations.json`, `gradient-check-results.json`, `pytorch-reference-comparison.json`, `analytical-vs-autodiff-results.json`, `numerical-stability-results.json`, `optimizer-integration-results.json`, `runtime-benchmark.csv`, `memory-benchmark.csv`, `experiment-config.json`, and `graph-examples/` for complete results.
 
+## Task 09 Neural Network Engine & Multilayer Perceptrons
+
+Task 09 builds a lightweight, PyTorch-inspired neural network engine (`earthcast.nn`) directly on top of Task 08's `float64` reverse-mode autodiff engine and Task 04's NumPy optimizers, implementing `MLPRegressor`, `MLPClassifier`, and shared-trunk `MultiTaskMLP` under the strict chronological protocol (`2015–2022` train `69,936`, `2023` dev selection/early stopping/threshold/calibration `8,736`, `2024` frozen internal comparison `8,760`; `2025` untouched).
+
+### Neural Engine Components & Minimal Example
+
+- **`earthcast.nn`**: `Parameter`, `Module` (recursive named parameter registration, shared parameter deduplication, `train()`/`eval()`, `state_dict()`/`load_state_dict()`), `Linear`, activation layers (`ReLU`, `LeakyReLU`, `Tanh`, `Sigmoid`, `Identity`, `Softplus`), `Sequential`, reproducible initializers (`zeros`, `normal`, `xavier_uniform`, `xavier_normal`, `he_uniform`, `he_normal`), `Trainer` (mini-batch training, exact partial-batch sample-weighted loss, gradient norm tracking, divergent/non-finite stopping, `dev_2023` early stopping), and safe JSON + no-pickle NPZ inference and resumable training checkpoints.
+- **High-Level Forecasters**: `MLPRegressor` (with train-only `TargetScaler` and optional `t + 24h - t` residual formulation), `MLPClassifier` (logit output with numerically stable BCE-with-logits and optional balanced class weighting), and `MultiTaskMLP` (`Shared Trunk -> Temperature Head + Precipitation Head`).
+
+~~~python
+from earthcast.models.mlp import MLPRegressor
+
+model = MLPRegressor(
+    input_dim=19,
+    hidden_dims=(64, 32),
+    activation="relu",
+    init_method="he_normal",
+    optimizer_config={"name": "adam", "learning_rate": 0.005},
+    batch_size=512,
+    max_epochs=24,
+    patience=6,
+    seed=42,
+)
+model.fit(X_train_std, y_train_temp, X_dev=X_dev_std, y_dev=y_dev_temp)
+preds = model.predict(X_eval_std)
+~~~
+
+### Verification & Forecasting Results (`real_antalya_guarded`, Seed 42, `Thread=1`)
+
+| Benchmark / Model | Scope / Configuration | `dev_2023` | `eval_2024` / Outcome |
+|---|---|---|---|
+| Backprop & Trajectory Parity | 2-layer Reg + Cls & 12-step Adam vs `torch.float64` | — | Manual max `\|diff\| = 2.776e-17`; trajectory max `\|diff\| = 1.665e-16` |
+| Synthetic Nonlinearity | XOR (`4` pts) / `sin(x)+0.25x^2` (`256` eval pts) | — | XOR `75% -> 100%`; eval RMSE `0.8030 -> 0.0207` (shallow) / `0.0390` (deep) |
+| Divergent LR & Checkpoints | `GradientDescent(lr=50)` / JSON+NPZ save-load | — | `diverged=True` at epoch 1; reload diff `0.000e+00` (single & multi-task) |
+| Selected Temp MLP (`reg_med_19`) | `B_19` (`64->32->1`, `3,393` params, `best_epoch=7`, `fit=3.998 s`) | `1.6998 °C` RMSE | **`1.8508 °C` RMSE** (`MAE=1.4141 °C`, `R²=0.9550`, `infer=15.53 ms`) |
+| Best 2024 Temp MLP (`reg_med_mom_140`) | `D_140` (`64->32->1`, `11,137` params, `Momentum lr=0.01`) | `1.7772 °C` RMSE | `1.8269 °C` RMSE (`Task 07` refs: `CatBoost 1.8009`, `LightGBM 1.7794 °C`) |
+| Selected Rain MLP (`cls_med_87`) | `C_87` (`64->32->1`, `7,745` params, `best_epoch=4`, `thr=0.375`, `fit=5.896 s`) | `0.8405` AP | **`0.8023` AP** (`ROC-AUC=0.8993`, `F1_default=0.7146`, `ECE 0.0394 -> 0.0265` w/ Platt) |
+| Best 2024 Rain MLP (`cls_med_pca75`) | `F_pca75` (`64->32->1`, `6,977` params, `best_epoch=1`) | `0.8252` AP | `0.8200` AP (`Task 07` refs: `LightGBM 0.8261`, `ExtraTrees 0.8365`) |
+| Multi-Task MLP (`mt_w1_1`) | `D_140` (`11,104` shared + `66` head params, `lambda=1:1`) | `2.1707 °C` / `0.8297` AP | Temp `2.1969 °C` (negative transfer) / Rain `0.8174` AP (`AUC=0.9145`, positive vs `0.8023`) |
+| PyTorch Practical Ref (`float32`/`64`) | Same `reg_med_19` / `cls_med_87` specs (`torch-2.14.1+cpu`) | `1.6945 °C` / `0.8311` AP (`f32`) | Fit `2.830 s` / `4.450 s` (`f32`) vs `3.998 s` / `5.896 s` custom (`f64`) |
+| Seed Stability (`42`, `123`, `777`) | `reg_med_19` / `cls_med_87` frozen architectures | std `0.0173 °C` / `0.0046` AP | `2024` std `0.0386 °C` RMSE / `0.0082` AP |
+
+![MLP Architecture](reports/modeling/task09/figures/01_mlp_architecture.png)
+
+![PyTorch Training Equivalence](reports/modeling/task09/figures/08_pytorch_training_equivalence.png)
+
+![Temperature Model Leaderboard](reports/modeling/task09/figures/12_temperature_model_leaderboard.png)
+
+![Precipitation Model Leaderboard](reports/modeling/task09/figures/15_precipitation_model_leaderboard.png)
+
+![Multi-Task Learning Comparison](reports/modeling/task09/figures/21_multitask_learning_comparison.png)
+
+See `reports/modeling/task09/summary.md`, `frozen-selection-manifest.json`, `hyperparameter-search-results.csv`, `regression-leaderboard.csv`, `classification-leaderboard.csv`, `multitask-results.csv`, `backpropagation-verification.json`, `pytorch-reference-comparison.json`, `serialization-verification.json`, `regime-error-analysis.json`, `seed-stability.csv`, and `runtime-benchmark.csv` for full numerical logs.
+
 ## Scientific Limitations
 
 - **Retrospective Reanalysis**: ERA5 is a consistent historical reanalysis, not a real-time operational weather feed.
 - **Linearity, Independence & Multicollinearity**: Linear models (`OLS`, `Ridge`, `Lasso`, `LogisticRegression`, `LinearSVM`) cannot capture complex nonlinear dynamics (e.g., `94.61%` all-year `R2` `LogReg 140F` FNR across `204 / 3,053` positive forecast origins; reduced to `88.24%` by `2023`-tuned `LightGBM`); `GaussianNaiveBayes` suffers probability overconfidence (`ECE = 0.2110` uncalibrated on Group D) due to conditional independence assumptions across 140 collinear features.
+- **Unregularized MLP Generalization & Multi-Task Interference**: Without Task 10 mechanisms (Dropout, BatchNorm/LayerNorm, learning-rate scheduling, adaptive multi-task gradient balancing), high-dimensional `140F` MLPs begin overfitting early (`best_epoch=1–4` on classification; `reg_med_19` beats `140F` Adam candidates via `dev_2023` selection, while `2024` comparison still favors `CatBoost`/`LightGBM` under 168h paired block bootstrap). Under equal `1:1` loss weighting, `MultiTaskMLP` improves precipitation ranking over single-task `cls_med_87` (`0.8174` vs `0.8023` AP) while degrading 24h temperature accuracy (`2.1969` vs `1.8508 °C` RMSE). Rare dry-season convective rain (`R2` FNR `95.59%`, `JJA` FNR `98.13%` for `cls_med_87`) remains challenging.
 - **Weak Cluster Separation & Subset Bounds**: Clustering quality metrics (`Silhouette <= 0.2452` across full `U4` `KMeans`; `0.1300` for selected `K=4`) show weak separation, consistent with a continuous feature distribution rather than discrete weather classes. `KNNClassifier`, `RBF SVM`, `DBSCAN`, `AgglomerativeClustering`, and custom Python-loop tree ensembles (`Bagging`, `RandomForest`, `BinaryAdaBoost`, `GradBoost`) used deterministic chronological/stratified subsets (`n=10,000`, `12,000`, `4,000`, `1,200`) due to computational scaling, and mini-batch iterative models (`Adam` / coordinate descent) report explicit budget-limited `max_epochs_reached` / `max_iter` states alongside closed-form solutions.
-- **Autodiff Scope & Python Overhead**: The Task 08 Tensor engine targets CPU `float64` educational clarity and Task 09 MLP reuse; it excludes higher-order derivatives, GPU execution, tensor-valued exponents, and `Module` abstractions, and carries Python graph-object allocation overhead relative to C++/ATen PyTorch (`3.846 ms` vs `0.562 ms` at `4096x140`, with native C++ PyTorch buffers excluded from Python `tracemalloc`).
-- **Inter-Annual Shift & Selection Variance**: 2023–2024 internal splits exhibit temperature, regime-share (`R2` `30.05%` in train vs `34.85%` in 2024), and rain-prevalence (`24.76%` in 2023 vs `19.87%` in 2024) shifts; models winning single-year `dev_2023` selection (`CatBoost` reg, `LightGBM` cls) were slightly outperformed on `eval_2024` by `LightGBM` and `ExtraTrees`, reflecting year-to-year variance and conservative `2023` threshold/calibrator transfer. The 2025 holdout remains strictly untouched for final generalization assessment.
+- **Autodiff Scope & Python Overhead**: The Task 08/09 Tensor and neural engine targets CPU `float64` educational clarity; it excludes higher-order derivatives, GPU execution, Dropout/normalization, and recurrent/convolutional layers, and incurs Python graph-object allocation overhead relative to C++/ATen PyTorch (`5.896 s` vs `4.450 s` `float32` on `cls_med_87`, with native C++ PyTorch allocations excluded from Python `tracemalloc`).
+- **Inter-Annual Shift & Selection Variance**: 2023–2024 internal splits exhibit temperature, regime-share (`R2` `30.05%` in train vs `34.85%` in 2024), and rain-prevalence (`24.76%` in 2023 vs `19.87%` in 2024) shifts; models winning single-year `dev_2023` selection (`CatBoost`/`LightGBM` in Task 07; `reg_med_19`/`cls_med_87` in Task 09) showed `2024` shift relative to lower-variance alternatives (`reg_med_mom_140`, `cls_med_pca75`). The 2025 holdout remains strictly untouched for final generalization assessment.
 
 ## EDA and Feature Artifacts
 
@@ -311,4 +368,4 @@ See `reports/modeling/task08/summary.md`, `supported-operations.json`, `gradient
 
 ## Tests
 
-The test suite covers data acquisition, source validation, leakage-safe temporal features, chronological partitions, pre-read holdout guards, evaluation metrics, train-only standardization, regression/classification baselines, analytical OLS, reusable optimizers, finite-difference gradient checks, iterative/Ridge/Lasso regression, `LogisticRegression`, `KNNClassifier`, `GaussianNaiveBayes`, `LinearSVM`, `KMeans`, `DBSCAN`, `AgglomerativeClustering`, `NumPyPCA`, custom CART `DecisionTreeRegressor`/`DecisionTreeClassifier`, `BaggingRegressor`/`BaggingClassifier`, `RandomForestRegressor`/`RandomForestClassifier`, `BinaryAdaBoostClassifier`, `GradientBoostingRegressor`/`GradientBoostingClassifier`, reverse-mode `Tensor` autodiff, graph/broadcasting/`torch.float64` parity, stable losses, optimizer adapter integration, clustering/ensemble metrics parity, calibration/serialization parity, walk-forward/explainability helpers, and end-to-end reproducibility. Run it with `pytest`.
+The test suite covers data acquisition, source validation, leakage-safe temporal features, chronological partitions, pre-read holdout guards, evaluation metrics, train-only standardization, regression/classification baselines, analytical OLS, reusable optimizers, finite-difference gradient checks, iterative/Ridge/Lasso regression, `LogisticRegression`, `KNNClassifier`, `GaussianNaiveBayes`, `LinearSVM`, `KMeans`, `DBSCAN`, `AgglomerativeClustering`, `NumPyPCA`, custom CART `DecisionTreeRegressor`/`DecisionTreeClassifier`, `BaggingRegressor`/`BaggingClassifier`, `RandomForestRegressor`/`RandomForestClassifier`, `BinaryAdaBoostClassifier`, `GradientBoostingRegressor`/`GradientBoostingClassifier`, reverse-mode `Tensor` autodiff (with stale-graph, accumulation-overflow, and duplicate-parameter guards), `earthcast.nn` (`Parameter`, `Module`, `Linear`, activations, `Sequential`, initializers, `Trainer`, inference & resumable checkpoints), `MLPRegressor`, `MLPClassifier`, `MultiTaskMLP`, backpropagation/PyTorch parity, clustering/ensemble metrics parity, calibration/serialization parity, walk-forward/explainability helpers, `dev_2023` selection invariance against `2024` labels, and end-to-end reproducibility. Run it with `pytest`.
