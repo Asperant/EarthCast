@@ -26,6 +26,9 @@ ensembles = [
     "catboost>=1.2,<2",
     "shap>=0.46,<1",
 ]
+autodiff = [
+    "torch>=2.4,<3",
+]
 
 [project.scripts]
 earthcast-download = "earthcast.cli:main"
@@ -39,6 +42,7 @@ earthcast-prepare-classification = "earthcast.classification_data:main"
 earthcast-train-classification = "earthcast.classification_experiments:main"
 earthcast-train-unsupervised = "earthcast.unsupervised_experiments:main"
 earthcast-train-ensembles = "earthcast.ensemble_experiments:main"
+earthcast-verify-autodiff = "earthcast.autodiff_experiments:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
