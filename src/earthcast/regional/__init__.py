@@ -1,0 +1,46 @@
+"""Regional meteorological data engineering and spatiotemporal dataset infrastructure."""
+
+from earthcast.regional.config import (
+    CANONICAL_CHANNEL_SPECS,
+    CANONICAL_DYNAMIC_CHANNELS,
+    CHANNEL_UNITS,
+    DEFAULT_REGIONAL_RAW_DIR,
+    DEFAULT_REGIONAL_STORE_PATH,
+    DEFAULT_TASK11_REPORTS_DIR,
+    HOLDOUT_START_DATE,
+    MAX_ACQUISITION_DATE,
+    MIN_ACQUISITION_DATE,
+    OPEN_METEO_HOURLY_VARIABLES,
+    PARTITION_RANGES_UTC,
+    PRIMARY_FORECAST_HORIZON_HOURS,
+    SUPPORTED_LOOKBACK_HOURS,
+    RegionalChannelSpec,
+    channel_spec_table,
+    expected_hourly_steps,
+    validate_permitted_date_range,
+    validate_permitted_timestamps,
+)
+from earthcast.regional.grid import RegionalGridConfig, haversine_distance_km
+
+__all__ = [
+    "CANONICAL_CHANNEL_SPECS",
+    "CANONICAL_DYNAMIC_CHANNELS",
+    "CHANNEL_UNITS",
+    "DEFAULT_REGIONAL_RAW_DIR",
+    "DEFAULT_REGIONAL_STORE_PATH",
+    "DEFAULT_TASK11_REPORTS_DIR",
+    "HOLDOUT_START_DATE",
+    "MAX_ACQUISITION_DATE",
+    "MIN_ACQUISITION_DATE",
+    "OPEN_METEO_HOURLY_VARIABLES",
+    "PARTITION_RANGES_UTC",
+    "PRIMARY_FORECAST_HORIZON_HOURS",
+    "RegionalChannelSpec",
+    "RegionalGridConfig",
+    "SUPPORTED_LOOKBACK_HOURS",
+    "channel_spec_table",
+    "expected_hourly_steps",
+    "haversine_distance_km",
+    "validate_permitted_date_range",
+    "validate_permitted_timestamps",
+]

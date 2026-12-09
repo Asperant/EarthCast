@@ -13,6 +13,8 @@ data/raw/
 data/processed/
 data/prepared/
 data/derived/
+data/regional/
+*.zarr/
 artifacts/
 
 .DS_Store
