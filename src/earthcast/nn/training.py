@@ -85,6 +85,34 @@ def compute_parameter_norm(model: Module) -> float:
     return float(np.sqrt(sq_sum))
 
 
+def build_adamw_weight_decays(model: Module, weight_decay: float) -> list[float]:
+    """Build per-parameter decoupled decay rates excluding biases and normalization parameters.
+
+    Follows standard modern deep learning practice: ``0.0`` decay for 1D biases
+    and ``BatchNorm1d`` / ``LayerNorm`` affine scale & shift parameters, and
+    ``weight_decay`` for multi-dimensional linear/projection weight matrices.
+    """
+    from earthcast.nn.normalization import BatchNorm1d, LayerNorm
+
+    wd = float(weight_decay)
+    if not np.isfinite(wd) or wd < 0.0:
+        raise ValueError(f"weight_decay must be finite and non-negative; got {weight_decay!r}.")
+
+    no_decay_ids: set[int] = set()
+    for mod in model.modules():
+        if isinstance(mod, (BatchNorm1d, LayerNorm)):
+            for p in mod.parameters(recurse=False):
+                no_decay_ids.add(id(p))
+
+    decays: list[float] = []
+    for name, param in model.named_parameters():
+        if id(param) in no_decay_ids or name.endswith(".bias") or name == "bias" or param.ndim < 2:
+            decays.append(0.0)
+        else:
+            decays.append(wd)
+    return decays
+
+
 def track_persistent_inactivity(
     epoch_inactive_masks: Sequence[np.ndarray],
 ) -> dict[str, Any]:

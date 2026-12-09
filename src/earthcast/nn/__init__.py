@@ -38,6 +38,7 @@ from earthcast.nn.residual import ResidualBlock
 from earthcast.nn.sequential import Sequential
 from earthcast.nn.training import (
     Trainer,
+    build_adamw_weight_decays,
     build_mlp_backbone,
     compute_activation_diagnostics,
     compute_layer_gradient_norms,
@@ -66,6 +67,7 @@ __all__ = [
     "Softplus",
     "Tanh",
     "Trainer",
+    "build_adamw_weight_decays",
     "build_mlp_backbone",
     "compute_activation_diagnostics",
     "compute_fans",
