@@ -320,6 +320,16 @@ class Tensor:
 
         return ops.leaky_relu(self, negative_slope=negative_slope)
 
+    def silu(self) -> Tensor:
+        from earthcast.autodiff import operations as ops
+
+        return ops.silu(self)
+
+    def gelu(self) -> Tensor:
+        from earthcast.autodiff import operations as ops
+
+        return ops.gelu(self)
+
     def softplus(self) -> Tensor:
         from earthcast.autodiff import operations as ops
 

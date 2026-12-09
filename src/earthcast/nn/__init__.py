@@ -2,9 +2,11 @@
 
 from earthcast.autodiff import is_grad_enabled, no_grad
 from earthcast.nn.activations import (
+    GELU,
     Identity,
     LeakyReLU,
     ReLU,
+    SiLU,
     Sigmoid,
     Softplus,
     Tanh,
@@ -16,6 +18,7 @@ from earthcast.nn.checkpoint import (
     save_inference_checkpoint,
     save_training_checkpoint,
 )
+from earthcast.nn.dropout import Dropout
 from earthcast.nn.initialization import (
     INITIALIZATION_METHODS,
     compute_fans,
@@ -29,9 +32,9 @@ from earthcast.nn.initialization import (
 )
 from earthcast.nn.layers import Linear
 from earthcast.nn.module import Module
-from earthcast.nn.dropout import Dropout
 from earthcast.nn.normalization import BatchNorm1d, LayerNorm
 from earthcast.nn.parameter import Parameter
+from earthcast.nn.residual import ResidualBlock
 from earthcast.nn.sequential import Sequential
 from earthcast.nn.training import (
     Trainer,
@@ -47,6 +50,7 @@ from earthcast.nn.training import (
 __all__ = [
     "BatchNorm1d",
     "Dropout",
+    "GELU",
     "INITIALIZATION_METHODS",
     "Identity",
     "LayerNorm",
@@ -55,7 +59,9 @@ __all__ = [
     "Module",
     "Parameter",
     "ReLU",
+    "ResidualBlock",
     "Sequential",
+    "SiLU",
     "Sigmoid",
     "Softplus",
     "Tanh",

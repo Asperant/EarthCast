@@ -76,6 +76,26 @@ class Softplus(Module):
         return "Softplus()"
 
 
+class SiLU(Module):
+    """Elementwise SiLU / Swish activation module: ``x * sigmoid(x)``."""
+
+    def forward(self, x: Tensor) -> Tensor:
+        return ensure_tensor(x).silu()
+
+    def __repr__(self) -> str:
+        return "SiLU()"
+
+
+class GELU(Module):
+    """Elementwise GELU module using the explicit Hendrycks & Gimpel tanh approximation."""
+
+    def forward(self, x: Tensor) -> Tensor:
+        return ensure_tensor(x).gelu()
+
+    def __repr__(self) -> str:
+        return "GELU(approximate='tanh')"
+
+
 def make_activation(name: str, *, negative_slope: float = 0.01) -> Module:
     """Instantiate an activation Module from canonical lowercase name."""
     key = str(name).lower()
@@ -91,4 +111,8 @@ def make_activation(name: str, *, negative_slope: float = 0.01) -> Module:
         return Identity()
     if key == "softplus":
         return Softplus()
+    if key in ("silu", "swish"):
+        return SiLU()
+    if key == "gelu":
+        return GELU()
     raise ValueError(f"Unsupported activation module name: {name!r}.")

@@ -295,6 +295,8 @@ def relu(a: Tensor) -> Tensor:
 
 def leaky_relu(a: Tensor, negative_slope: float = 0.01) -> Tensor:
     """Leaky ReLU with subgradient negative_slope at x == 0.0."""
+    if isinstance(negative_slope, bool):
+        raise TypeError("negative_slope must be a real float, not bool.")
     slope = float(negative_slope)
     if not np.isfinite(slope):
         raise ValueError(f"negative_slope must be finite; got {negative_slope!r}.")
@@ -305,6 +307,22 @@ def leaky_relu(a: Tensor, negative_slope: float = 0.01) -> Tensor:
         _accumulate_grad(bufs, a, g * local)
 
     return _make_node(out_data, (a,), f"leaky_relu({slope:g})", _backward)
+
+
+def silu(a: Any) -> Tensor:
+    """Compositional SiLU / Swish activation: ``x * sigmoid(x)``."""
+    ta = ensure_tensor(a)
+    return ta * ta.sigmoid()
+
+
+_GELU_SQRT_2_OVER_PI = float(np.sqrt(2.0 / np.pi))
+
+
+def gelu(a: Any) -> Tensor:
+    """Compositional GELU (tanh approximation): ``0.5*x*(1 + tanh(sqrt(2/pi)*(x + 0.044715*x^3)))``."""
+    ta = ensure_tensor(a)
+    inner = _GELU_SQRT_2_OVER_PI * (ta + 0.044715 * (ta ** 3))
+    return (0.5 * ta) * (1.0 + inner.tanh())
 
 
 def softplus(a: Tensor) -> Tensor:
