@@ -18,6 +18,7 @@ from earthcast.nn.checkpoint import (
     save_inference_checkpoint,
     save_training_checkpoint,
 )
+from earthcast.nn.clipping import clip_grad_norm, clip_grad_value, compute_stable_global_norm
 from earthcast.nn.dropout import Dropout
 from earthcast.nn.initialization import (
     INITIALIZATION_METHODS,
@@ -86,10 +87,13 @@ __all__ = [
     "WarmupCosineLR",
     "build_adamw_weight_decays",
     "build_mlp_backbone",
+    "clip_grad_norm",
+    "clip_grad_value",
     "compute_activation_diagnostics",
     "compute_fans",
     "compute_layer_gradient_norms",
     "compute_parameter_norm",
+    "compute_stable_global_norm",
     "compute_total_gradient_norm",
     "he_normal_init",
     "he_uniform_init",

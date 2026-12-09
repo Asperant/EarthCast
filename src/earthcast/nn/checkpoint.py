@@ -98,6 +98,7 @@ def save_inference_checkpoint(
         "checkpoint_type": "inference",
         "architecture": architecture,
         "parameter_names": list(state_dict.keys()),
+        "buffer_names": [name for name, _ in model.named_buffers(persistent_only=True)],
         "parameter_shapes": {k: list(v.shape) for k, v in state_dict.items()},
         "parameter_count": int(sum(v.size for v in state_dict.values())),
         "feature_ordering": list(feature_ordering),
@@ -120,7 +121,7 @@ def load_inference_checkpoint(
     *,
     model: Module | None = None,
 ) -> dict[str, Any]:
-    """Load and validate an inference checkpoint, optionally restoring ``model`` weights."""
+    """Load and validate an inference checkpoint, optionally restoring ``model`` weights and buffers."""
     base = Path(base_path)
     meta_path = Path(f"{base}.meta.json")
     npz_path = Path(f"{base}.weights.npz")
@@ -129,6 +130,16 @@ def load_inference_checkpoint(
     if model is not None:
         model.load_state_dict(state_dict, strict=True)
     return {"metadata": meta, "state_dict": state_dict, "meta_path": meta_path, "npz_path": npz_path}
+
+
+def _collect_dropout_rng_states(model: Module) -> dict[str, dict[str, Any]]:
+    from earthcast.nn.dropout import Dropout
+
+    states: dict[str, dict[str, Any]] = {}
+    for name, mod in model.named_modules():
+        if isinstance(mod, Dropout):
+            states[name] = mod.get_rng_state()
+    return states
 
 
 def save_training_checkpoint(
@@ -146,8 +157,9 @@ def save_training_checkpoint(
     architecture: dict[str, Any],
     feature_ordering: list[str] | tuple[str, ...],
     seed: int | None = None,
+    scheduler: Any | None = None,
 ) -> tuple[Path, Path]:
-    """Save a resumable training checkpoint including optimizer state and RNG bit-generator state."""
+    """Save a resumable training checkpoint including parameters, buffers, optimizer, scheduler, and RNG states."""
     base = Path(base_path)
     meta_path = Path(f"{base}.train.meta.json")
     npz_path = Path(f"{base}.train.weights.npz")
@@ -164,6 +176,7 @@ def save_training_checkpoint(
         "checkpoint_type": "resumable_training",
         "architecture": architecture,
         "parameter_names": list(current_state.keys()),
+        "buffer_names": [name for name, _ in model.named_buffers(persistent_only=True)],
         "feature_ordering": list(feature_ordering),
         "seed": int(seed) if seed is not None else None,
         "epoch": int(epoch),
@@ -172,7 +185,9 @@ def save_training_checkpoint(
         "epochs_without_improvement": int(epochs_without_improvement),
         "has_best_weights": best_npz_path is not None,
         "optimizer_state": optimizer.get_state(),
+        "scheduler_state": scheduler.state_dict() if scheduler is not None else None,
         "rng_state": rng.bit_generator.state,
+        "dropout_rng_states": _collect_dropout_rng_states(model),
         "training_history": training_history,
     }
     _write_json(meta_path, payload)
@@ -212,11 +227,14 @@ def load_training_checkpoint(
     *,
     model: Module,
     optimizer: Optimizer,
+    scheduler: Any | None = None,
     architecture: dict[str, Any] | None = None,
     feature_ordering: list[str] | tuple[str, ...] | None = None,
     allow_lr_mismatch: bool = False,
 ) -> dict[str, Any]:
-    """Validate and atomically restore model weights, optimizer state, and RNG state for resumable training."""
+    """Validate and atomically restore parameters, buffers, optimizer, scheduler, and RNG states."""
+    from earthcast.nn.dropout import Dropout
+
     base = Path(base_path)
     meta_path = Path(f"{base}.train.meta.json")
     npz_path = Path(f"{base}.train.weights.npz")
@@ -234,11 +252,23 @@ def load_training_checkpoint(
             f"checkpoint={meta.get('feature_ordering')!r}, current={list(feature_ordering)!r}."
         )
 
+    saved_sched = meta.get("scheduler_state")
+    if (saved_sched is None) != (scheduler is None):
+        raise ValueError("Resume scheduler mismatch: checkpoint scheduler presence differs from Trainer.")
+    if saved_sched is not None and scheduler is not None:
+        if saved_sched.get("config") != scheduler.get_config():
+            raise ValueError(
+                f"Resume scheduler config mismatch: checkpoint={saved_sched.get('config')!r}, "
+                f"current={scheduler.get_config()!r}."
+            )
+
     opt_payload = meta.get("optimizer_state")
     if not isinstance(opt_payload, dict) or "config" not in opt_payload:
         raise ValueError("Checkpoint missing valid 'optimizer_state.config'.")
     _validate_optimizer_config_match(
-        opt_payload["config"], optimizer.get_config(), allow_lr_mismatch=allow_lr_mismatch
+        opt_payload["config"],
+        optimizer.get_config(),
+        allow_lr_mismatch=allow_lr_mismatch or (scheduler is not None),
     )
 
     expected_names = list(meta["parameter_names"])
@@ -248,21 +278,38 @@ def load_training_checkpoint(
         best_npz = Path(f"{base}.train.best_weights.npz")
         best_state_dict = _load_state_npz(best_npz, expected_names=expected_names)
 
-    # Validate RNG state and optimizer restoration before mutating the live model
     rng = np.random.default_rng()
     try:
         rng.bit_generator.state = meta["rng_state"]
     except Exception as exc:
         raise ValueError(f"Invalid checkpoint RNG state: {exc}") from exc
 
+    saved_dropout_rng = meta.get("dropout_rng_states", {})
+    live_dropouts = {name: mod for name, mod in model.named_modules() if isinstance(mod, Dropout)}
+    if set(saved_dropout_rng.keys()) != set(live_dropouts.keys()):
+        raise ValueError(
+            f"Resume Dropout module mismatch: checkpoint={sorted(saved_dropout_rng)}, "
+            f"live={sorted(live_dropouts)}."
+        )
+
     prev_model_state = model.state_dict()
     prev_opt_state = optimizer.get_state()
+    prev_sched_state = scheduler.state_dict() if scheduler is not None else None
+    prev_dropout_rng = {name: mod.get_rng_state() for name, mod in live_dropouts.items()}
     try:
         model.load_state_dict(state_dict, strict=True)
         optimizer.load_state(opt_payload)
+        if scheduler is not None and saved_sched is not None:
+            scheduler.load_state_dict(saved_sched)
+        for name, mod in live_dropouts.items():
+            mod.set_rng_state(saved_dropout_rng[name])
     except Exception:
         model.load_state_dict(prev_model_state, strict=True)
         optimizer.load_state(prev_opt_state)
+        if scheduler is not None and prev_sched_state is not None:
+            scheduler.load_state_dict(prev_sched_state)
+        for name, mod in live_dropouts.items():
+            mod.set_rng_state(prev_dropout_rng[name])
         raise
 
     return {

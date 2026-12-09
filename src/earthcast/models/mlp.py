@@ -23,6 +23,7 @@ from earthcast.nn import (
     Trainer,
     build_mlp_backbone,
     load_inference_checkpoint,
+    make_scheduler,
     predict_batched,
     save_inference_checkpoint,
 )
@@ -95,6 +96,12 @@ class MLPRegressor:
         scale_target: bool = True,
         residual_mode: bool = False,
         max_grad_norm: float | None = None,
+        clip_grad_value_thr: float | None = None,
+        dropout_p: float = 0.0,
+        norm_type: str | None = None,
+        norm_position: str = "post",
+        use_residual_blocks: bool = False,
+        scheduler_config: dict[str, Any] | None = None,
     ) -> None:
         if l2_lambda < 0.0 or not np.isfinite(l2_lambda):
             raise ValueError(f"l2_lambda must be non-negative and finite; got {l2_lambda!r}.")
@@ -116,8 +123,15 @@ class MLPRegressor:
         self.scale_target = bool(scale_target)
         self.residual_mode = bool(residual_mode)
         self.max_grad_norm = max_grad_norm
+        self.clip_grad_value_thr = clip_grad_value_thr
+        self.dropout_p = float(dropout_p)
+        self.norm_type = norm_type
+        self.norm_position = str(norm_position)
+        self.use_residual_blocks = bool(use_residual_blocks)
+        self.scheduler_config = dict(scheduler_config) if scheduler_config is not None else None
 
         self.network_: Module | None = None
+        self.scheduler_: Any | None = None
         self.target_scaler_: TargetScaler = TargetScaler()
         self.n_features_in_: int | None = None
         self.feature_names_: tuple[str, ...] = ()
@@ -171,6 +185,10 @@ class MLPRegressor:
             init_method=self.init_method,
             output_init_method=self.output_init_method,
             seed=self.seed,
+            dropout_p=self.dropout_p,
+            norm_type=self.norm_type,
+            norm_position=self.norm_position,
+            residual=self.use_residual_blocks,
         )
 
         y_tr_target = (
@@ -209,6 +227,11 @@ class MLPRegressor:
 
             eval_metric_fn = _dev_celsius_rmse
 
+        self.scheduler_ = (
+            make_scheduler(self.optimizer, self.scheduler_config)
+            if self.scheduler_config is not None
+            else None
+        )
         trainer = Trainer(
             self.network_,
             self.optimizer,
@@ -220,6 +243,8 @@ class MLPRegressor:
             min_delta=self.min_delta,
             monitor_mode="min",
             max_grad_norm=self.max_grad_norm,
+            clip_grad_value_thr=self.clip_grad_value_thr,
+            scheduler=self.scheduler_,
         )
         self.fit_summary_ = trainer.fit(
             X_tr,
@@ -270,6 +295,10 @@ class MLPRegressor:
             "loss_type": self.loss_type,
             "scale_target": self.scale_target,
             "residual_mode": self.residual_mode,
+            "dropout_p": self.dropout_p,
+            "norm_type": self.norm_type,
+            "norm_position": self.norm_position,
+            "use_residual_blocks": self.use_residual_blocks,
         }
 
     def save_checkpoint(
@@ -312,6 +341,10 @@ class MLPRegressor:
             seed=int(meta["seed"]) if meta.get("seed") is not None else 42,
             scale_target=bool(arch["scale_target"]),
             residual_mode=bool(arch["residual_mode"]),
+            dropout_p=float(arch.get("dropout_p", 0.0)),
+            norm_type=arch.get("norm_type"),
+            norm_position=str(arch.get("norm_position", "post")),
+            use_residual_blocks=bool(arch.get("use_residual_blocks", False)),
         )
         obj.n_features_in_ = int(arch["in_features"])
         obj.feature_names_ = tuple(meta["feature_ordering"])
@@ -323,6 +356,10 @@ class MLPRegressor:
             init_method=obj.init_method,
             output_init_method=obj.output_init_method,
             seed=obj.seed,
+            dropout_p=obj.dropout_p,
+            norm_type=obj.norm_type,
+            norm_position=obj.norm_position,
+            residual=obj.use_residual_blocks,
         )
         obj.network_.load_state_dict(loaded["state_dict"], strict=True)
         if meta.get("target_scaler_state") is not None:
@@ -351,6 +388,12 @@ class MLPClassifier:
         threshold: float = 0.5,
         seed: int = 42,
         max_grad_norm: float | None = None,
+        clip_grad_value_thr: float | None = None,
+        dropout_p: float = 0.0,
+        norm_type: str | None = None,
+        norm_position: str = "post",
+        use_residual_blocks: bool = False,
+        scheduler_config: dict[str, Any] | None = None,
     ) -> None:
         if l2_lambda < 0.0 or not np.isfinite(l2_lambda):
             raise ValueError(f"l2_lambda must be non-negative and finite; got {l2_lambda!r}.")
@@ -371,8 +414,15 @@ class MLPClassifier:
         self.threshold = float(threshold)
         self.seed = int(seed)
         self.max_grad_norm = max_grad_norm
+        self.clip_grad_value_thr = clip_grad_value_thr
+        self.dropout_p = float(dropout_p)
+        self.norm_type = norm_type
+        self.norm_position = str(norm_position)
+        self.use_residual_blocks = bool(use_residual_blocks)
+        self.scheduler_config = dict(scheduler_config) if scheduler_config is not None else None
 
         self.network_: Module | None = None
+        self.scheduler_: Any | None = None
         self.n_features_in_: int | None = None
         self.feature_names_: tuple[str, ...] = ()
         self.fit_summary_: dict[str, Any] = {}
@@ -423,6 +473,10 @@ class MLPClassifier:
             init_method=self.init_method,
             output_init_method=self.output_init_method,
             seed=self.seed,
+            dropout_p=self.dropout_p,
+            norm_type=self.norm_type,
+            norm_position=self.norm_position,
+            residual=self.use_residual_blocks,
         )
 
         sw_train = compute_sample_weights(y_tr_int, self.class_weight) if self.class_weight is not None else None
@@ -443,6 +497,11 @@ class MLPClassifier:
 
             eval_metric_fn = _dev_ap
 
+        self.scheduler_ = (
+            make_scheduler(self.optimizer, self.scheduler_config)
+            if self.scheduler_config is not None
+            else None
+        )
         trainer = Trainer(
             self.network_,
             self.optimizer,
@@ -454,6 +513,8 @@ class MLPClassifier:
             min_delta=self.min_delta,
             monitor_mode="max",
             max_grad_norm=self.max_grad_norm,
+            clip_grad_value_thr=self.clip_grad_value_thr,
+            scheduler=self.scheduler_,
         )
         self.fit_summary_ = trainer.fit(
             X_tr,
@@ -504,6 +565,10 @@ class MLPClassifier:
             "output_init_method": self.output_init_method,
             "l2_lambda": self.l2_lambda,
             "class_weight": self.class_weight,
+            "dropout_p": self.dropout_p,
+            "norm_type": self.norm_type,
+            "norm_position": self.norm_position,
+            "use_residual_blocks": self.use_residual_blocks,
         }
 
     def save_checkpoint(
@@ -547,6 +612,10 @@ class MLPClassifier:
             class_weight=arch.get("class_weight"),
             threshold=float(meta["threshold"]) if meta.get("threshold") is not None else 0.5,
             seed=int(meta["seed"]) if meta.get("seed") is not None else 42,
+            dropout_p=float(arch.get("dropout_p", 0.0)),
+            norm_type=arch.get("norm_type"),
+            norm_position=str(arch.get("norm_position", "post")),
+            use_residual_blocks=bool(arch.get("use_residual_blocks", False)),
         )
         obj.n_features_in_ = int(arch["in_features"])
         obj.feature_names_ = tuple(meta["feature_ordering"])
@@ -558,6 +627,10 @@ class MLPClassifier:
             init_method=obj.init_method,
             output_init_method=obj.output_init_method,
             seed=obj.seed,
+            dropout_p=obj.dropout_p,
+            norm_type=obj.norm_type,
+            norm_position=obj.norm_position,
+            residual=obj.use_residual_blocks,
         )
         obj.network_.load_state_dict(loaded["state_dict"], strict=True)
         obj.network_.eval()

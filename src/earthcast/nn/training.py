@@ -12,9 +12,15 @@ import numpy as np
 from earthcast.autodiff import Tensor, no_grad, optimizer_step
 from earthcast.nn.activations import make_activation
 from earthcast.nn.checkpoint import load_training_checkpoint, save_training_checkpoint
+from earthcast.nn.clipping import clip_grad_norm, clip_grad_value, compute_stable_global_norm
+from earthcast.nn.dropout import Dropout
 from earthcast.nn.layers import Linear
 from earthcast.nn.module import Module
+from earthcast.nn.normalization import BatchNorm1d, LayerNorm
+from earthcast.nn.residual import ResidualBlock
+from earthcast.nn.schedulers import LRScheduler
 from earthcast.nn.sequential import Sequential
+from earthcast.optimization.adamw import AdamW
 from earthcast.optimization.base import Optimizer, iter_batches
 
 
@@ -28,23 +34,79 @@ def build_mlp_backbone(
     output_init_method: str | None = None,
     seed: int = 42,
     use_output_bias: bool = True,
+    dropout_p: float = 0.0,
+    norm_type: str | None = None,
+    norm_position: str = "post",
+    residual: bool = False,
 ) -> Sequential:
-    """Build a feed-forward ``Sequential`` MLP with deterministic per-layer seeds."""
+    """Build a feed-forward ``Sequential`` MLP or Residual MLP with deterministic seeds."""
+    norm_key = None if norm_type is None or str(norm_type).lower() in ("none", "") else str(norm_type).lower()
+    if norm_key not in (None, "batchnorm", "layernorm", "batchnorm1d"):
+        raise ValueError(f"Unsupported norm_type {norm_type!r}; expected None, 'batchnorm', or 'layernorm'.")
+    if norm_key == "batchnorm1d":
+        norm_key = "batchnorm"
+    drop_p = float(dropout_p)
+
+    def _norm_mod(width: int) -> Module:
+        return BatchNorm1d(width) if norm_key == "batchnorm" else LayerNorm(width)
+
     layers: list[Module] = []
     prev_dim = int(in_features)
-    for idx, h_dim in enumerate(hidden_dims):
-        layer_seed = int(seed) + idx * 101
+    if residual and len(hidden_dims) > 0:
+        stem_dim = int(hidden_dims[0])
         layers.append(
             Linear(
                 prev_dim,
-                int(h_dim),
-                bias=True,
+                stem_dim,
+                bias=(norm_key != "batchnorm"),
                 init_method=init_method,
-                seed=layer_seed,
+                seed=int(seed),
             )
         )
+        if norm_key is not None:
+            layers.append(_norm_mod(stem_dim))
         layers.append(make_activation(activation))
-        prev_dim = int(h_dim)
+        if drop_p > 0.0:
+            layers.append(Dropout(drop_p, seed=int(seed) + 17))
+        prev_dim = stem_dim
+
+        # Add one ResidualBlock per remaining hidden stage (or one identity block if len==1)
+        block_targets = hidden_dims[1:] if len(hidden_dims) > 1 else [stem_dim]
+        for b_idx, h_dim in enumerate(block_targets):
+            layers.append(
+                ResidualBlock(
+                    prev_dim,
+                    int(h_dim),
+                    activation=activation,
+                    norm_type=norm_key,
+                    norm_position=norm_position,
+                    dropout_p=drop_p,
+                    init_method=init_method,
+                    seed=int(seed) + (b_idx + 1) * 101,
+                )
+            )
+            prev_dim = int(h_dim)
+        if norm_key is not None and norm_position == "pre":
+            layers.append(_norm_mod(prev_dim))
+    else:
+        for idx, h_dim in enumerate(hidden_dims):
+            layer_seed = int(seed) + idx * 101
+            h_int = int(h_dim)
+            layers.append(
+                Linear(
+                    prev_dim,
+                    h_int,
+                    bias=(norm_key != "batchnorm"),
+                    init_method=init_method,
+                    seed=layer_seed,
+                )
+            )
+            if norm_key is not None:
+                layers.append(_norm_mod(h_int))
+            layers.append(make_activation(activation))
+            if drop_p > 0.0:
+                layers.append(Dropout(drop_p, seed=layer_seed + 17))
+            prev_dim = h_int
 
     out_init = output_init_method if output_init_method is not None else init_method
     layers.append(
@@ -53,7 +115,7 @@ def build_mlp_backbone(
             int(out_features),
             bias=use_output_bias,
             init_method=out_init,
-            seed=int(seed) + len(hidden_dims) * 101,
+            seed=int(seed) + max(1, len(hidden_dims)) * 101 if residual else int(seed) + len(hidden_dims) * 101,
         )
     )
     return Sequential(*layers)
@@ -237,6 +299,8 @@ class Trainer:
         min_delta: float = 1e-5,
         monitor_mode: str = "min",
         max_grad_norm: float | None = None,
+        clip_grad_value_thr: float | None = None,
+        scheduler: LRScheduler | None = None,
         divergence_threshold: float = 1e9,
         loss_tol: float | None = None,
     ) -> None:
@@ -250,6 +314,14 @@ class Trainer:
             raise ValueError(f"patience must be >= 1 or None; got {patience}.")
         if max_grad_norm is not None and (not np.isfinite(max_grad_norm) or max_grad_norm <= 0.0):
             raise ValueError(f"max_grad_norm must be positive and finite; got {max_grad_norm!r}.")
+        if clip_grad_value_thr is not None and (
+            not np.isfinite(clip_grad_value_thr) or clip_grad_value_thr <= 0.0
+        ):
+            raise ValueError(
+                f"clip_grad_value_thr must be positive and finite; got {clip_grad_value_thr!r}."
+            )
+        if scheduler is not None and not isinstance(scheduler, LRScheduler):
+            raise TypeError(f"scheduler must be an LRScheduler; got {type(scheduler).__name__}.")
         if loss_tol is not None and (not np.isfinite(loss_tol) or loss_tol < 0.0):
             raise ValueError(f"loss_tol must be non-negative and finite; got {loss_tol!r}.")
 
@@ -262,7 +334,11 @@ class Trainer:
         self.patience = patience
         self.min_delta = float(min_delta)
         self.monitor_mode = monitor_mode
-        self.max_grad_norm = max_grad_norm
+        self.max_grad_norm = float(max_grad_norm) if max_grad_norm is not None else None
+        self.clip_grad_value_thr = (
+            float(clip_grad_value_thr) if clip_grad_value_thr is not None else None
+        )
+        self.scheduler = scheduler
         self.divergence_threshold = float(divergence_threshold)
         self.loss_tol = float(loss_tol) if loss_tol is not None else None
 
@@ -398,11 +474,20 @@ class Trainer:
         elif dev_sample_weights is not None:
             raise ValueError("dev_sample_weights requires X_dev and y_dev.")
 
+        if self.scheduler is not None and self.scheduler.step_unit == "metric" and X_dv is None:
+            raise ValueError("Metric-based ReduceLROnPlateau scheduler requires X_dev and y_dev.")
+
+        if isinstance(self.optimizer, AdamW) and self.optimizer.param_weight_decays is None:
+            self.optimizer.set_param_weight_decays(
+                build_adamw_weight_decays(self.model, self.optimizer.weight_decay)
+            )
+
         if resume_checkpoint is not None:
             restored = load_training_checkpoint(
                 resume_checkpoint,
                 model=self.model,
                 optimizer=self.optimizer,
+                scheduler=self.scheduler,
                 architecture=architecture,
                 feature_ordering=list(feature_ordering) if feature_ordering else None,
             )
@@ -413,6 +498,9 @@ class Trainer:
             epochs_no_imp = restored["epochs_without_improvement"]
             best_state = restored["best_state_dict"]
             history = restored["training_history"]
+            clipped_updates = int(history.get("_clipped_updates", 0))
+            total_updates = int(history.get("_total_updates", self.optimizer.update_count))
+            numerical_failures = int(history.get("_numerical_failures", 0))
         else:
             self.optimizer.reset()
             rng = np.random.default_rng(self.seed)
@@ -421,13 +509,18 @@ class Trainer:
             best_metric = None
             epochs_no_imp = 0
             best_state = None
+            clipped_updates = 0
+            total_updates = 0
+            numerical_failures = 0
             history = {
                 "epoch": [],
                 "train_loss": [],
                 "dev_loss": [],
                 "dev_metric": [],
                 "grad_norm": [],
+                "pre_clip_grad_norm": [],
                 "param_norm": [],
+                "lr": [],
                 "epoch_duration_sec": [],
             }
 
@@ -447,6 +540,7 @@ class Trainer:
                     if is_full_batch
                     else iter_batches(n_samples, int(self.batch_size), shuffle=True, rng=rng)
                 )
+                epoch_pre_clip_norms: list[float] = []
                 epoch_grad_norms: list[float] = []
 
                 for idx in batches:
@@ -459,6 +553,7 @@ class Trainer:
                     loss_val = loss.item()
                     if not np.isfinite(loss_val) or loss_val > self.divergence_threshold:
                         diverged = True
+                        numerical_failures += 1
                         stop_reason = "diverged_loss"
                         break
 
@@ -466,34 +561,56 @@ class Trainer:
                         loss.backward()
                     except ValueError:
                         diverged = True
+                        numerical_failures += 1
                         stop_reason = "diverged_nonfinite_gradient"
                         break
 
-                    gnorm = compute_total_gradient_norm(self.model)
-                    if not np.isfinite(gnorm):
+                    pre_gnorm = compute_stable_global_norm(
+                        [np.asarray(p.grad, dtype=np.float64) for p in self.model.parameters() if p.grad is not None]
+                    )
+                    if not np.isfinite(pre_gnorm) or any(
+                        p.grad is not None and not np.isfinite(p.grad).all()
+                        for p in self.model.parameters()
+                    ):
                         diverged = True
+                        numerical_failures += 1
                         stop_reason = "diverged_nonfinite_gradient"
                         break
-                    if self.max_grad_norm is not None and gnorm > self.max_grad_norm:
-                        scale = self.max_grad_norm / (gnorm + 1e-12)
-                        for param in self.model.parameters():
-                            if param.grad is not None:
-                                param.grad = param.grad * scale
-                        gnorm = float(self.max_grad_norm)
 
-                    epoch_grad_norms.append(gnorm)
+                    post_gnorm = pre_gnorm
+                    was_clipped = False
+                    if self.clip_grad_value_thr is not None:
+                        v_res = clip_grad_value(self.model.parameters(), self.clip_grad_value_thr)
+                        post_gnorm = v_res["post_clip_norm"]
+                        was_clipped = was_clipped or v_res["clipped"]
+                    if self.max_grad_norm is not None:
+                        n_res = clip_grad_norm(self.model.parameters(), self.max_grad_norm)
+                        post_gnorm = n_res["post_clip_norm"]
+                        was_clipped = was_clipped or n_res["clipped"]
+
+                    epoch_pre_clip_norms.append(pre_gnorm)
+                    epoch_grad_norms.append(post_gnorm)
+                    if was_clipped:
+                        clipped_updates += 1
+
                     try:
                         optimizer_step(self.model.parameters(), self.optimizer)
                     except ValueError:
                         diverged = True
+                        numerical_failures += 1
                         stop_reason = "diverged_parameter_overflow"
                         break
+
+                    total_updates += 1
+                    if self.scheduler is not None and self.scheduler.step_unit == "update":
+                        self.scheduler.step()
 
                 if diverged:
                     break
 
                 train_loss_ep, _ = self.evaluate_dataset(X_tr, y_tr, sample_weights=sw_tr)
                 pnorm_ep = compute_parameter_norm(self.model)
+                mean_pre_ep = float(np.mean(epoch_pre_clip_norms)) if epoch_pre_clip_norms else 0.0
                 mean_gnorm_ep = float(np.mean(epoch_grad_norms)) if epoch_grad_norms else 0.0
 
                 dev_loss_ep: float | None = None
@@ -518,26 +635,42 @@ class Trainer:
                     else:
                         epochs_no_imp += 1
 
+                if self.scheduler is not None:
+                    if self.scheduler.step_unit == "epoch":
+                        self.scheduler.step()
+                    elif self.scheduler.step_unit == "metric":
+                        assert dev_metric_ep is not None
+                        self.scheduler.step(dev_metric_ep)
+
                 history["epoch"].append(int(epoch))
                 history["train_loss"].append(float(train_loss_ep))
                 history["dev_loss"].append(dev_loss_ep)
                 history["dev_metric"].append(dev_metric_ep)
                 history["grad_norm"].append(mean_gnorm_ep)
+                history.setdefault("pre_clip_grad_norm", []).append(mean_pre_ep)
                 history["param_norm"].append(pnorm_ep)
+                history.setdefault("lr", []).append(float(self.optimizer.learning_rate))
                 history["epoch_duration_sec"].append(float(time.perf_counter() - t_ep))
 
                 if save_checkpoint_path is not None:
+                    ckpt_history = {
+                        **history,
+                        "_clipped_updates": int(clipped_updates),
+                        "_total_updates": int(total_updates),
+                        "_numerical_failures": int(numerical_failures),
+                    }
                     save_training_checkpoint(
                         save_checkpoint_path,
                         model=self.model,
                         optimizer=self.optimizer,
+                        scheduler=self.scheduler,
                         rng=rng,
                         epoch=epoch,
                         best_epoch=best_epoch,
                         best_metric=best_metric,
                         epochs_without_improvement=epochs_no_imp,
                         best_state_dict=best_state,
-                        training_history=history,
+                        training_history=ckpt_history,
                         architecture=architecture or {"model": type(self.model).__name__},
                         feature_ordering=feature_ordering,
                         seed=self.seed,
@@ -575,6 +708,7 @@ class Trainer:
         else:
             status = "completed_budget"
 
+        clean_history = {k: v for k, v in history.items() if not k.startswith("_")}
         return {
             "status": status,
             "training_completed": (not diverged) and (not interrupted),
@@ -584,10 +718,14 @@ class Trainer:
             "diverged": diverged,
             "interrupted": interrupted,
             "stop_reason": stop_reason,
-            "epochs_completed": len(history["epoch"]),
+            "epochs_completed": len(clean_history["epoch"]),
             "best_epoch": int(best_epoch),
             "best_metric": float(best_metric) if best_metric is not None else None,
             "updates_completed": int(self.optimizer.update_count),
+            "clipped_updates": int(clipped_updates),
+            "clipped_fraction": float(clipped_updates / max(1, total_updates)),
+            "numerical_failures": int(numerical_failures),
+            "final_lr": float(self.optimizer.learning_rate),
             "train_duration_sec": float(time.perf_counter() - t_fit_start),
-            "history": history,
+            "history": clean_history,
         }

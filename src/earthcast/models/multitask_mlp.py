@@ -25,13 +25,18 @@ from earthcast.nn import (
     Linear,
     Module,
     Sequential,
+    build_adamw_weight_decays,
+    build_mlp_backbone,
+    clip_grad_norm,
     compute_parameter_norm,
+    compute_stable_global_norm,
     compute_total_gradient_norm,
     load_inference_checkpoint,
     make_activation,
+    make_scheduler,
     save_inference_checkpoint,
 )
-from earthcast.optimization import Adam, Optimizer, iter_batches
+from earthcast.optimization import Adam, AdamW, Optimizer, iter_batches
 
 
 class MultiTaskWeatherModule(Module):
@@ -45,26 +50,48 @@ class MultiTaskWeatherModule(Module):
         activation: str = "relu",
         init_method: str = "he_normal",
         seed: int = 42,
+        dropout_p: float = 0.0,
+        norm_type: str | None = None,
+        norm_position: str = "post",
+        use_residual_blocks: bool = False,
     ) -> None:
         super().__init__()
         if not hidden_dims:
             raise ValueError("MultiTaskWeatherModule requires at least one hidden layer.")
-        trunk_layers: list[Module] = []
-        prev_dim = int(in_features)
-        for idx, h_dim in enumerate(hidden_dims):
-            trunk_layers.append(
-                Linear(
-                    prev_dim,
-                    int(h_dim),
-                    bias=True,
-                    init_method=init_method,
-                    seed=int(seed) + idx * 101,
+        if float(dropout_p) == 0.0 and norm_type is None and not use_residual_blocks:
+            trunk_layers: list[Module] = []
+            prev_dim = int(in_features)
+            for idx, h_dim in enumerate(hidden_dims):
+                trunk_layers.append(
+                    Linear(
+                        prev_dim,
+                        int(h_dim),
+                        bias=True,
+                        init_method=init_method,
+                        seed=int(seed) + idx * 101,
+                    )
                 )
+                trunk_layers.append(make_activation(activation))
+                prev_dim = int(h_dim)
+            self.shared_trunk = Sequential(*trunk_layers)
+        else:
+            # Build shared trunk ending with final hidden layer + norm/act/dropout cleanly
+            trunk_bb = build_mlp_backbone(
+                int(in_features),
+                hidden_dims,
+                int(hidden_dims[-1]),
+                activation=activation,
+                init_method=init_method,
+                seed=int(seed),
+                dropout_p=dropout_p,
+                norm_type=norm_type,
+                norm_position=norm_position,
+                residual=use_residual_blocks,
             )
-            trunk_layers.append(make_activation(activation))
-            prev_dim = int(h_dim)
+            # Strip the trailing projection Linear so shared_trunk outputs hidden representation
+            self.shared_trunk = Sequential(*list(trunk_bb)[:-1])
+            prev_dim = int(hidden_dims[-1])
 
-        self.shared_trunk = Sequential(*trunk_layers)
         self.temp_head = Linear(
             prev_dim, 1, bias=True, init_method=init_method, seed=int(seed) + 503
         )
@@ -109,6 +136,12 @@ class MultiTaskMLP:
         threshold: float = 0.5,
         seed: int = 42,
         scale_temp_target: bool = True,
+        dropout_p: float = 0.0,
+        norm_type: str | None = None,
+        norm_position: str = "post",
+        use_residual_blocks: bool = False,
+        max_grad_norm: float | None = None,
+        scheduler_config: dict[str, Any] | None = None,
     ) -> None:
         if lambda_temp <= 0.0 or lambda_rain <= 0.0:
             raise ValueError("lambda_temp and lambda_rain must be positive.")
@@ -129,8 +162,15 @@ class MultiTaskMLP:
         self.threshold = float(threshold)
         self.seed = int(seed)
         self.scale_temp_target = bool(scale_temp_target)
+        self.dropout_p = float(dropout_p)
+        self.norm_type = norm_type
+        self.norm_position = str(norm_position)
+        self.use_residual_blocks = bool(use_residual_blocks)
+        self.max_grad_norm = float(max_grad_norm) if max_grad_norm is not None else None
+        self.scheduler_config = dict(scheduler_config) if scheduler_config is not None else None
 
         self.network_: MultiTaskWeatherModule | None = None
+        self.scheduler_: Any | None = None
         self.temp_scaler_: TargetScaler = TargetScaler()
         self.n_features_in_: int | None = None
         self.feature_names_: tuple[str, ...] = ()
@@ -178,6 +218,61 @@ class MultiTaskMLP:
             "rain_logits": np.concatenate(rain_chunks, axis=0),
         }
 
+    def compute_task_gradient_alignment(
+        self,
+        X_batch: np.ndarray,
+        y_temp_batch: np.ndarray,
+        y_rain_batch: np.ndarray,
+    ) -> dict[str, float]:
+        """Measure independent task gradient norms and shared-trunk cosine similarity without mutating optimizer state."""
+        if self.network_ is None:
+            raise RuntimeError("MultiTaskMLP must be fitted before compute_task_gradient_alignment().")
+        X_arr = np.asarray(X_batch, dtype=np.float64)
+        yt_scaled = self.temp_scaler_.transform(np.asarray(y_temp_batch, dtype=np.float64).reshape(-1))
+        yr_f = np.asarray(y_rain_batch, dtype=np.float64).reshape(-1)
+        was_training = self.network_.training
+        self.network_.eval()
+        try:
+            self.network_.zero_grad()
+            t_out, _ = self.network_(Tensor(X_arr, requires_grad=False))
+            (self.lambda_temp * half_mse_loss(t_out, yt_scaled)).backward()
+            g_temp_shared = np.concatenate(
+                [
+                    np.asarray(p.grad, dtype=np.float64).reshape(-1)
+                    if p.grad is not None
+                    else np.zeros(p.size, dtype=np.float64)
+                    for p in self.network_.shared_trunk.parameters()
+                ]
+            )
+            temp_head_norm = compute_total_gradient_norm(self.network_.temp_head)
+
+            self.network_.zero_grad()
+            _, r_out = self.network_(Tensor(X_arr, requires_grad=False))
+            (self.lambda_rain * binary_cross_entropy_with_logits(r_out, yr_f)).backward()
+            g_rain_shared = np.concatenate(
+                [
+                    np.asarray(p.grad, dtype=np.float64).reshape(-1)
+                    if p.grad is not None
+                    else np.zeros(p.size, dtype=np.float64)
+                    for p in self.network_.shared_trunk.parameters()
+                ]
+            )
+            rain_head_norm = compute_total_gradient_norm(self.network_.rain_head)
+        finally:
+            self.network_.zero_grad()
+            self.network_.train(was_training)
+
+        n_t = float(np.linalg.norm(g_temp_shared))
+        n_r = float(np.linalg.norm(g_rain_shared))
+        cos_sim = float(np.dot(g_temp_shared, g_rain_shared) / (n_t * n_r)) if (n_t > 1e-12 and n_r > 1e-12) else 0.0
+        return {
+            "temp_shared_grad_norm": n_t,
+            "rain_shared_grad_norm": n_r,
+            "temp_head_grad_norm": float(temp_head_norm),
+            "rain_head_grad_norm": float(rain_head_norm),
+            "shared_cosine_similarity": float(np.clip(cos_sim, -1.0, 1.0)),
+        }
+
     def fit(
         self,
         X_train: np.ndarray,
@@ -195,6 +290,8 @@ class MultiTaskMLP:
         n = X_tr.shape[0]
         if X_tr.ndim != 2 or len(yt_tr) != n or len(yr_tr) != n:
             raise ValueError("Aligned X_train, y_temp_train, and y_rain_train must share sample count.")
+        if not (np.isfinite(X_tr).all() and np.isfinite(yt_tr).all()):
+            raise ValueError("MultiTaskMLP training inputs must be finite.")
 
         self.n_features_in_ = int(X_tr.shape[1])
         self.feature_names_ = (
@@ -208,6 +305,10 @@ class MultiTaskMLP:
             activation=self.activation,
             init_method=self.init_method,
             seed=self.seed,
+            dropout_p=self.dropout_p,
+            norm_type=self.norm_type,
+            norm_position=self.norm_position,
+            use_residual_blocks=self.use_residual_blocks,
         )
 
         if self.scale_temp_target:
@@ -226,7 +327,17 @@ class MultiTaskMLP:
         yr_dev_int = np.asarray(y_rain_dev, dtype=np.int64).reshape(-1) if has_dev else None
         yr_dev_f = yr_dev_int.astype(np.float64) if yr_dev_int is not None else None
 
+        if isinstance(self.optimizer, AdamW) and self.optimizer.param_weight_decays is None:
+            self.optimizer.set_param_weight_decays(
+                build_adamw_weight_decays(self.network_, self.optimizer.weight_decay)
+            )
+
         self.optimizer.reset()
+        self.scheduler_ = (
+            make_scheduler(self.optimizer, self.scheduler_config)
+            if self.scheduler_config is not None
+            else None
+        )
         rng = np.random.default_rng(self.seed)
         is_full = self.batch_size is None or self.batch_size >= n
 
@@ -243,6 +354,7 @@ class MultiTaskMLP:
             "shared_grad_norm": [],
             "total_grad_norm": [],
             "param_norm": [],
+            "lr": [],
         }
 
         best_epoch = 0
@@ -276,14 +388,22 @@ class MultiTaskMLP:
                         stop_reason = "diverged_loss"
                         break
                     total.backward()
+                    if self.max_grad_norm is not None:
+                        clip_grad_norm(self.network_.parameters(), self.max_grad_norm)
                     sh_gnorms.append(self.network_.shared_gradient_norm())
-                    tot_gnorms.append(compute_total_gradient_norm(self.network_))
+                    tot_gnorms.append(
+                        compute_stable_global_norm(
+                            [np.asarray(p.grad, dtype=np.float64) for p in self.network_.parameters() if p.grad is not None]
+                        )
+                    )
                     try:
                         optimizer_step(self.network_.parameters(), self.optimizer)
                     except ValueError:
                         diverged = True
                         stop_reason = "diverged_parameter_overflow"
                         break
+                    if self.scheduler_ is not None and self.scheduler_.step_unit == "update":
+                        self.scheduler_.step()
 
                 if diverged:
                     break
@@ -319,15 +439,24 @@ class MultiTaskMLP:
                         epochs_no_imp = 0
                     else:
                         epochs_no_imp += 1
-                        if self.patience is not None and epochs_no_imp >= self.patience:
-                            stop_reason = "early_stopping"
-                            break
                 else:
                     history["dev_total_loss"].append(None)
                     history["dev_temp_loss"].append(None)
                     history["dev_rain_loss"].append(None)
                     history["dev_temp_rmse"].append(None)
                     history["dev_rain_ap"].append(None)
+
+                if self.scheduler_ is not None:
+                    if self.scheduler_.step_unit == "epoch":
+                        self.scheduler_.step()
+                    elif self.scheduler_.step_unit == "metric":
+                        assert history["dev_total_loss"][-1] is not None
+                        self.scheduler_.step(float(history["dev_total_loss"][-1]))
+                history["lr"].append(float(self.optimizer.learning_rate))
+
+                if has_dev and self.patience is not None and epochs_no_imp >= self.patience:
+                    stop_reason = "early_stopping"
+                    break
         except KeyboardInterrupt:
             interrupted = True
             stop_reason = "interrupted"
@@ -411,6 +540,10 @@ class MultiTaskMLP:
             "lambda_rain": self.lambda_rain,
             "l2_lambda": self.l2_lambda,
             "scale_temp_target": self.scale_temp_target,
+            "dropout_p": self.dropout_p,
+            "norm_type": self.norm_type,
+            "norm_position": self.norm_position,
+            "use_residual_blocks": self.use_residual_blocks,
         }
 
     def save_checkpoint(
@@ -459,6 +592,10 @@ class MultiTaskMLP:
             threshold=float(meta["threshold"]) if meta.get("threshold") is not None else 0.5,
             seed=int(meta["seed"]) if meta.get("seed") is not None else 42,
             scale_temp_target=bool(arch["scale_temp_target"]),
+            dropout_p=float(arch.get("dropout_p", 0.0)),
+            norm_type=arch.get("norm_type"),
+            norm_position=str(arch.get("norm_position", "post")),
+            use_residual_blocks=bool(arch.get("use_residual_blocks", False)),
         )
         obj.n_features_in_ = int(arch["in_features"])
         obj.feature_names_ = tuple(meta["feature_ordering"])
@@ -468,6 +605,10 @@ class MultiTaskMLP:
             activation=obj.activation,
             init_method=obj.init_method,
             seed=obj.seed,
+            dropout_p=obj.dropout_p,
+            norm_type=obj.norm_type,
+            norm_position=obj.norm_position,
+            use_residual_blocks=obj.use_residual_blocks,
         )
         obj.network_.load_state_dict(loaded["state_dict"], strict=True)
         if meta.get("target_scaler_state") is not None:
