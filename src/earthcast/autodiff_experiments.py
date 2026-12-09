@@ -191,11 +191,23 @@ def _load_guarded_real_datasets(
 
     reg_tr_df = pd.read_parquet(reg_tr_res)
     reg_va_df = pd.read_parquet(reg_va_res)
-    validate_split_frames(reg_tr_df, reg_va_df, feature_cols)
+    validate_split_frames(
+        reg_tr_df,
+        reg_va_df,
+        horizon_hours=24,
+        target_column="target_temperature_24h",
+        allowlist=feature_cols,
+        split_manifest=reg_manifest,
+    )
 
     cls_tr_df = pd.read_parquet(cls_tr_res)
     cls_va_df = pd.read_parquet(cls_va_res)
-    _validate_classification_frames(cls_tr_df, cls_va_df, feature_cols)
+    _validate_classification_frames(
+        cls_tr_df,
+        cls_va_df,
+        feature_cols,
+        split_manifest=cls_manifest,
+    )
 
     # Extract 2023 development slice only (never 2024 for tuning, never 2025).
     reg_va_orig = pd.to_datetime(reg_va_df["forecast_origin"], utc=True)
