@@ -2,14 +2,17 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
 from pathlib import Path
-from typing import Any
+from typing import Any, Sequence
 
 import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
+import pandas as pd
 
 from earthcast.neural_visualization import COLORS
 
@@ -44,17 +47,18 @@ TASK10_FIGURE_FILES: tuple[str, ...] = (
     "28_training_cost_vs_performance.png",
 )
 
+AUDITED_TASK10_FIGURES: tuple[str, ...] = (
+    "09_temperature_regularization_ablation.png",
+    "10_precipitation_regularization_ablation.png",
+    "13_generalization_gap_comparison.png",
+    "14_activation_sparsity_diagnostics.png",
+    "22_multitask_regularized_and_gradient_alignment.png",
+    "27_checkpoint_and_resume_equivalence.png",
+    "28_training_cost_vs_performance.png",
+)
 
-def _save(fig: plt.Figure, out_path: Path) -> None:
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-    fig.tight_layout()
-    fig.savefig(out_path, dpi=150, bbox_inches="tight")
-    plt.close(fig)
 
-
-def generate_task10_figures(payload: dict[str, Any], figures_dir: Path) -> list[str]:
-    """Render all Task 10 Matplotlib figures and return generated file paths."""
-    figures_dir.mkdir(parents=True, exist_ok=True)
+def _apply_plot_style() -> None:
     plt.rcParams.update(
         {
             "axes.spines.top": False,
@@ -64,6 +68,175 @@ def generate_task10_figures(payload: dict[str, Any], figures_dir: Path) -> list[
             "font.size": 9,
         }
     )
+
+
+def _save(fig: plt.Figure, out_path: Path) -> None:
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    fig.tight_layout()
+    fig.savefig(out_path, dpi=150, bbox_inches="tight")
+    plt.close(fig)
+
+
+def _render_fig_ablation(
+    rows: list[dict[str, Any]],
+    out_path: Path,
+    metric_key: str,
+    title: str,
+    col_dev: str,
+    col_ev: str,
+) -> Path:
+    fig, ax = plt.subplots(figsize=(11.5, 5.2))
+    y_pos = np.arange(len(rows))
+    h = 0.36
+    dev_vals = [float(r[f"dev_{metric_key}"]) for r in rows]
+    ev_vals = [float(r[f"eval_{metric_key}"]) for r in rows]
+    labels = [f"{r['candidate_id']} {'*' if bool(r['selected']) else ''}".strip() for r in rows]
+    ax.barh(y_pos - h / 2, dev_vals, height=h, color=col_dev, alpha=0.85, label="2023 Dev (Selection)")
+    ax.barh(y_pos + h / 2, ev_vals, height=h, color=col_ev, alpha=0.92, label="2024 Frozen Comparison")
+    ax.set_yticks(y_pos)
+    ax.set_yticklabels(labels, fontsize=8)
+    ax.invert_yaxis()
+    ax.set_xlabel("RMSE (°C, lower is better)" if metric_key == "rmse" else "Average Precision (higher is better)")
+    ax.set_title(title, pad=24)
+    ax.legend(frameon=False, loc="lower right", bbox_to_anchor=(1.0, 1.01), ncol=2, fontsize=8.5)
+    _save(fig, out_path)
+    return out_path
+
+
+def _render_fig_13(gg: dict[str, list[dict[str, Any]]], out_path: Path) -> Path:
+    fig, axes = plt.subplots(1, 2, figsize=(12.2, 4.7))
+    for ax, sub, title, ylabel in (
+        (axes[0], gg["regression"], "Temperature Generalization Gap (Eval - Train RMSE)", "RMSE (°C)"),
+        (axes[1], gg["classification"], "Precipitation Generalization Gap (Train - Eval AP)", "AP"),
+    ):
+        x = np.arange(len(sub))
+        w = 0.27
+        vals_all = [float(r["train"]) for r in sub] + [float(r["dev"]) for r in sub] + [float(r["eval"]) for r in sub]
+        ax.bar(x - w, [float(r["train"]) for r in sub], width=w, color=COLORS["slate"], label="2015–2022 Train")
+        ax.bar(x, [float(r["dev"]) for r in sub], width=w, color=COLORS["teal"], label="2023 Dev")
+        ax.bar(x + w, [float(r["eval"]) for r in sub], width=w, color=COLORS["navy"], label="2024 Comparison")
+        ax.set_xticks(x)
+        ax.set_xticklabels([r["label"] for r in sub], rotation=20, ha="right", fontsize=8)
+        ax.set_ylabel(ylabel)
+        ax.set_ylim(0.0, max(vals_all) * 1.18)
+        ax.set_title(title)
+        ax.legend(frameon=False, fontsize=7.5, ncol=3, loc="upper center")
+    fig.suptitle("Train vs 2023 Dev vs 2024 Frozen Comparison Generalization", fontweight="bold")
+    _save(fig, out_path)
+    return out_path
+
+
+def _render_fig_14(sp: dict[str, Any], out_path: Path) -> Path:
+    fig, axes = plt.subplots(1, 2, figsize=(11.8, 4.6))
+    models_sp = sp["models"]
+    x_sp = np.arange(len(models_sp))
+    w = 0.27
+    axes[0].bar(x_sp - w, [float(m["zero_activation_fraction"]) for m in models_sp], width=w, color=COLORS["orange"], label="zero_activation_fraction")
+    axes[0].bar(x_sp, [float(m["inactive_neuron_fraction"]) for m in models_sp], width=w, color=COLORS["red"], label="inactive_neuron_fraction (sample)")
+    axes[0].bar(x_sp + w, [float(m["persistent_inactive_fraction"]) for m in models_sp], width=w, color=COLORS["purple"], label="persistent_inactive (multi-epoch)")
+    axes[0].set_xticks(x_sp)
+    axes[0].set_xticklabels([m["label"] for m in models_sp], rotation=18, ha="right", fontsize=8)
+    axes[0].set_ylabel("Fraction")
+    axes[0].set_title("Activation Sparsity vs Sample-Level Neuron Inactivity")
+    axes[0].legend(frameon=False, fontsize=7.5)
+
+    for tr_item, col in zip(sp["persistent_traces"], (COLORS["red"], COLORS["blue"], COLORS["green"])):
+        paired = sorted(zip(tr_item["epochs"], tr_item["inactive_fractions"]))
+        axes[1].plot([p[0] for p in paired], [p[1] for p in paired], "o-", color=col, label=tr_item["label"])
+    axes[1].set_xlabel("Checkpoint Epoch")
+    axes[1].set_ylabel("Sample Inactive Neuron Fraction")
+    axes[1].set_title("Diagnostic Sample Inactivity Over Training")
+    axes[1].legend(frameon=False, fontsize=8)
+    fig.suptitle("Task 10 Activation Diagnostics (Zero Fraction vs Inactive Neuron Fraction)", fontweight="bold")
+    _save(fig, out_path)
+    return out_path
+
+
+def _render_fig_22(mt: dict[str, Any], out_path: Path) -> Path:
+    fig, axes = plt.subplots(1, 2, figsize=(11.8, 4.4))
+    mt_rows = mt["rows"]
+    x_mt = np.arange(len(mt_rows))
+    ax2 = axes[0].twinx()
+    b1 = axes[0].bar(x_mt - 0.18, [float(r["eval_temp_rmse"]) for r in mt_rows], width=0.34, color=COLORS["blue"], label="Temp RMSE (°C)")
+    b2 = ax2.bar(x_mt + 0.18, [float(r["eval_rain_ap"]) for r in mt_rows], width=0.34, color=COLORS["teal"], label="Rain AP")
+    axes[0].set_xticks(x_mt)
+    axes[0].set_xticklabels([r["label"] for r in mt_rows], rotation=18, ha="right", fontsize=8)
+    axes[0].set_ylabel("2024 Temp RMSE (°C)", color=COLORS["blue"])
+    ax2.set_ylabel("2024 Rain AP", color=COLORS["teal"])
+    axes[0].set_title("Single-Task vs Multi-Task Performance", pad=22)
+    axes[0].legend([b1, b2], ["Temp RMSE (°C)", "Rain AP"], frameon=False, fontsize=8, loc="lower center", bbox_to_anchor=(0.5, 1.01), ncol=2)
+
+    ep_mt = np.asarray(mt["alignment_trace"]["epochs"], dtype=np.int64)
+    axes[1].plot(ep_mt, mt["alignment_trace"]["cosine_similarity"], "o-", color=COLORS["purple"], label="cos(g_temp, g_rain)")
+    axes[1].axhline(0.0, color=COLORS["slate"], linestyle="--")
+    axes[1].set_xlabel("Epoch")
+    axes[1].set_ylabel("Shared-Trunk Gradient Cosine Similarity")
+    axes[1].set_title("Multi-Task Shared Gradient Alignment")
+    axes[1].legend(frameon=False, fontsize=8)
+    fig.suptitle("Task 10 Multi-Task Learning and Shared-Trunk Gradient Alignment", fontweight="bold")
+    _save(fig, out_path)
+    return out_path
+
+
+def _render_fig_27(rv: dict[str, Any], out_path: Path) -> Path:
+    fig, axes = plt.subplots(1, 2, figsize=(11.2, 4.3))
+    ep_rv = np.arange(1, len(rv["uninterrupted_dev_loss"]) + 1)
+    axes[0].plot(ep_rv, rv["uninterrupted_dev_loss"], "o-", color=COLORS["navy"], label="Uninterrupted fit")
+    axes[0].plot(ep_rv, rv["resumed_dev_loss"], "x--", color=COLORS["green"], markersize=7, label="Resumed mid-run (ckpt)")
+    axes[0].axvline(rv["split_epoch"], color=COLORS["slate"], linestyle=":", label=f"Checkpoint split (ep={rv['split_epoch']})")
+    axes[0].set_xlabel("Epoch")
+    axes[0].set_ylabel("Dev Loss")
+    axes[0].set_title("Dropout + BatchNorm1d + AdamW + StepLR Resume")
+    axes[0].legend(frameon=False, fontsize=8)
+
+    items_diff = [
+        ("Resume loss max diff", float(rv["loss_max_diff"]), max(float(rv["loss_max_diff"]), 1e-17)),
+        ("Resume pred max diff", float(rv["pred_max_diff"]), max(float(rv["pred_max_diff"]), 1e-17)),
+        ("Reg ckpt reload diff", float(rv["reg_reload_max_diff"]), max(float(rv["reg_reload_max_diff"]), 1e-17)),
+        ("Cls ckpt reload diff", float(rv["cls_reload_max_diff"]), max(float(rv["cls_reload_max_diff"]), 1e-17)),
+    ]
+    axes[1].bar(range(len(items_diff)), [v for _, _, v in items_diff], bottom=1e-18, color=COLORS["teal"])
+    axes[1].set_xticks(range(len(items_diff)))
+    axes[1].set_xticklabels([k for k, _, _ in items_diff], rotation=15, ha="right", fontsize=8)
+    axes[1].set_yscale("log")
+    axes[1].set_ylim(1e-18, 1e-9)
+    for idx_d, (_, raw_v, plot_v) in enumerate(items_diff):
+        axes[1].text(idx_d, plot_v * 1.8, "exact 0.0" if raw_v == 0.0 else f"{raw_v:.1e}", ha="center", va="bottom", fontsize=7.5)
+    axes[1].set_ylabel("Max Abs Difference (log)")
+    axes[1].set_title("Save/Load & Resume Bitwise/Float64 Equivalence")
+    fig.suptitle("Checkpoint Integrity and Resumable Training Equivalence", fontweight="bold")
+    _save(fig, out_path)
+    return out_path
+
+
+def _render_fig_28(rt: dict[str, list[dict[str, Any]]], out_path: Path) -> Path:
+    fig, axes = plt.subplots(1, 2, figsize=(11.8, 4.5))
+    for r in rt["regression"]:
+        axes[0].scatter(float(r["fit_seconds"]), float(r["eval_metric"]), s=70, label=r["label"])
+        axes[0].annotate(r["short_label"], (float(r["fit_seconds"]), float(r["eval_metric"])), textcoords="offset points", xytext=(5, 4), fontsize=7.5)
+    axes[0].set_xscale("log")
+    axes[0].margins(x=0.22, y=0.15)
+    axes[0].set_xlabel("Measured Fit Duration (s, log)")
+    axes[0].set_ylabel("2024 Comparison RMSE (°C)")
+    axes[0].set_title("Temperature Cost vs Accuracy")
+
+    for r in rt["classification"]:
+        axes[1].scatter(float(r["fit_seconds"]), float(r["eval_metric"]), s=70, label=r["label"])
+        axes[1].annotate(r["short_label"], (float(r["fit_seconds"]), float(r["eval_metric"])), textcoords="offset points", xytext=(5, 4), fontsize=7.5)
+    axes[1].set_xscale("log")
+    axes[1].margins(x=0.22, y=0.15)
+    axes[1].set_xlabel("Measured Fit Duration (s, log)")
+    axes[1].set_ylabel("2024 Comparison AP")
+    axes[1].set_title("Precipitation Cost vs Accuracy")
+    fig.suptitle("Measured CPU Training Cost vs 2024 Predictive Performance", fontweight="bold")
+    _save(fig, out_path)
+    return out_path
+
+
+def generate_task10_figures(payload: dict[str, Any], figures_dir: Path) -> list[str]:
+    """Render all Task 10 Matplotlib figures and return generated file paths."""
+    figures_dir.mkdir(parents=True, exist_ok=True)
+    _apply_plot_style()
     generated: list[str] = []
 
     def _finish(fig: plt.Figure, name: str) -> None:
@@ -247,22 +420,7 @@ def generate_task10_figures(payload: dict[str, Any], figures_dir: Path) -> list[
         ("regression_ablation", "09_temperature_regularization_ablation.png", "rmse", "Temperature Regression Regularization Ablation (RMSE, °C)", COLORS["blue"], COLORS["navy"]),
         ("classification_ablation", "10_precipitation_regularization_ablation.png", "average_precision", "Precipitation Classification Regularization Ablation (AP)", COLORS["teal"], COLORS["green"]),
     ):
-        rows = payload[key]
-        fig, ax = plt.subplots(figsize=(11.5, 5.2))
-        y_pos = np.arange(len(rows))
-        h = 0.36
-        dev_vals = [float(r[f"dev_{metric_key}"]) for r in rows]
-        ev_vals = [float(r[f"eval_{metric_key}"]) for r in rows]
-        labels = [f"{r['candidate_id']} {'*' if r['selected'] else ''}".strip() for r in rows]
-        ax.barh(y_pos - h / 2, dev_vals, height=h, color=col_dev, alpha=0.85, label="2023 Dev (Selection)")
-        ax.barh(y_pos + h / 2, ev_vals, height=h, color=col_ev, alpha=0.92, label="2024 Frozen Comparison")
-        ax.set_yticks(y_pos)
-        ax.set_yticklabels(labels, fontsize=8)
-        ax.invert_yaxis()
-        ax.set_xlabel("RMSE (°C, lower is better)" if metric_key == "rmse" else "Average Precision (higher is better)")
-        ax.set_title(title, pad=24)
-        ax.legend(frameon=False, loc="lower right", bbox_to_anchor=(1.0, 1.01), ncol=2, fontsize=8.5)
-        _finish(fig, fname)
+        generated.append(str(_render_fig_ablation(payload[key], figures_dir / fname, metric_key, title, col_dev, col_ev)))
 
     # 11 & 12 Training and early stopping curves
     for key, fname, title, metric_label in (
@@ -289,51 +447,10 @@ def generate_task10_figures(payload: dict[str, Any], figures_dir: Path) -> list[
         _finish(fig, fname)
 
     # 13 Generalization gap comparison
-    gg = payload["generalization_gaps"]
-    fig, axes = plt.subplots(1, 2, figsize=(12.2, 4.7))
-    for ax, sub, title, ylabel in (
-        (axes[0], gg["regression"], "Temperature Generalization Gap (Eval - Train RMSE)", "RMSE (°C)"),
-        (axes[1], gg["classification"], "Precipitation Generalization Gap (Train - Eval AP)", "AP"),
-    ):
-        x = np.arange(len(sub))
-        w = 0.27
-        vals_all = [r["train"] for r in sub] + [r["dev"] for r in sub] + [r["eval"] for r in sub]
-        ax.bar(x - w, [r["train"] for r in sub], width=w, color=COLORS["slate"], label="2015–2022 Train")
-        ax.bar(x, [r["dev"] for r in sub], width=w, color=COLORS["teal"], label="2023 Dev")
-        ax.bar(x + w, [r["eval"] for r in sub], width=w, color=COLORS["navy"], label="2024 Comparison")
-        ax.set_xticks(x)
-        ax.set_xticklabels([r["label"] for r in sub], rotation=20, ha="right", fontsize=8)
-        ax.set_ylabel(ylabel)
-        ax.set_ylim(0.0, max(vals_all) * 1.18)
-        ax.set_title(title)
-        ax.legend(frameon=False, fontsize=7.5, ncol=3, loc="upper center")
-    fig.suptitle("Train vs 2023 Dev vs 2024 Frozen Comparison Generalization", fontweight="bold")
-    _finish(fig, "13_generalization_gap_comparison.png")
+    generated.append(str(_render_fig_13(payload["generalization_gaps"], figures_dir / "13_generalization_gap_comparison.png")))
 
     # 14 Activation sparsity diagnostics (strict zero_activation_fraction vs inactive_neuron_fraction)
-    sp = payload["activation_sparsity"]
-    fig, axes = plt.subplots(1, 2, figsize=(11.8, 4.6))
-    models_sp = sp["models"]
-    x_sp = np.arange(len(models_sp))
-    w = 0.27
-    axes[0].bar(x_sp - w, [m["zero_activation_fraction"] for m in models_sp], width=w, color=COLORS["orange"], label="zero_activation_fraction")
-    axes[0].bar(x_sp, [m["inactive_neuron_fraction"] for m in models_sp], width=w, color=COLORS["red"], label="inactive_neuron_fraction (sample)")
-    axes[0].bar(x_sp + w, [m["persistent_inactive_fraction"] for m in models_sp], width=w, color=COLORS["purple"], label="persistent_inactive (multi-epoch)")
-    axes[0].set_xticks(x_sp)
-    axes[0].set_xticklabels([m["label"] for m in models_sp], rotation=18, ha="right", fontsize=8)
-    axes[0].set_ylabel("Fraction")
-    axes[0].set_title("Activation Sparsity vs Sample-Level Neuron Inactivity")
-    axes[0].legend(frameon=False, fontsize=7.5)
-
-    for tr_item, col in zip(sp["persistent_traces"], (COLORS["red"], COLORS["blue"], COLORS["green"])):
-        paired = sorted(zip(tr_item["epochs"], tr_item["inactive_fractions"]))
-        axes[1].plot([p[0] for p in paired], [p[1] for p in paired], "o-", color=col, label=tr_item["label"])
-    axes[1].set_xlabel("Checkpoint Epoch")
-    axes[1].set_ylabel("Sample Inactive Neuron Fraction")
-    axes[1].set_title("Diagnostic Sample Inactivity Over Training")
-    axes[1].legend(frameon=False, fontsize=8)
-    fig.suptitle("Task 10 Activation Diagnostics (Zero Fraction vs Inactive Neuron Fraction)", fontweight="bold")
-    _finish(fig, "14_activation_sparsity_diagnostics.png")
+    generated.append(str(_render_fig_14(payload["activation_sparsity"], figures_dir / "14_activation_sparsity_diagnostics.png")))
 
     # 15 Gradient norm & LR trajectories
     gt = payload["gradient_trajectories"]
@@ -469,29 +586,7 @@ def generate_task10_figures(payload: dict[str, Any], figures_dir: Path) -> list[
     _finish(fig, "21_probability_calibration_and_brier.png")
 
     # 22 Multi-task & gradient alignment
-    mt = payload["multitask"]
-    fig, axes = plt.subplots(1, 2, figsize=(11.8, 4.4))
-    mt_rows = mt["rows"]
-    x_mt = np.arange(len(mt_rows))
-    ax2 = axes[0].twinx()
-    b1 = axes[0].bar(x_mt - 0.18, [r["eval_temp_rmse"] for r in mt_rows], width=0.34, color=COLORS["blue"], label="Temp RMSE (°C)")
-    b2 = ax2.bar(x_mt + 0.18, [r["eval_rain_ap"] for r in mt_rows], width=0.34, color=COLORS["teal"], label="Rain AP")
-    axes[0].set_xticks(x_mt)
-    axes[0].set_xticklabels([r["label"] for r in mt_rows], rotation=18, ha="right", fontsize=8)
-    axes[0].set_ylabel("2024 Temp RMSE (°C)", color=COLORS["blue"])
-    ax2.set_ylabel("2024 Rain AP", color=COLORS["teal"])
-    axes[0].set_title("Single-Task vs Multi-Task Performance", pad=22)
-    axes[0].legend([b1, b2], ["Temp RMSE (°C)", "Rain AP"], frameon=False, fontsize=8, loc="lower center", bbox_to_anchor=(0.5, 1.01), ncol=2)
-
-    ep_mt = np.asarray(mt["alignment_trace"]["epochs"], dtype=np.int64)
-    axes[1].plot(ep_mt, mt["alignment_trace"]["cosine_similarity"], "o-", color=COLORS["purple"], label="cos(g_temp, g_rain)")
-    axes[1].axhline(0.0, color=COLORS["slate"], linestyle="--")
-    axes[1].set_xlabel("Epoch")
-    axes[1].set_ylabel("Shared-Trunk Gradient Cosine Similarity")
-    axes[1].set_title("Multi-Task Shared Gradient Alignment")
-    axes[1].legend(frameon=False, fontsize=8)
-    fig.suptitle("Task 10 Multi-Task Learning and Shared-Trunk Gradient Alignment", fontweight="bold")
-    _finish(fig, "22_multitask_regularized_and_gradient_alignment.png")
+    generated.append(str(_render_fig_22(payload["multitask"], figures_dir / "22_multitask_regularized_and_gradient_alignment.png")))
 
     # 23 Weather regime error comparison
     reg_d = payload["regime_errors"]
@@ -591,56 +686,250 @@ def generate_task10_figures(payload: dict[str, Any], figures_dir: Path) -> list[
     _finish(fig, "26_seed_stability_comparison.png")
 
     # 27 Checkpoint & resume equivalence
-    rv = payload["verification"]["checkpoint_resume"]
-    fig, axes = plt.subplots(1, 2, figsize=(11.2, 4.3))
-    ep_rv = np.arange(1, len(rv["uninterrupted_dev_loss"]) + 1)
-    axes[0].plot(ep_rv, rv["uninterrupted_dev_loss"], "o-", color=COLORS["navy"], label="Uninterrupted fit")
-    axes[0].plot(ep_rv, rv["resumed_dev_loss"], "x--", color=COLORS["green"], markersize=7, label="Resumed mid-run (ckpt)")
-    axes[0].axvline(rv["split_epoch"], color=COLORS["slate"], linestyle=":", label=f"Checkpoint split (ep={rv['split_epoch']})")
-    axes[0].set_xlabel("Epoch")
-    axes[0].set_ylabel("Dev Loss")
-    axes[0].set_title("Dropout + BatchNorm1d + AdamW + StepLR Resume")
-    axes[0].legend(frameon=False, fontsize=8)
-
-    items_diff = [
-        ("Resume loss max diff", float(rv["loss_max_diff"]), max(float(rv["loss_max_diff"]), 1e-17)),
-        ("Resume pred max diff", float(rv["pred_max_diff"]), max(float(rv["pred_max_diff"]), 1e-17)),
-        ("Reg ckpt reload diff", float(rv["reg_reload_max_diff"]), max(float(rv["reg_reload_max_diff"]), 1e-17)),
-        ("Cls ckpt reload diff", float(rv["cls_reload_max_diff"]), max(float(rv["cls_reload_max_diff"]), 1e-17)),
-    ]
-    axes[1].bar(range(len(items_diff)), [v for _, _, v in items_diff], bottom=1e-18, color=COLORS["teal"])
-    axes[1].set_xticks(range(len(items_diff)))
-    axes[1].set_xticklabels([k for k, _, _ in items_diff], rotation=15, ha="right", fontsize=8)
-    axes[1].set_yscale("log")
-    axes[1].set_ylim(1e-18, 1e-9)
-    for idx_d, (_, raw_v, plot_v) in enumerate(items_diff):
-        axes[1].text(idx_d, plot_v * 1.8, "exact 0.0" if raw_v == 0.0 else f"{raw_v:.1e}", ha="center", va="bottom", fontsize=7.5)
-    axes[1].set_ylabel("Max Abs Difference (log)")
-    axes[1].set_title("Save/Load & Resume Bitwise/Float64 Equivalence")
-    fig.suptitle("Checkpoint Integrity and Resumable Training Equivalence", fontweight="bold")
-    _finish(fig, "27_checkpoint_and_resume_equivalence.png")
+    generated.append(str(_render_fig_27(payload["verification"]["checkpoint_resume"], figures_dir / "27_checkpoint_and_resume_equivalence.png")))
 
     # 28 Runtime vs performance
-    rt = payload["runtime_rows"]
-    fig, axes = plt.subplots(1, 2, figsize=(11.8, 4.5))
-    for r in rt["regression"]:
-        axes[0].scatter(r["fit_seconds"], r["eval_metric"], s=70, label=r["label"])
-        axes[0].annotate(r["short_label"], (r["fit_seconds"], r["eval_metric"]), textcoords="offset points", xytext=(5, 4), fontsize=7.5)
-    axes[0].set_xscale("log")
-    axes[0].margins(x=0.22, y=0.15)
-    axes[0].set_xlabel("Measured Fit Duration (s, log)")
-    axes[0].set_ylabel("2024 Comparison RMSE (°C)")
-    axes[0].set_title("Temperature Cost vs Accuracy")
-
-    for r in rt["classification"]:
-        axes[1].scatter(r["fit_seconds"], r["eval_metric"], s=70, label=r["label"])
-        axes[1].annotate(r["short_label"], (r["fit_seconds"], r["eval_metric"]), textcoords="offset points", xytext=(5, 4), fontsize=7.5)
-    axes[1].set_xscale("log")
-    axes[1].margins(x=0.22, y=0.15)
-    axes[1].set_xlabel("Measured Fit Duration (s, log)")
-    axes[1].set_ylabel("2024 Comparison AP")
-    axes[1].set_title("Precipitation Cost vs Accuracy")
-    fig.suptitle("Measured CPU Training Cost vs 2024 Predictive Performance", fontweight="bold")
-    _finish(fig, "28_training_cost_vs_performance.png")
+    generated.append(str(_render_fig_28(payload["runtime_rows"], figures_dir / "28_training_cost_vs_performance.png")))
 
     return generated
+
+
+def _sha256_file(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as f:
+        for chunk in iter(lambda: f.read(65536), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def _resolve_figure_targets(figures: Sequence[str] | None) -> list[str]:
+    if not figures:
+        return list(AUDITED_TASK10_FIGURES)
+    resolved: list[str] = []
+    by_prefix = {f[:2]: f for f in TASK10_FIGURE_FILES}
+    by_name = {f: f for f in TASK10_FIGURE_FILES}
+    for raw in figures:
+        token = str(raw).strip()
+        if token.lower() == "audited":
+            for f in AUDITED_TASK10_FIGURES:
+                if f not in resolved:
+                    resolved.append(f)
+            continue
+        if token in by_name:
+            target = by_name[token]
+        elif token.zfill(2) in by_prefix:
+            target = by_prefix[token.zfill(2)]
+        else:
+            raise ValueError(f"Unsupported Task 10 figure identifier: {raw!r}")
+        if target not in resolved:
+            resolved.append(target)
+    supported = set(AUDITED_TASK10_FIGURES)
+    unsupported = [f for f in resolved if f not in supported]
+    if unsupported:
+        raise ValueError(
+            "Report-only regeneration supports the audited subset with complete persisted source data "
+            f"{AUDITED_TASK10_FIGURES}; unsupported without re-running experiments: {unsupported}"
+        )
+    return resolved
+
+
+def _require_finite_df_columns(df: pd.DataFrame, required_cols: Sequence[str], src_name: str) -> None:
+    missing = [c for c in required_cols if c not in df.columns]
+    if missing:
+        raise ValueError(f"Missing required columns {missing} in {src_name}")
+    if df.empty:
+        raise ValueError(f"Persisted report {src_name} is empty")
+    for col in required_cols:
+        if pd.api.types.is_numeric_dtype(df[col]):
+            vals = df[col].to_numpy(dtype=np.float64)
+            if not np.all(np.isfinite(vals)):
+                raise ValueError(f"Non-finite numeric values found in {src_name} column {col}")
+
+
+def _build_runtime_split_from_reports(reports_dir: Path) -> tuple[dict[str, list[dict[str, Any]]], list[Path]]:
+    rt_path = reports_dir / "runtime-benchmark.csv"
+    reg_path = reports_dir / "ablation-regression.csv"
+    cls_path = reports_dir / "ablation-classification.csv"
+    for p in (rt_path, reg_path, cls_path):
+        if not p.exists():
+            raise FileNotFoundError(f"Required persisted report not found: {p}")
+    rt_df = pd.read_csv(rt_path)
+    reg_df = pd.read_csv(reg_path)
+    cls_df = pd.read_csv(cls_path)
+    _require_finite_df_columns(rt_df, ("label", "short_label", "fit_seconds", "eval_metric", "n_eval"), rt_path.name)
+    _require_finite_df_columns(reg_df, ("eval_rmse",), reg_path.name)
+    _require_finite_df_columns(cls_df, ("eval_average_precision",), cls_path.name)
+
+    rows = rt_df.to_dict(orient="records")
+    rain_start = next((idx for idx, r in enumerate(rows) if "rain" in str(r["label"]).lower() or "rain" in str(r["short_label"]).lower()), None)
+    if rain_start is None or rain_start == 0:
+        raise ValueError("Unable to unambiguously separate regression vs classification rows in runtime-benchmark.csv")
+    reg_rows = rows[:rain_start]
+    cls_rows = rows[rain_start:]
+
+    # Cross-verify Custom Engine rows against ablation-regression.csv and ablation-classification.csv
+    reg_metrics = reg_df["eval_rmse"].to_numpy(dtype=np.float64)
+    cls_metrics = cls_df["eval_average_precision"].to_numpy(dtype=np.float64)
+    for r in reg_rows:
+        if "pytorch" not in str(r["label"]).lower():
+            if not np.any(np.isclose(reg_metrics, float(r["eval_metric"]), rtol=0.0, atol=1e-9)):
+                raise ValueError(f"Inconsistent runtime-benchmark regression metric {r['eval_metric']} vs ablation-regression.csv")
+    for r in cls_rows:
+        if "pytorch" not in str(r["label"]).lower():
+            if not np.any(np.isclose(cls_metrics, float(r["eval_metric"]), rtol=0.0, atol=1e-9)):
+                raise ValueError(f"Inconsistent runtime-benchmark classification metric {r['eval_metric']} vs ablation-classification.csv")
+    return {"regression": reg_rows, "classification": cls_rows}, [rt_path, reg_path, cls_path]
+
+
+def regenerate_task10_figures_from_reports(
+    reports_dir: Path,
+    figures: Sequence[str] | None = None,
+    figures_dir: Path | None = None,
+    write_manifest: bool = True,
+) -> dict[str, Any]:
+    """Regenerate selected Task 10 figures directly from persisted reports with zero placeholders.
+
+    Verifies required persisted reports exist, validates data finiteness and cross-file
+    consistency, renders only the requested figures, and records exact provenance.
+    """
+    targets = _resolve_figure_targets(figures)
+    out_dir = figures_dir if figures_dir is not None else (reports_dir / "figures")
+    out_dir.mkdir(parents=True, exist_ok=True)
+    _apply_plot_style()
+
+    source_files_used: dict[str, str] = {}
+    consistency_checks: dict[str, Any] = {}
+    regenerated: dict[str, dict[str, Any]] = {}
+
+    def _track_source(path: Path) -> None:
+        if not path.exists():
+            raise FileNotFoundError(f"Required persisted report missing: {path}")
+        source_files_used[path.name] = _sha256_file(path)
+
+    for fname in targets:
+        out_path = out_dir / fname
+        if fname == "09_temperature_regularization_ablation.png":
+            p_reg = reports_dir / "ablation-regression.csv"
+            _track_source(p_reg)
+            df = pd.read_csv(p_reg)
+            _require_finite_df_columns(df, ("candidate_id", "dev_rmse", "eval_rmse", "selected"), p_reg.name)
+            rows = df.to_dict(orient="records")
+            _render_fig_ablation(rows, out_path, "rmse", "Temperature Regression Regularization Ablation (RMSE, °C)", COLORS["blue"], COLORS["navy"])
+            consistency_checks[fname] = {
+                "n_candidates": len(rows),
+                "selected_candidate": next((r["candidate_id"] for r in rows if bool(r["selected"])), None),
+                "min_dev_rmse": float(df["dev_rmse"].min()),
+                "min_eval_rmse": float(df["eval_rmse"].min()),
+            }
+        elif fname == "10_precipitation_regularization_ablation.png":
+            p_cls = reports_dir / "ablation-classification.csv"
+            _track_source(p_cls)
+            df = pd.read_csv(p_cls)
+            _require_finite_df_columns(df, ("candidate_id", "dev_average_precision", "eval_average_precision", "selected"), p_cls.name)
+            rows = df.to_dict(orient="records")
+            _render_fig_ablation(rows, out_path, "average_precision", "Precipitation Classification Regularization Ablation (AP)", COLORS["teal"], COLORS["green"])
+            consistency_checks[fname] = {
+                "n_candidates": len(rows),
+                "selected_candidate": next((r["candidate_id"] for r in rows if bool(r["selected"])), None),
+                "max_dev_ap": float(df["dev_average_precision"].max()),
+                "max_eval_ap": float(df["eval_average_precision"].max()),
+            }
+        elif fname == "13_generalization_gap_comparison.png":
+            p_reg = reports_dir / "ablation-regression.csv"
+            p_cls = reports_dir / "ablation-classification.csv"
+            _track_source(p_reg)
+            _track_source(p_cls)
+            df_reg = pd.read_csv(p_reg)
+            df_cls = pd.read_csv(p_cls)
+            _require_finite_df_columns(df_reg, ("candidate_id", "train_rmse", "dev_rmse", "eval_rmse", "selected"), p_reg.name)
+            _require_finite_df_columns(df_cls, ("candidate_id", "train_average_precision", "dev_average_precision", "eval_average_precision", "selected"), p_cls.name)
+            reg_rows = df_reg.to_dict(orient="records")
+            cls_rows = df_cls.to_dict(orient="records")
+            sel_reg = next((r for r in reg_rows if bool(r["selected"])), reg_rows[0])
+            sel_cls = next((r for r in cls_rows if bool(r["selected"])), cls_rows[0])
+            reg_sub = reg_rows[:6] + ([sel_reg] if sel_reg["candidate_id"] not in {x["candidate_id"] for x in reg_rows[:6]} else [])
+            cls_sub = cls_rows[:6] + ([sel_cls] if sel_cls["candidate_id"] not in {x["candidate_id"] for x in cls_rows[:6]} else [])
+            gg = {
+                "regression": [{"label": str(r["candidate_id"]).replace("t10_reg_", ""), "train": float(r["train_rmse"]), "dev": float(r["dev_rmse"]), "eval": float(r["eval_rmse"])} for r in reg_sub],
+                "classification": [{"label": str(r["candidate_id"]).replace("t10_cls_", ""), "train": float(r["train_average_precision"]), "dev": float(r["dev_average_precision"]), "eval": float(r["eval_average_precision"])} for r in cls_sub],
+            }
+            _render_fig_13(gg, out_path)
+            consistency_checks[fname] = {
+                "regression_plotted_candidates": [x["label"] for x in gg["regression"]],
+                "classification_plotted_candidates": [x["label"] for x in gg["classification"]],
+            }
+        elif fname == "14_activation_sparsity_diagnostics.png":
+            p_sp = reports_dir / "activation-sparsity.json"
+            _track_source(p_sp)
+            sp = json.loads(p_sp.read_text(encoding="utf-8"))
+            if not sp.get("models") or not sp.get("persistent_traces"):
+                raise ValueError("Invalid activation-sparsity.json payload")
+            _render_fig_14(sp, out_path)
+            consistency_checks[fname] = {
+                "models": [m["label"] for m in sp["models"]],
+                "n_traces": len(sp["persistent_traces"]),
+            }
+        elif fname == "22_multitask_regularized_and_gradient_alignment.png":
+            p_mt = reports_dir / "multitask-results.csv"
+            p_gd = reports_dir / "gradient-diagnostics.json"
+            _track_source(p_mt)
+            _track_source(p_gd)
+            df_mt = pd.read_csv(p_mt)
+            _require_finite_df_columns(df_mt, ("label", "eval_temp_rmse", "eval_rain_ap"), p_mt.name)
+            gd = json.loads(p_gd.read_text(encoding="utf-8"))
+            align = gd.get("multitask_alignment")
+            if not align or not align.get("epochs") or not align.get("cosine_similarity"):
+                raise ValueError("Missing multitask_alignment in gradient-diagnostics.json")
+            mt_payload = {
+                "rows": df_mt.to_dict(orient="records"),
+                "alignment_trace": align,
+            }
+            _render_fig_22(mt_payload, out_path)
+            consistency_checks[fname] = {
+                "models": [str(r["label"]) for r in mt_payload["rows"]],
+                "alignment_epochs": [int(e) for e in align["epochs"]],
+            }
+        elif fname == "27_checkpoint_and_resume_equivalence.png":
+            p_rv = reports_dir / "checkpoint-resume-verification.json"
+            _track_source(p_rv)
+            rv = json.loads(p_rv.read_text(encoding="utf-8"))
+            for key in ("split_epoch", "uninterrupted_dev_loss", "resumed_dev_loss", "loss_max_diff", "pred_max_diff", "reg_reload_max_diff", "cls_reload_max_diff"):
+                if key not in rv:
+                    raise ValueError(f"Missing key {key!r} in checkpoint-resume-verification.json")
+            _render_fig_27(rv, out_path)
+            consistency_checks[fname] = {
+                "split_epoch": int(rv["split_epoch"]),
+                "loss_max_diff": float(rv["loss_max_diff"]),
+                "pred_max_diff": float(rv["pred_max_diff"]),
+            }
+        elif fname == "28_training_cost_vs_performance.png":
+            rt_payload, rt_paths = _build_runtime_split_from_reports(reports_dir)
+            for rp in rt_paths:
+                _track_source(rp)
+            _render_fig_28(rt_payload, out_path)
+            consistency_checks[fname] = {
+                "regression_labels": [str(r["label"]) for r in rt_payload["regression"]],
+                "classification_labels": [str(r["label"]) for r in rt_payload["classification"]],
+            }
+        regenerated[fname] = {
+            "path": str(out_path),
+            "sha256": _sha256_file(out_path),
+            "size_bytes": int(out_path.stat().st_size),
+        }
+
+    manifest = {
+        "reports_dir": str(reports_dir),
+        "figures_dir": str(out_dir),
+        "placeholder_values_used": False,
+        "target_figures": targets,
+        "source_files_sha256": source_files_used,
+        "regenerated_figures": regenerated,
+        "consistency_checks": consistency_checks,
+    }
+    if write_manifest:
+        (reports_dir / "figure-regeneration-manifest.json").write_text(
+            json.dumps(manifest, indent=2),
+            encoding="utf-8",
+        )
+    return manifest
+

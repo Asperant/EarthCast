@@ -19,7 +19,11 @@ import pandas as pd
 import sklearn
 from sklearn.metrics import roc_auc_score
 
-from earthcast.advanced_neural_visualization import TASK10_FIGURE_FILES, generate_task10_figures
+from earthcast.advanced_neural_visualization import (
+    TASK10_FIGURE_FILES,
+    generate_task10_figures,
+    regenerate_task10_figures_from_reports,
+)
 from earthcast.autodiff import Tensor, autodiff_gradcheck, half_mse_loss
 from earthcast.classification_data import (
     DEFAULT_CLASSIFICATION_SPLIT_MANIFEST,
@@ -1873,11 +1877,25 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--quick", action="store_true")
     parser.add_argument("--synthetic-only", action="store_true")
     parser.add_argument("--skip-pytorch", action="store_true")
+    parser.add_argument(
+        "--regenerate-figures",
+        nargs="+",
+        default=None,
+        help="Regenerate specific persisted figures (e.g., audited or 09 10 13 14 22 27 28) directly from reports without re-running experiments.",
+    )
     return parser
 
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
+    if args.regenerate_figures:
+        manifest = regenerate_task10_figures_from_reports(
+            reports_dir=args.reports_dir,
+            figures=args.regenerate_figures,
+            write_manifest=True,
+        )
+        print(json.dumps(manifest, indent=2))
+        return 0
     os.environ.setdefault("OPENBLAS_NUM_THREADS", str(args.n_threads))
     os.environ.setdefault("OMP_NUM_THREADS", str(args.n_threads))
     res = run_advanced_neural_experiments(

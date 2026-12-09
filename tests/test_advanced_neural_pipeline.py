@@ -204,3 +204,55 @@ def test_all_candidate_thresholds_frozen_before_eval(tmp_path: Path, monkeypatch
         assert isinstance(cls_entry["decision_threshold"], float)
         assert np.isfinite(cls_entry["decision_threshold"])
 
+
+def test_report_based_targeted_figure_regeneration(tmp_path: Path) -> None:
+    import hashlib
+    import shutil
+    import pandas as pd
+    from earthcast.advanced_neural_visualization import AUDITED_TASK10_FIGURES, regenerate_task10_figures_from_reports
+
+    src_reports = Path(__file__).resolve().parent.parent / "reports" / "modeling" / "task10"
+    rep_copy = tmp_path / "rep"
+    rep_copy.mkdir(parents=True)
+    needed = (
+        "ablation-regression.csv",
+        "ablation-classification.csv",
+        "activation-sparsity.json",
+        "multitask-results.csv",
+        "gradient-diagnostics.json",
+        "checkpoint-resume-verification.json",
+        "runtime-benchmark.csv",
+    )
+    for name in needed:
+        shutil.copy2(src_reports / name, rep_copy / name)
+
+    manifest = regenerate_task10_figures_from_reports(
+        reports_dir=rep_copy,
+        figures=["09", "10", "13", "14", "22", "27", "28"],
+        write_manifest=True,
+    )
+    assert manifest["placeholder_values_used"] is False
+    assert set(manifest["regenerated_figures"].keys()) == set(AUDITED_TASK10_FIGURES)
+    assert (rep_copy / "figure-regeneration-manifest.json").exists()
+
+    figs_created = sorted(p.name for p in (rep_copy / "figures").glob("*.png"))
+    assert figs_created == sorted(AUDITED_TASK10_FIGURES)
+
+    for fname, info in manifest["regenerated_figures"].items():
+        actual_sha = hashlib.sha256((rep_copy / "figures" / fname).read_bytes()).hexdigest()
+        assert info["sha256"] == actual_sha
+        assert info["size_bytes"] > 1000
+
+    # Reject missing required source file instead of using placeholders
+    (rep_copy / "checkpoint-resume-verification.json").unlink()
+    with pytest.raises(FileNotFoundError):
+        regenerate_task10_figures_from_reports(reports_dir=rep_copy, figures=["27"], write_manifest=False)
+
+    # Reject NaN numeric values in persisted report
+    df_bad = pd.read_csv(rep_copy / "ablation-regression.csv")
+    df_bad.loc[0, "dev_rmse"] = np.nan
+    df_bad.to_csv(rep_copy / "ablation-regression.csv", index=False)
+    with pytest.raises(ValueError, match="Non-finite"):
+        regenerate_task10_figures_from_reports(reports_dir=rep_copy, figures=["09"], write_manifest=False)
+
+

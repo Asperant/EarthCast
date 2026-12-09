@@ -1,0 +1,132 @@
+{
+  "reports_dir": "reports/modeling/task10",
+  "figures_dir": "reports/modeling/task10/figures",
+  "placeholder_values_used": false,
+  "target_figures": [
+    "09_temperature_regularization_ablation.png",
+    "10_precipitation_regularization_ablation.png",
+    "13_generalization_gap_comparison.png",
+    "14_activation_sparsity_diagnostics.png",
+    "22_multitask_regularized_and_gradient_alignment.png",
+    "27_checkpoint_and_resume_equivalence.png",
+    "28_training_cost_vs_performance.png"
+  ],
+  "source_files_sha256": {
+    "ablation-regression.csv": "5181aaeea85c16cf9fd730298ff98bd20736b752c3ad64c0fa6b3eb3fcea0c85",
+    "ablation-classification.csv": "3f010a113e1788e6f6feb236616b0eacebad513e5fad8621db6150e6c798e8ea",
+    "activation-sparsity.json": "8ac7d45c9df6fb09e05f2990ee32c28e2cd1a469a0b20751596dc7b6243fabc0",
+    "multitask-results.csv": "c3f8cf61b64b09248a66e473c5563488d41c830c6126089f6ecf30d649171243",
+    "gradient-diagnostics.json": "ec754ec89411b4287214e758f65dd9190cd8783fc4eb84f7480aed3ba7c99079",
+    "checkpoint-resume-verification.json": "44789950fe32852eee9df3989574b19cc429bc77152c53066de2666e4780471c",
+    "runtime-benchmark.csv": "8bccf355332fb42183246631d896e0e0c0effc8e68b295278e6a7eebcc1d264a"
+  },
+  "regenerated_figures": {
+    "09_temperature_regularization_ablation.png": {
+      "path": "reports/modeling/task10/figures/09_temperature_regularization_ablation.png",
+      "sha256": "1390f2acbb16da2d7f81310571eeda3dca00447b73b31ea945e8fab30af864ab",
+      "size_bytes": 111813
+    },
+    "10_precipitation_regularization_ablation.png": {
+      "path": "reports/modeling/task10/figures/10_precipitation_regularization_ablation.png",
+      "sha256": "744b9c190ca97a75c5d66741e726fa1783bd4c7ee2872830d7b5420241baad48",
+      "size_bytes": 107098
+    },
+    "13_generalization_gap_comparison.png": {
+      "path": "reports/modeling/task10/figures/13_generalization_gap_comparison.png",
+      "sha256": "fd282f21a35355756bdefae76e4f97d623b93afe40fb9f27b4b9b2e8c3dcc2c6",
+      "size_bytes": 95536
+    },
+    "14_activation_sparsity_diagnostics.png": {
+      "path": "reports/modeling/task10/figures/14_activation_sparsity_diagnostics.png",
+      "sha256": "e15e7257effb20bb28b038d5ffa04d7640f863ecfe4b4e288f371b53f4a8e068",
+      "size_bytes": 124900
+    },
+    "22_multitask_regularized_and_gradient_alignment.png": {
+      "path": "reports/modeling/task10/figures/22_multitask_regularized_and_gradient_alignment.png",
+      "sha256": "be66183ba46c3ba43d4a22a8f8c602f27a4f2d7ea10c508e21cc9b6751651ae2",
+      "size_bytes": 126072
+    },
+    "27_checkpoint_and_resume_equivalence.png": {
+      "path": "reports/modeling/task10/figures/27_checkpoint_and_resume_equivalence.png",
+      "sha256": "16162e0b79e88460e61882523168de09b13d924d0ea8a3c5bab48759e80fee84",
+      "size_bytes": 132797
+    },
+    "28_training_cost_vs_performance.png": {
+      "path": "reports/modeling/task10/figures/28_training_cost_vs_performance.png",
+      "sha256": "c6c323448cfa593e9470235b6375ccda6ff2110656ca08f308e242b6eb7cd850",
+      "size_bytes": 85625
+    }
+  },
+  "consistency_checks": {
+    "09_temperature_regularization_ablation.png": {
+      "n_candidates": 14,
+      "selected_candidate": "t10_reg_gelu_ln",
+      "min_dev_rmse": 1.680248844035506,
+      "min_eval_rmse": 1.7594798272594174
+    },
+    "10_precipitation_regularization_ablation.png": {
+      "n_candidates": 14,
+      "selected_candidate": "t10_cls_dropout_01",
+      "max_dev_ap": 0.8460791753495521,
+      "max_eval_ap": 0.8304169625374057
+    },
+    "13_generalization_gap_comparison.png": {
+      "regression_plotted_candidates": [
+        "t09_ref",
+        "dropout_01",
+        "dropout_02",
+        "batchnorm",
+        "layernorm",
+        "adamw_1e3",
+        "gelu_ln"
+      ],
+      "classification_plotted_candidates": [
+        "t09_ref",
+        "dropout_01",
+        "dropout_02",
+        "batchnorm",
+        "layernorm",
+        "adamw_1e3"
+      ]
+    },
+    "14_activation_sparsity_diagnostics.png": {
+      "models": [
+        "T09 Temp Ref",
+        "T10 Temp Sel",
+        "T09 Rain Ref",
+        "T10 Rain Sel"
+      ],
+      "n_traces": 3
+    },
+    "22_multitask_regularized_and_gradient_alignment.png": {
+      "models": [
+        "Single-Task T10 Selected",
+        "mt_t09_baseline",
+        "mt_t10_reg_w1_1",
+        "mt_t10_reg_w2_1"
+      ],
+      "alignment_epochs": [
+        1,
+        11,
+        22
+      ]
+    },
+    "27_checkpoint_and_resume_equivalence.png": {
+      "split_epoch": 3,
+      "loss_max_diff": 0.0,
+      "pred_max_diff": 0.0
+    },
+    "28_training_cost_vs_performance.png": {
+      "regression_labels": [
+        "T09 MLP Ref (float64)",
+        "T10 Selected MLP (float64)",
+        "PyTorch Practical (float32)"
+      ],
+      "classification_labels": [
+        "T09 Rain MLP Ref (float64)",
+        "T10 Selected Rain MLP (float64)",
+        "PyTorch Practical (float32)"
+      ]
+    }
+  }
+}
