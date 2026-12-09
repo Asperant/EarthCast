@@ -1,0 +1,15 @@
+digraph "scalar" {
+  rankdir=LR;
+  node [shape=box, style=rounded, fontname="Helvetica"];
+  n0 [label="x\nop=param/leaf\nshape=()\nreq_grad=True", style="rounded,filled", fillcolor="#D9ECFF"];
+  n1 [label="w\nop=param/leaf\nshape=()\nreq_grad=True", style="rounded,filled", fillcolor="#D9ECFF"];
+  n2 [label="mul\nop=mul\nshape=()\nreq_grad=True", style="rounded,filled", fillcolor="#E6F4EA"];
+  n3 [label="b\nop=param/leaf\nshape=()\nreq_grad=True", style="rounded,filled", fillcolor="#D9ECFF"];
+  n4 [label="add\nop=add\nshape=()\nreq_grad=True", style="rounded,filled", fillcolor="#E6F4EA"];
+  n5 [label="pow(2)\nop=pow(2)\nshape=()\nreq_grad=True", style="rounded,filled", fillcolor="#E6F4EA"];
+  n0 -> n2;
+  n1 -> n2;
+  n2 -> n4;
+  n3 -> n4;
+  n4 -> n5;
+}

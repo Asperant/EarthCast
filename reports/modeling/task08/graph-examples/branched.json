@@ -1,0 +1,113 @@
+{
+  "node_count": 6,
+  "edge_count": 8,
+  "max_depth": 3,
+  "nodes": [
+    {
+      "node_id": 0,
+      "label": "x_shared",
+      "op": "leaf",
+      "shape": [],
+      "requires_grad": true,
+      "is_leaf": true,
+      "parents": [],
+      "depth": 0
+    },
+    {
+      "node_id": 1,
+      "label": "mul",
+      "op": "mul",
+      "shape": [],
+      "requires_grad": true,
+      "is_leaf": false,
+      "parents": [
+        0,
+        0
+      ],
+      "depth": 1
+    },
+    {
+      "node_id": 2,
+      "label": "add",
+      "op": "add",
+      "shape": [],
+      "requires_grad": true,
+      "is_leaf": false,
+      "parents": [
+        1,
+        1
+      ],
+      "depth": 2
+    },
+    {
+      "node_id": 3,
+      "label": "c3",
+      "op": "leaf",
+      "shape": [],
+      "requires_grad": false,
+      "is_leaf": true,
+      "parents": [],
+      "depth": 0
+    },
+    {
+      "node_id": 4,
+      "label": "mul",
+      "op": "mul",
+      "shape": [],
+      "requires_grad": true,
+      "is_leaf": false,
+      "parents": [
+        3,
+        0
+      ],
+      "depth": 1
+    },
+    {
+      "node_id": 5,
+      "label": "add",
+      "op": "add",
+      "shape": [],
+      "requires_grad": true,
+      "is_leaf": false,
+      "parents": [
+        2,
+        4
+      ],
+      "depth": 3
+    }
+  ],
+  "edges": [
+    {
+      "source": 0,
+      "target": 1
+    },
+    {
+      "source": 0,
+      "target": 1
+    },
+    {
+      "source": 1,
+      "target": 2
+    },
+    {
+      "source": 1,
+      "target": 2
+    },
+    {
+      "source": 3,
+      "target": 4
+    },
+    {
+      "source": 0,
+      "target": 4
+    },
+    {
+      "source": 2,
+      "target": 5
+    },
+    {
+      "source": 4,
+      "target": 5
+    }
+  ]
+}

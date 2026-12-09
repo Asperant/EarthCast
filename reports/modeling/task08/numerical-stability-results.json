@@ -1,0 +1,370 @@
+{
+  "extreme_bce_all_finite": true,
+  "naive_bce_failures": 3,
+  "extreme_bce": {
+    "logits": [
+      -1000.0,
+      -100.0,
+      -10.0,
+      0.0,
+      10.0,
+      100.0,
+      1000.0
+    ],
+    "targets": [
+      1.0,
+      0.0,
+      1.0,
+      1.0,
+      0.0,
+      1.0,
+      0.0
+    ],
+    "autodiff_losses": [
+      1000.0,
+      3.720075976020836e-44,
+      10.000045398899218,
+      0.6931471805599453,
+      10.000045398899218,
+      0.0,
+      1000.0
+    ],
+    "naive_losses": [
+      null,
+      -0.0,
+      10.000045398899218,
+      0.6931471805599453,
+      10.000045398900186,
+      null,
+      null
+    ],
+    "autodiff_grads": [
+      -1.0,
+      3.720075976020836e-44,
+      -0.9999546021312976,
+      -0.5,
+      0.9999546021312976,
+      0.0,
+      1.0
+    ],
+    "torch_grads": [
+      -1.0,
+      3.7200759760208356e-44,
+      -0.9999546021312976,
+      -0.5,
+      0.9999546021312976,
+      0.0,
+      1.0
+    ]
+  },
+  "deep_chain_depth_250_passed": true,
+  "deep_chain_depth_250_grad": 0.08105851616218133,
+  "domain_error_policies": {
+    "reject_log_zero": true,
+    "reject_div_zero": true,
+    "reject_sqrt_zero_backward": true,
+    "reject_nonfinite_input": true
+  },
+  "deep_chain_samples": [
+    {
+      "chain_type": "shrinking_0.8x",
+      "depth": 2,
+      "abs_grad": 0.6400000000000001
+    },
+    {
+      "chain_type": "shrinking_0.8x",
+      "depth": 5,
+      "abs_grad": 0.32768000000000014
+    },
+    {
+      "chain_type": "shrinking_0.8x",
+      "depth": 8,
+      "abs_grad": 0.1677721600000001
+    },
+    {
+      "chain_type": "shrinking_0.8x",
+      "depth": 11,
+      "abs_grad": 0.08589934592000005
+    },
+    {
+      "chain_type": "shrinking_0.8x",
+      "depth": 14,
+      "abs_grad": 0.043980465111040035
+    },
+    {
+      "chain_type": "shrinking_0.8x",
+      "depth": 17,
+      "abs_grad": 0.022517998136852502
+    },
+    {
+      "chain_type": "shrinking_0.8x",
+      "depth": 20,
+      "abs_grad": 0.011529215046068483
+    },
+    {
+      "chain_type": "shrinking_0.8x",
+      "depth": 23,
+      "abs_grad": 0.005902958103587064
+    },
+    {
+      "chain_type": "shrinking_0.8x",
+      "depth": 26,
+      "abs_grad": 0.0030223145490365774
+    },
+    {
+      "chain_type": "shrinking_0.8x",
+      "depth": 29,
+      "abs_grad": 0.0015474250491067279
+    },
+    {
+      "chain_type": "shrinking_0.8x",
+      "depth": 32,
+      "abs_grad": 0.0007922816251426447
+    },
+    {
+      "chain_type": "shrinking_0.8x",
+      "depth": 35,
+      "abs_grad": 0.00040564819207303417
+    },
+    {
+      "chain_type": "shrinking_0.8x",
+      "depth": 38,
+      "abs_grad": 0.00020769187434139353
+    },
+    {
+      "chain_type": "shrinking_0.8x",
+      "depth": 41,
+      "abs_grad": 0.0001063382396627935
+    },
+    {
+      "chain_type": "shrinking_0.8x",
+      "depth": 44,
+      "abs_grad": 5.444517870735028e-05
+    },
+    {
+      "chain_type": "shrinking_0.8x",
+      "depth": 47,
+      "abs_grad": 2.7875931498163346e-05
+    },
+    {
+      "chain_type": "shrinking_0.8x",
+      "depth": 50,
+      "abs_grad": 1.4272476927059634e-05
+    },
+    {
+      "chain_type": "shrinking_0.8x",
+      "depth": 53,
+      "abs_grad": 7.307508186654534e-06
+    },
+    {
+      "chain_type": "shrinking_0.8x",
+      "depth": 56,
+      "abs_grad": 3.7414441915671226e-06
+    },
+    {
+      "chain_type": "shrinking_0.8x",
+      "depth": 59,
+      "abs_grad": 1.9156194260823675e-06
+    },
+    {
+      "chain_type": "growing_1.05x",
+      "depth": 2,
+      "abs_grad": 1.1025
+    },
+    {
+      "chain_type": "growing_1.05x",
+      "depth": 5,
+      "abs_grad": 1.2762815625000004
+    },
+    {
+      "chain_type": "growing_1.05x",
+      "depth": 8,
+      "abs_grad": 1.477455443789063
+    },
+    {
+      "chain_type": "growing_1.05x",
+      "depth": 11,
+      "abs_grad": 1.7103393581163142
+    },
+    {
+      "chain_type": "growing_1.05x",
+      "depth": 14,
+      "abs_grad": 1.9799315994393987
+    },
+    {
+      "chain_type": "growing_1.05x",
+      "depth": 17,
+      "abs_grad": 2.2920183178010345
+    },
+    {
+      "chain_type": "growing_1.05x",
+      "depth": 20,
+      "abs_grad": 2.6532977051444226
+    },
+    {
+      "chain_type": "growing_1.05x",
+      "depth": 23,
+      "abs_grad": 3.071523755917813
+    },
+    {
+      "chain_type": "growing_1.05x",
+      "depth": 26,
+      "abs_grad": 3.5556726879443583
+    },
+    {
+      "chain_type": "growing_1.05x",
+      "depth": 29,
+      "abs_grad": 4.116135595381588
+    },
+    {
+      "chain_type": "growing_1.05x",
+      "depth": 32,
+      "abs_grad": 4.764941468603612
+    },
+    {
+      "chain_type": "growing_1.05x",
+      "depth": 35,
+      "abs_grad": 5.516015367592257
+    },
+    {
+      "chain_type": "growing_1.05x",
+      "depth": 38,
+      "abs_grad": 6.385477289908988
+    },
+    {
+      "chain_type": "growing_1.05x",
+      "depth": 41,
+      "abs_grad": 7.391988147730893
+    },
+    {
+      "chain_type": "growing_1.05x",
+      "depth": 44,
+      "abs_grad": 8.557150279516977
+    },
+    {
+      "chain_type": "growing_1.05x",
+      "depth": 47,
+      "abs_grad": 9.905971092325842
+    },
+    {
+      "chain_type": "growing_1.05x",
+      "depth": 50,
+      "abs_grad": 11.467399785753704
+    },
+    {
+      "chain_type": "growing_1.05x",
+      "depth": 53,
+      "abs_grad": 13.274948676983135
+    },
+    {
+      "chain_type": "growing_1.05x",
+      "depth": 56,
+      "abs_grad": 15.367412462192602
+    },
+    {
+      "chain_type": "growing_1.05x",
+      "depth": 59,
+      "abs_grad": 17.78970085154571
+    },
+    {
+      "chain_type": "saturated_sigmoid",
+      "depth": 2,
+      "abs_grad": 0.04864497933995195
+    },
+    {
+      "chain_type": "saturated_sigmoid",
+      "depth": 5,
+      "abs_grad": 0.0005509042477386082
+    },
+    {
+      "chain_type": "saturated_sigmoid",
+      "depth": 8,
+      "abs_grad": 6.250309816911666e-06
+    },
+    {
+      "chain_type": "saturated_sigmoid",
+      "depth": 11,
+      "abs_grad": 7.091463497886143e-08
+    },
+    {
+      "chain_type": "saturated_sigmoid",
+      "depth": 14,
+      "abs_grad": 8.045819761024939e-10
+    },
+    {
+      "chain_type": "saturated_sigmoid",
+      "depth": 17,
+      "abs_grad": 9.128611578838497e-12
+    },
+    {
+      "chain_type": "saturated_sigmoid",
+      "depth": 20,
+      "abs_grad": 1.0357123554204954e-13
+    },
+    {
+      "chain_type": "saturated_sigmoid",
+      "depth": 23,
+      "abs_grad": 1.1750966441136745e-15
+    },
+    {
+      "chain_type": "saturated_sigmoid",
+      "depth": 26,
+      "abs_grad": 1.3332390173588348e-17
+    },
+    {
+      "chain_type": "saturated_sigmoid",
+      "depth": 29,
+      "abs_grad": 1.5126639041239564e-19
+    },
+    {
+      "chain_type": "saturated_sigmoid",
+      "depth": 32,
+      "abs_grad": 1.7162354664450146e-21
+    },
+    {
+      "chain_type": "saturated_sigmoid",
+      "depth": 35,
+      "abs_grad": 1.947203320085545e-23
+    },
+    {
+      "chain_type": "saturated_sigmoid",
+      "depth": 38,
+      "abs_grad": 2.209254408199619e-25
+    },
+    {
+      "chain_type": "saturated_sigmoid",
+      "depth": 41,
+      "abs_grad": 2.506571856058165e-27
+    },
+    {
+      "chain_type": "saturated_sigmoid",
+      "depth": 44,
+      "abs_grad": 2.8439017463375714e-29
+    },
+    {
+      "chain_type": "saturated_sigmoid",
+      "depth": 47,
+      "abs_grad": 3.226628880905382e-31
+    },
+    {
+      "chain_type": "saturated_sigmoid",
+      "depth": 50,
+      "abs_grad": 3.6608627384896004e-33
+    },
+    {
+      "chain_type": "saturated_sigmoid",
+      "depth": 53,
+      "abs_grad": 4.153535000375081e-35
+    },
+    {
+      "chain_type": "saturated_sigmoid",
+      "depth": 56,
+      "abs_grad": 4.712510200931107e-37
+    },
+    {
+      "chain_type": "saturated_sigmoid",
+      "depth": 59,
+      "abs_grad": 5.3467112692861085e-39
+    }
+  ]
+}

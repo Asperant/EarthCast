@@ -1,0 +1,18 @@
+digraph "branched" {
+  rankdir=LR;
+  node [shape=box, style=rounded, fontname="Helvetica"];
+  n0 [label="x_shared\nop=param/leaf\nshape=()\nreq_grad=True", style="rounded,filled", fillcolor="#D9ECFF"];
+  n1 [label="mul\nop=mul\nshape=()\nreq_grad=True", style="rounded,filled", fillcolor="#E6F4EA"];
+  n2 [label="add\nop=add\nshape=()\nreq_grad=True", style="rounded,filled", fillcolor="#E6F4EA"];
+  n3 [label="c3\nop=const\nshape=()\nreq_grad=False", style="rounded,filled", fillcolor="#F1F5F9"];
+  n4 [label="mul\nop=mul\nshape=()\nreq_grad=True", style="rounded,filled", fillcolor="#E6F4EA"];
+  n5 [label="add\nop=add\nshape=()\nreq_grad=True", style="rounded,filled", fillcolor="#E6F4EA"];
+  n0 -> n1;
+  n0 -> n1;
+  n1 -> n2;
+  n1 -> n2;
+  n3 -> n4;
+  n0 -> n4;
+  n2 -> n5;
+  n4 -> n5;
+}

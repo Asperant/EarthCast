@@ -1,0 +1,50 @@
+{
+  "data_source": "real_antalya_guarded",
+  "objectives": [
+    {
+      "objective_name": "Linear Half-MSE (unreg)",
+      "n_samples": 512,
+      "n_features": 140,
+      "forward_obj_diff": 0.0,
+      "max_abs_diff": 6.217248937900877e-15,
+      "max_rel_diff": 2.080423944387884e-14,
+      "grad_norm": 45.57661679305689
+    },
+    {
+      "objective_name": "Linear Ridge (lam=0.1)",
+      "n_samples": 512,
+      "n_features": 140,
+      "forward_obj_diff": 0.0,
+      "max_abs_diff": 6.217248937900877e-15,
+      "max_rel_diff": 2.2483663556894254e-14,
+      "grad_norm": 45.56992867297904
+    },
+    {
+      "objective_name": "Logistic BCE (unweighted)",
+      "n_samples": 512,
+      "n_features": 140,
+      "forward_obj_diff": 0.0,
+      "max_abs_diff": 2.7755575615628914e-16,
+      "max_rel_diff": 1.563110971303965e-14,
+      "grad_norm": 2.1207686508773045
+    },
+    {
+      "objective_name": "Logistic BCE + L2 (lam=0.05)",
+      "n_samples": 512,
+      "n_features": 140,
+      "forward_obj_diff": 1.1102230246251565e-16,
+      "max_abs_diff": 2.7755575615628914e-16,
+      "max_rel_diff": 1.1980158515349925e-14,
+      "grad_norm": 2.126865699462362
+    },
+    {
+      "objective_name": "Logistic Weighted BCE + L2",
+      "n_samples": 512,
+      "n_features": 140,
+      "forward_obj_diff": 0.0,
+      "max_abs_diff": 3.885780586188048e-16,
+      "max_rel_diff": 4.488976013845989e-15,
+      "grad_norm": 3.0156382332244647
+    }
+  ]
+}

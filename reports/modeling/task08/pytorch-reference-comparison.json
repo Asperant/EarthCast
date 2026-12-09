@@ -1,0 +1,330 @@
+{
+  "torch_version": "2.14.1+cpu",
+  "cases": [
+    {
+      "case_name": "Scalar polynomial",
+      "available": true,
+      "torch_version": "2.14.1+cpu",
+      "forward_shape": [],
+      "forward_max_abs_diff": 0.0,
+      "max_grad_abs_diff": 0.0,
+      "max_grad_rel_diff": 0.0,
+      "passed": true,
+      "grad_diffs": [
+        {
+          "tensor_index": 0,
+          "shape": [],
+          "max_abs_diff": 0.0,
+          "max_rel_diff": 0.0
+        }
+      ]
+    },
+    {
+      "case_name": "Multivariate polynomial",
+      "available": true,
+      "torch_version": "2.14.1+cpu",
+      "forward_shape": [],
+      "forward_max_abs_diff": 4.440892098500626e-16,
+      "max_grad_abs_diff": 0.0,
+      "max_grad_rel_diff": 0.0,
+      "passed": true,
+      "grad_diffs": [
+        {
+          "tensor_index": 0,
+          "shape": [
+            3,
+            4
+          ],
+          "max_abs_diff": 0.0,
+          "max_rel_diff": 0.0
+        },
+        {
+          "tensor_index": 1,
+          "shape": [
+            3,
+            4
+          ],
+          "max_abs_diff": 0.0,
+          "max_rel_diff": 0.0
+        }
+      ]
+    },
+    {
+      "case_name": "Matrix linear transform",
+      "available": true,
+      "torch_version": "2.14.1+cpu",
+      "forward_shape": [],
+      "forward_max_abs_diff": 6.245004513516506e-17,
+      "max_grad_abs_diff": 0.0,
+      "max_grad_rel_diff": 0.0,
+      "passed": true,
+      "grad_diffs": [
+        {
+          "tensor_index": 0,
+          "shape": [
+            16,
+            6
+          ],
+          "max_abs_diff": 0.0,
+          "max_rel_diff": 0.0
+        },
+        {
+          "tensor_index": 1,
+          "shape": [
+            6,
+            4
+          ],
+          "max_abs_diff": 0.0,
+          "max_rel_diff": 0.0
+        }
+      ]
+    },
+    {
+      "case_name": "Matrix mul + bias broadcast",
+      "available": true,
+      "torch_version": "2.14.1+cpu",
+      "forward_shape": [],
+      "forward_max_abs_diff": 8.326672684688674e-17,
+      "max_grad_abs_diff": 0.0,
+      "max_grad_rel_diff": 0.0,
+      "passed": true,
+      "grad_diffs": [
+        {
+          "tensor_index": 1,
+          "shape": [
+            6,
+            4
+          ],
+          "max_abs_diff": 0.0,
+          "max_rel_diff": 0.0
+        },
+        {
+          "tensor_index": 2,
+          "shape": [
+            4
+          ],
+          "max_abs_diff": 0.0,
+          "max_rel_diff": 0.0
+        }
+      ]
+    },
+    {
+      "case_name": "Batched 3D matmul + broadcast",
+      "available": true,
+      "torch_version": "2.14.1+cpu",
+      "forward_shape": [],
+      "forward_max_abs_diff": 3.552713678800501e-15,
+      "max_grad_abs_diff": 0.0,
+      "max_grad_rel_diff": 0.0,
+      "passed": true,
+      "grad_diffs": [
+        {
+          "tensor_index": 0,
+          "shape": [
+            2,
+            4,
+            5
+          ],
+          "max_abs_diff": 0.0,
+          "max_rel_diff": 0.0
+        },
+        {
+          "tensor_index": 1,
+          "shape": [
+            2,
+            5,
+            3
+          ],
+          "max_abs_diff": 0.0,
+          "max_rel_diff": 0.0
+        },
+        {
+          "tensor_index": 2,
+          "shape": [
+            1,
+            1,
+            3
+          ],
+          "max_abs_diff": 0.0,
+          "max_rel_diff": 0.0
+        }
+      ]
+    },
+    {
+      "case_name": "Repeated-index gather",
+      "available": true,
+      "torch_version": "2.14.1+cpu",
+      "forward_shape": [],
+      "forward_max_abs_diff": 3.552713678800501e-15,
+      "max_grad_abs_diff": 0.0,
+      "max_grad_rel_diff": 0.0,
+      "passed": true,
+      "grad_diffs": [
+        {
+          "tensor_index": 0,
+          "shape": [
+            4,
+            3
+          ],
+          "max_abs_diff": 0.0,
+          "max_rel_diff": 0.0
+        }
+      ]
+    },
+    {
+      "case_name": "Shared branched DAG",
+      "available": true,
+      "torch_version": "2.14.1+cpu",
+      "forward_shape": [],
+      "forward_max_abs_diff": 1.7763568394002505e-15,
+      "max_grad_abs_diff": 0.0,
+      "max_grad_rel_diff": 0.0,
+      "passed": true,
+      "grad_diffs": [
+        {
+          "tensor_index": 0,
+          "shape": [
+            4,
+            3
+          ],
+          "max_abs_diff": 0.0,
+          "max_rel_diff": 0.0
+        }
+      ]
+    },
+    {
+      "case_name": "Composite nonlinear",
+      "available": true,
+      "torch_version": "2.14.1+cpu",
+      "forward_shape": [],
+      "forward_max_abs_diff": 1.1102230246251565e-16,
+      "max_grad_abs_diff": 2.2551405187698492e-17,
+      "max_grad_rel_diff": 1.3218388033737905e-14,
+      "passed": true,
+      "grad_diffs": [
+        {
+          "tensor_index": 0,
+          "shape": [
+            16,
+            6
+          ],
+          "max_abs_diff": 6.938893903907228e-18,
+          "max_rel_diff": 1.3218388033737905e-14
+        },
+        {
+          "tensor_index": 1,
+          "shape": [
+            6,
+            4
+          ],
+          "max_abs_diff": 2.2551405187698492e-17,
+          "max_rel_diff": 1.5931147001741473e-15
+        },
+        {
+          "tensor_index": 2,
+          "shape": [
+            4
+          ],
+          "max_abs_diff": 1.3877787807814457e-17,
+          "max_rel_diff": 1.9385657426031253e-16
+        }
+      ]
+    },
+    {
+      "case_name": "Linear reg Half-MSE + L2",
+      "available": true,
+      "torch_version": "2.14.1+cpu",
+      "forward_shape": [],
+      "forward_max_abs_diff": 0.0,
+      "max_grad_abs_diff": 2.220446049250313e-16,
+      "max_grad_rel_diff": 1.9115729958408736e-16,
+      "passed": true,
+      "grad_diffs": [
+        {
+          "tensor_index": 1,
+          "shape": [
+            6
+          ],
+          "max_abs_diff": 2.220446049250313e-16,
+          "max_rel_diff": 1.8748837166996345e-16
+        },
+        {
+          "tensor_index": 2,
+          "shape": [
+            1
+          ],
+          "max_abs_diff": 5.551115123125783e-17,
+          "max_rel_diff": 1.9115729958408736e-16
+        }
+      ]
+    },
+    {
+      "case_name": "Logistic reg BCE + L2",
+      "available": true,
+      "torch_version": "2.14.1+cpu",
+      "forward_shape": [],
+      "forward_max_abs_diff": 1.1102230246251565e-16,
+      "max_grad_abs_diff": 5.551115123125783e-17,
+      "max_grad_rel_diff": 4.33108660513342e-15,
+      "passed": true,
+      "grad_diffs": [
+        {
+          "tensor_index": 1,
+          "shape": [
+            6
+          ],
+          "max_abs_diff": 5.551115123125783e-17,
+          "max_rel_diff": 4.33108660513342e-15
+        },
+        {
+          "tensor_index": 2,
+          "shape": [
+            1
+          ],
+          "max_abs_diff": 1.3877787807814457e-17,
+          "max_rel_diff": 1.4693635781072937e-16
+        }
+      ]
+    },
+    {
+      "case_name": "Weighted BCE with logits",
+      "available": true,
+      "torch_version": "2.14.1+cpu",
+      "forward_shape": [],
+      "forward_max_abs_diff": 0.0,
+      "max_grad_abs_diff": 1.3877787807814457e-17,
+      "max_grad_rel_diff": 5.079723089333461e-16,
+      "passed": true,
+      "grad_diffs": [
+        {
+          "tensor_index": 0,
+          "shape": [
+            16
+          ],
+          "max_abs_diff": 1.3877787807814457e-17,
+          "max_rel_diff": 5.079723089333461e-16
+        }
+      ]
+    },
+    {
+      "case_name": "MAE loss (smooth)",
+      "available": true,
+      "torch_version": "2.14.1+cpu",
+      "forward_shape": [],
+      "forward_max_abs_diff": 0.0,
+      "max_grad_abs_diff": 0.0,
+      "max_grad_rel_diff": 0.0,
+      "passed": true,
+      "grad_diffs": [
+        {
+          "tensor_index": 0,
+          "shape": [
+            16
+          ],
+          "max_abs_diff": 0.0,
+          "max_rel_diff": 0.0
+        }
+      ]
+    }
+  ]
+}

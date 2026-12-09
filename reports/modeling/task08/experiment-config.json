@@ -1,0 +1,64 @@
+{
+  "task": "Task 08 \u2014 Tensor Engine, Computational Graph and Automatic Differentiation",
+  "mode": "full",
+  "synthetic_only": false,
+  "data_source": "real_antalya_guarded",
+  "seed": 42,
+  "holdout_2025_accessed": false,
+  "dataset_fingerprints": {
+    "reg_train_sha256": "8108d9026abf47d18e50971b7455b225951d6d8ba7ba88cf228190ae40957f08",
+    "reg_val_sha256": "c41e3ad40dc67ca8c41a7c89b248bcb815afcf4d67ca2aadc2ab752d6018ab59",
+    "cls_train_sha256": "f813873401c420ed2a9d7b458f38120c5d38744ced3f4467042bfbdfa6c186c7",
+    "cls_val_sha256": "62ef13e317fcb8990053b1c752fd0feaf1113d40db2f8b0090e79367112449dc"
+  },
+  "training_equivalence_config": {
+    "epochs": 15,
+    "reg_summary": {
+      "n_train_samples": 4096,
+      "n_dev_samples": 8736,
+      "epochs": 15,
+      "batch_size": 256,
+      "l2_lambda": 0.01,
+      "final_param_max_abs_diff": 0.0,
+      "final_loss_abs_diff": 0.0,
+      "manual_dev_rmse": 10.29623245451802,
+      "autodiff_dev_rmse": 10.29623245451802,
+      "dev_pred_max_abs_diff": 0.0
+    },
+    "cls_summary": {
+      "unweighted_mb256": {
+        "batch_size": 256,
+        "class_weight": null,
+        "final_param_max_abs_diff": 0.0,
+        "manual_dev_ap": 0.7995165821717843,
+        "autodiff_dev_ap": 0.7995165821717843,
+        "dev_prob_max_abs_diff": 1.1102230246251565e-16
+      },
+      "balanced_fullbatch": {
+        "batch_size": "full",
+        "class_weight": "balanced",
+        "final_param_max_abs_diff": 1.3322676295501878e-15,
+        "manual_dev_ap": 0.780653066313817,
+        "autodiff_dev_ap": 0.780653066313817,
+        "dev_prob_max_abs_diff": 1.7208456881689926e-15
+      }
+    }
+  },
+  "git_provenance": {
+    "git_commit": "310363893c3fae32113aa5aecc433898a04992d4",
+    "git_tracked_tree_clean": true,
+    "git_tracked_dirty_files": [],
+    "git_diff_sha256": null
+  },
+  "dependencies": {
+    "python": "3.10.12",
+    "numpy": "2.2.6",
+    "pandas": "2.3.3",
+    "scikit-learn": "1.7.2",
+    "torch": "2.14.1+cpu"
+  },
+  "thread_env": {
+    "OPENBLAS_NUM_THREADS": "1",
+    "OMP_NUM_THREADS": "1"
+  }
+}

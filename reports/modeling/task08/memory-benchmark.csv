@@ -1,0 +1,9 @@
+shape_label,n_samples,n_features,implementation,peak_traced_kb,rss_delta_kb,graph_released_after_del
+128x32,128,32,Custom Autodiff (float64),153.8037109375,0.0,True
+128x32,128,32,PyTorch Autograd (float64),1.513671875,0.0,True
+512x140,512,140,Custom Autodiff (float64),1303.4853515625,0.0,True
+512x140,512,140,PyTorch Autograd (float64),1.513671875,0.0,True
+2048x140,2048,140,Custom Autodiff (float64),4770.740234375,0.0,True
+2048x140,2048,140,PyTorch Autograd (float64),1.513671875,0.0,True
+4096x140,4096,140,Custom Autodiff (float64),9395.5654296875,0.0,True
+4096x140,4096,140,PyTorch Autograd (float64),1.513671875,0.0,True

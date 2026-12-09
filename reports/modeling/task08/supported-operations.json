@@ -1,0 +1,120 @@
+{
+  "arithmetic": [
+    {
+      "name": "add",
+      "operator": "+",
+      "broadcasting": true
+    },
+    {
+      "name": "sub",
+      "operator": "-",
+      "broadcasting": true
+    },
+    {
+      "name": "mul",
+      "operator": "*",
+      "broadcasting": true
+    },
+    {
+      "name": "div",
+      "operator": "/",
+      "broadcasting": true,
+      "domain_policy": "reject exact zero divisor"
+    },
+    {
+      "name": "neg",
+      "operator": "-x",
+      "broadcasting": false
+    },
+    {
+      "name": "pow_scalar",
+      "operator": "x ** p",
+      "domain_policy": "scalar real exponent p only; rejects negative base for non-integer p and x==0 backward for p<1 (p!=0)"
+    }
+  ],
+  "elementwise": [
+    {
+      "name": "exp",
+      "overflow_policy": "reject non-finite overflow; underflow to 0.0 allowed"
+    },
+    {
+      "name": "log",
+      "domain_policy": "reject x <= 0"
+    },
+    {
+      "name": "log1p",
+      "domain_policy": "reject x <= -1"
+    },
+    {
+      "name": "sqrt",
+      "domain_policy": "reject x < 0; reject x == 0 during backward when requires_grad=True"
+    },
+    {
+      "name": "abs",
+      "subgradient_at_zero": 0.0
+    },
+    {
+      "name": "tanh",
+      "overflow_policy": "bounded in [-1, 1]; expected saturation at large |x|"
+    },
+    {
+      "name": "sigmoid",
+      "stability": "branch-wise exp(-x) / exp(x) avoiding overflow"
+    },
+    {
+      "name": "relu",
+      "subgradient_at_zero": 0.0
+    },
+    {
+      "name": "leaky_relu",
+      "subgradient_at_zero": "negative_slope (default 0.01)"
+    },
+    {
+      "name": "softplus",
+      "stability": "logaddexp(0, x) with sigmoid backward"
+    }
+  ],
+  "reductions": [
+    {
+      "name": "sum",
+      "supports_axis": true,
+      "supports_keepdims": true
+    },
+    {
+      "name": "mean",
+      "supports_axis": true,
+      "supports_keepdims": true
+    }
+  ],
+  "shape": [
+    {
+      "name": "reshape"
+    },
+    {
+      "name": "transpose"
+    },
+    {
+      "name": "squeeze"
+    },
+    {
+      "name": "unsqueeze"
+    },
+    {
+      "name": "getitem",
+      "supports": "slices, integers, ellipsis, repeated integer index arrays (via np.add.at)"
+    }
+  ],
+  "linalg": [
+    {
+      "name": "matmul",
+      "supports": "1D dot, 2D matrix multiply, matrix-vector, vector-matrix, batched ND matmul"
+    }
+  ],
+  "unsupported_operations": [
+    "Higher-order derivatives (grad of grad / create_graph=True)",
+    "Tensor-valued exponents (x ** y where y is a differentiable Tensor)",
+    "In-place tensor arithmetic (x += y, x[i] = v) mutating computational graph inputs",
+    "Complex-valued tensors, integer/bool gradient tensors, and GPU device execution",
+    "Automatic arbitrary neural-network Module/Layer abstractions (deferred to Task 09)"
+  ]
+}

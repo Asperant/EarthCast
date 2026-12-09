@@ -1,0 +1,309 @@
+{
+  "node_count": 18,
+  "edge_count": 18,
+  "max_depth": 7,
+  "nodes": [
+    {
+      "node_id": 0,
+      "label": "leaf_0",
+      "op": "leaf",
+      "shape": [],
+      "requires_grad": false,
+      "is_leaf": true,
+      "parents": [],
+      "depth": 0
+    },
+    {
+      "node_id": 1,
+      "label": "X_batch",
+      "op": "leaf",
+      "shape": [
+        4,
+        3
+      ],
+      "requires_grad": false,
+      "is_leaf": true,
+      "parents": [],
+      "depth": 0
+    },
+    {
+      "node_id": 2,
+      "label": "w",
+      "op": "leaf",
+      "shape": [
+        3
+      ],
+      "requires_grad": true,
+      "is_leaf": true,
+      "parents": [],
+      "depth": 0
+    },
+    {
+      "node_id": 3,
+      "label": "matmul",
+      "op": "matmul",
+      "shape": [
+        4
+      ],
+      "requires_grad": true,
+      "is_leaf": false,
+      "parents": [
+        1,
+        2
+      ],
+      "depth": 1
+    },
+    {
+      "node_id": 4,
+      "label": "b",
+      "op": "leaf",
+      "shape": [
+        1
+      ],
+      "requires_grad": true,
+      "is_leaf": true,
+      "parents": [],
+      "depth": 0
+    },
+    {
+      "node_id": 5,
+      "label": "add",
+      "op": "add",
+      "shape": [
+        4
+      ],
+      "requires_grad": true,
+      "is_leaf": false,
+      "parents": [
+        3,
+        4
+      ],
+      "depth": 2
+    },
+    {
+      "node_id": 6,
+      "label": "y",
+      "op": "leaf",
+      "shape": [
+        4
+      ],
+      "requires_grad": false,
+      "is_leaf": true,
+      "parents": [],
+      "depth": 0
+    },
+    {
+      "node_id": 7,
+      "label": "sub",
+      "op": "sub",
+      "shape": [
+        4
+      ],
+      "requires_grad": true,
+      "is_leaf": false,
+      "parents": [
+        5,
+        6
+      ],
+      "depth": 3
+    },
+    {
+      "node_id": 8,
+      "label": "pow(2)",
+      "op": "pow(2)",
+      "shape": [
+        4
+      ],
+      "requires_grad": true,
+      "is_leaf": false,
+      "parents": [
+        7
+      ],
+      "depth": 4
+    },
+    {
+      "node_id": 9,
+      "label": "mean",
+      "op": "mean",
+      "shape": [],
+      "requires_grad": true,
+      "is_leaf": false,
+      "parents": [
+        8
+      ],
+      "depth": 5
+    },
+    {
+      "node_id": 10,
+      "label": "mul",
+      "op": "mul",
+      "shape": [],
+      "requires_grad": true,
+      "is_leaf": false,
+      "parents": [
+        0,
+        9
+      ],
+      "depth": 6
+    },
+    {
+      "node_id": 11,
+      "label": "leaf_11",
+      "op": "leaf",
+      "shape": [],
+      "requires_grad": false,
+      "is_leaf": true,
+      "parents": [],
+      "depth": 0
+    },
+    {
+      "node_id": 12,
+      "label": "leaf_12",
+      "op": "leaf",
+      "shape": [],
+      "requires_grad": false,
+      "is_leaf": true,
+      "parents": [],
+      "depth": 0
+    },
+    {
+      "node_id": 13,
+      "label": "pow(2)",
+      "op": "pow(2)",
+      "shape": [
+        3
+      ],
+      "requires_grad": true,
+      "is_leaf": false,
+      "parents": [
+        2
+      ],
+      "depth": 1
+    },
+    {
+      "node_id": 14,
+      "label": "sum",
+      "op": "sum",
+      "shape": [],
+      "requires_grad": true,
+      "is_leaf": false,
+      "parents": [
+        13
+      ],
+      "depth": 2
+    },
+    {
+      "node_id": 15,
+      "label": "add",
+      "op": "add",
+      "shape": [],
+      "requires_grad": true,
+      "is_leaf": false,
+      "parents": [
+        12,
+        14
+      ],
+      "depth": 3
+    },
+    {
+      "node_id": 16,
+      "label": "mul",
+      "op": "mul",
+      "shape": [],
+      "requires_grad": true,
+      "is_leaf": false,
+      "parents": [
+        11,
+        15
+      ],
+      "depth": 4
+    },
+    {
+      "node_id": 17,
+      "label": "add",
+      "op": "add",
+      "shape": [],
+      "requires_grad": true,
+      "is_leaf": false,
+      "parents": [
+        10,
+        16
+      ],
+      "depth": 7
+    }
+  ],
+  "edges": [
+    {
+      "source": 1,
+      "target": 3
+    },
+    {
+      "source": 2,
+      "target": 3
+    },
+    {
+      "source": 3,
+      "target": 5
+    },
+    {
+      "source": 4,
+      "target": 5
+    },
+    {
+      "source": 5,
+      "target": 7
+    },
+    {
+      "source": 6,
+      "target": 7
+    },
+    {
+      "source": 7,
+      "target": 8
+    },
+    {
+      "source": 8,
+      "target": 9
+    },
+    {
+      "source": 0,
+      "target": 10
+    },
+    {
+      "source": 9,
+      "target": 10
+    },
+    {
+      "source": 2,
+      "target": 13
+    },
+    {
+      "source": 13,
+      "target": 14
+    },
+    {
+      "source": 12,
+      "target": 15
+    },
+    {
+      "source": 14,
+      "target": 15
+    },
+    {
+      "source": 11,
+      "target": 16
+    },
+    {
+      "source": 15,
+      "target": 16
+    },
+    {
+      "source": 10,
+      "target": 17
+    },
+    {
+      "source": 16,
+      "target": 17
+    }
+  ]
+}
