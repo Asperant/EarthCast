@@ -1,0 +1,12 @@
+variable,comparison_source,n_matched,mae,max_abs_diff,bias_regional_minus_legacy,pearson_corr
+temperature_2m,prepared_single_cell_parquet,168,1.2458333333333333,1.3000000000000007,-1.2458333333333333,0.9998994801216892
+dew_point_2m,prepared_single_cell_parquet,168,1.244047619047619,1.3000000000000007,-1.244047619047619,0.9998725093219109
+relative_humidity_2m,prepared_single_cell_parquet,168,0.23214285714285715,1.0,-0.23214285714285715,0.9996308317282899
+precipitation,prepared_single_cell_parquet,168,0.0,0.0,0.0,1.0
+surface_pressure,prepared_single_cell_parquet,168,23.31964285714286,24.200000000000045,-23.31964285714286,0.9992746777281799
+pressure_msl,prepared_single_cell_parquet,168,0.0,0.0,0.0,1.0
+wind_speed_10m,prepared_single_cell_parquet,168,0.0,0.0,0.0,1.0
+wind_direction_sin,prepared_single_cell_parquet,168,2.915825712255603e-18,2.4492935982947064e-16,-2.915825712255603e-18,1.0
+wind_direction_cos,prepared_single_cell_parquet,168,0.0,0.0,0.0,0.9999999999999998
+cloud_cover,prepared_single_cell_parquet,168,0.0,0.0,0.0,1.0
+shortwave_radiation,prepared_single_cell_parquet,168,0.0,0.0,0.0,1.0

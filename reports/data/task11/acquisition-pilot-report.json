@@ -1,0 +1,135 @@
+{
+  "pilot_period": {
+    "start_date": "2018-01-01",
+    "end_date": "2018-01-07",
+    "expected_hours": 168
+  },
+  "holdout_2025_accessed": false,
+  "provider_consistency": "Open-Meteo models=era5, cell_selection=nearest, elevation=nan x81",
+  "grid_shape": [
+    168,
+    11,
+    9,
+    9
+  ],
+  "file_compressed_bytes": 165021,
+  "uncompressed_http_bytes": 933793,
+  "download_and_validate_sec": 2.045116453999981,
+  "coordinate_verification": {
+    "grid_height": 9,
+    "grid_width": 9,
+    "n_cells": 81,
+    "unique_pairs": 81,
+    "center_row": 4,
+    "center_col": 4,
+    "center_observed_lat": 37.0,
+    "center_observed_lon": 30.75,
+    "max_lat_diff_deg": 0.0,
+    "max_lon_diff_deg": 0.0,
+    "center_lat_diff_deg": 0.0,
+    "center_lon_diff_deg": 0.0
+  },
+  "center_elevation_m": 248.0,
+  "elevation_explanation": "Task 01 single-cell source used cell_selection='land' with DEM elevation downscaling (53.0 m), whereas Task 11 regional ERA5 sets cell_selection='nearest' and elevation=nan per point (248.0 m native ERA5 grid cell elevation). Pressure-level/surface-pressure lapse and temperature lapse explain systematic differences; Task 01 benchmark targets remain untouched.",
+  "center_cell_vs_legacy_2018_summary": [
+    {
+      "variable": "temperature_2m",
+      "comparison_source": "prepared_single_cell_parquet",
+      "n_matched": 168,
+      "mae": 1.2458333333333333,
+      "max_abs_diff": 1.3000000000000007,
+      "bias_regional_minus_legacy": -1.2458333333333333,
+      "pearson_corr": 0.9998994801216892
+    },
+    {
+      "variable": "dew_point_2m",
+      "comparison_source": "prepared_single_cell_parquet",
+      "n_matched": 168,
+      "mae": 1.244047619047619,
+      "max_abs_diff": 1.3000000000000007,
+      "bias_regional_minus_legacy": -1.244047619047619,
+      "pearson_corr": 0.9998725093219109
+    },
+    {
+      "variable": "relative_humidity_2m",
+      "comparison_source": "prepared_single_cell_parquet",
+      "n_matched": 168,
+      "mae": 0.23214285714285715,
+      "max_abs_diff": 1.0,
+      "bias_regional_minus_legacy": -0.23214285714285715,
+      "pearson_corr": 0.9996308317282899
+    },
+    {
+      "variable": "precipitation",
+      "comparison_source": "prepared_single_cell_parquet",
+      "n_matched": 168,
+      "mae": 0.0,
+      "max_abs_diff": 0.0,
+      "bias_regional_minus_legacy": 0.0,
+      "pearson_corr": 1.0
+    },
+    {
+      "variable": "surface_pressure",
+      "comparison_source": "prepared_single_cell_parquet",
+      "n_matched": 168,
+      "mae": 23.31964285714286,
+      "max_abs_diff": 24.200000000000045,
+      "bias_regional_minus_legacy": -23.31964285714286,
+      "pearson_corr": 0.9992746777281799
+    },
+    {
+      "variable": "pressure_msl",
+      "comparison_source": "prepared_single_cell_parquet",
+      "n_matched": 168,
+      "mae": 0.0,
+      "max_abs_diff": 0.0,
+      "bias_regional_minus_legacy": 0.0,
+      "pearson_corr": 1.0
+    },
+    {
+      "variable": "wind_speed_10m",
+      "comparison_source": "prepared_single_cell_parquet",
+      "n_matched": 168,
+      "mae": 0.0,
+      "max_abs_diff": 0.0,
+      "bias_regional_minus_legacy": 0.0,
+      "pearson_corr": 1.0
+    },
+    {
+      "variable": "wind_direction_sin",
+      "comparison_source": "prepared_single_cell_parquet",
+      "n_matched": 168,
+      "mae": 2.915825712255603e-18,
+      "max_abs_diff": 2.4492935982947064e-16,
+      "bias_regional_minus_legacy": -2.915825712255603e-18,
+      "pearson_corr": 1.0
+    },
+    {
+      "variable": "wind_direction_cos",
+      "comparison_source": "prepared_single_cell_parquet",
+      "n_matched": 168,
+      "mae": 0.0,
+      "max_abs_diff": 0.0,
+      "bias_regional_minus_legacy": 0.0,
+      "pearson_corr": 0.9999999999999998
+    },
+    {
+      "variable": "cloud_cover",
+      "comparison_source": "prepared_single_cell_parquet",
+      "n_matched": 168,
+      "mae": 0.0,
+      "max_abs_diff": 0.0,
+      "bias_regional_minus_legacy": 0.0,
+      "pearson_corr": 1.0
+    },
+    {
+      "variable": "shortwave_radiation",
+      "comparison_source": "prepared_single_cell_parquet",
+      "n_matched": 168,
+      "mae": 0.0,
+      "max_abs_diff": 0.0,
+      "bias_regional_minus_legacy": 0.0,
+      "pearson_corr": 1.0
+    }
+  ]
+}

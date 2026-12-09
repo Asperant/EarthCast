@@ -1,0 +1,40 @@
+{
+  "completed_partitions": [
+    "2015_H1",
+    "2015_H2",
+    "2016_H1",
+    "2016_H2",
+    "2017_H1",
+    "2017_H2",
+    "2018_H1",
+    "2018_H2",
+    "2019_H1",
+    "2019_H2"
+  ],
+  "n_completed_partitions": 10,
+  "n_planned_partitions": 20,
+  "completed_date_range_utc": {
+    "start": "2015-01-01T00:00:00+00:00",
+    "end": "2019-12-31T23:00:00+00:00"
+  },
+  "completed_hours": 43824,
+  "planned_hours": 87672,
+  "grid_coverage": "9x9 (81/81 unique cells, 100%)",
+  "pending_partitions": [
+    "2020_H1",
+    "2020_H2",
+    "2021_H1",
+    "2021_H2",
+    "2022_H1",
+    "2022_H2",
+    "2023_H1",
+    "2023_H2",
+    "2024_H1",
+    "2024_H2"
+  ],
+  "blockers": {
+    "copernicus_cds": "Unauthenticated in environment (~/.cdsapirc / CDSAPI_KEY / cdsapi missing; interactive account and license acceptance required)",
+    "open_meteo_archive": "HTTP 429 Daily API request limit exceeded after 10 semi-annual 81-cell partitions (Retry-After=35739s, window=86400.0s)"
+  },
+  "holdout_2025_accessed": false
+}

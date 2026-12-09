@@ -1,0 +1,90 @@
+{
+  "selected_provider": "open_meteo_era5",
+  "provider_consistency_policy": "Single verified ERA5 model via Open-Meteo archive (models=era5, cell_selection=nearest, elevation=nan per point)",
+  "cds_preflight": {
+    "provider": "copernicus_cds_era5",
+    "has_cdsapirc_file": false,
+    "has_cdsapi_env_vars": false,
+    "has_cdsapi_package": false,
+    "authenticated_ready": false,
+    "blocker_reason": "Copernicus CDS direct access unavailable without interactive user account creation, API token (~/.cdsapirc / CDSAPI_KEY), cdsapi client package, and manual dataset license acceptance."
+  },
+  "open_meteo_preflight": {
+    "endpoint": "https://archive-api.open-meteo.com/v1/archive",
+    "model": "era5",
+    "cell_selection": "nearest",
+    "elevation_parameter_policy": "Explicit 'nan,nan,nan...' (81 nan entries) disables DEM elevation downscaling",
+    "timezone": "UTC",
+    "hourly_variables": [
+      "temperature_2m",
+      "dew_point_2m",
+      "relative_humidity_2m",
+      "precipitation",
+      "surface_pressure",
+      "pressure_msl",
+      "wind_speed_10m",
+      "wind_direction_10m",
+      "cloud_cover",
+      "shortwave_radiation"
+    ],
+    "terms_note": "Open-Meteo Historical Weather API (CC BY 4.0 attribution; free tier 600 calls/min, 5000/h, 10000/day)"
+  },
+  "grid_config": {
+    "center_lat": 37.0,
+    "center_lon": 30.75,
+    "grid_height": 9,
+    "grid_width": 9,
+    "lat_spacing_deg": 0.25,
+    "lon_spacing_deg": 0.25,
+    "center_row": 4,
+    "center_col": 4,
+    "n_cells": 81,
+    "latitudes": [
+      38.0,
+      37.75,
+      37.5,
+      37.25,
+      37.0,
+      36.75,
+      36.5,
+      36.25,
+      36.0
+    ],
+    "longitudes": [
+      29.75,
+      30.0,
+      30.25,
+      30.5,
+      30.75,
+      31.0,
+      31.25,
+      31.5,
+      31.75
+    ],
+    "orientation": {
+      "latitude": "descending_north_to_south",
+      "longitude": "ascending_west_to_east"
+    },
+    "physical_spacing_km": {
+      "dy_km": 27.79877005838291,
+      "dx_km_center": 22.2010785256805
+    }
+  },
+  "temporal_extent": {
+    "start_date": "2015-01-01",
+    "end_date": "2024-12-31",
+    "expected_hourly_steps": 87672,
+    "holdout_2025_excluded": true
+  },
+  "storage_estimates": {
+    "logical_shape": [
+      87672,
+      11,
+      9,
+      9
+    ],
+    "uncompressed_float32_bytes": 312463008,
+    "uncompressed_float32_mb": 312.46,
+    "uncompressed_float32_mib": 297.99
+  }
+}

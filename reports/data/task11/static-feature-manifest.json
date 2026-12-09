@@ -1,0 +1,17 @@
+{
+  "static_channels": [
+    "latitude",
+    "longitude",
+    "elevation_m"
+  ],
+  "shape": [
+    3,
+    9,
+    9
+  ],
+  "elevation_source": "Open-Meteo ERA5 cell elevation with elevation=nan (native grid elevation)",
+  "center_elevation_m": 248.0,
+  "elevation_min_m": 0.0,
+  "elevation_max_m": 1658.0,
+  "land_sea_mask": "unavailable_without_cds_auth"
+}

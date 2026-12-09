@@ -1,0 +1,45 @@
+{
+  "target_source": "Canonical EarthCast Task 02/05 single-cell benchmark parquets (untouched)",
+  "holdout_2025_accessed": false,
+  "horizon_hours": 24,
+  "full_coverage_verified": false,
+  "splits": {
+    "train": {
+      "n_origins": 69936,
+      "first_origin_utc": "2015-01-08T00:00:00+00:00",
+      "last_origin_utc": "2022-12-30T23:00:00+00:00",
+      "matched_in_regional_store": 43656,
+      "missing_from_regional_store": 26280,
+      "temp_mean_degC": 20.291437603078613,
+      "temp_std_degC": 8.432544538218716,
+      "rain_positive_count": 9883,
+      "rain_positive_rate": 0.22638354407183434,
+      "binary_label_exact_consistency": true
+    },
+    "dev": {
+      "n_origins": 8736,
+      "first_origin_utc": "2023-01-01T00:00:00+00:00",
+      "last_origin_utc": "2023-12-30T23:00:00+00:00",
+      "matched_in_regional_store": 0,
+      "missing_from_regional_store": 8736,
+      "temp_mean_degC": null,
+      "temp_std_degC": null,
+      "rain_positive_count": 0,
+      "rain_positive_rate": null,
+      "binary_label_exact_consistency": true
+    },
+    "eval": {
+      "n_origins": 8760,
+      "first_origin_utc": "2024-01-01T00:00:00+00:00",
+      "last_origin_utc": "2024-12-30T23:00:00+00:00",
+      "matched_in_regional_store": 0,
+      "missing_from_regional_store": 8760,
+      "temp_mean_degC": null,
+      "temp_std_degC": null,
+      "rain_positive_count": 0,
+      "rain_positive_rate": null,
+      "binary_label_exact_consistency": true
+    }
+  },
+  "target_columns_excluded_from_inputs": true
+}

@@ -1,0 +1,137 @@
+{
+  "task": "Task 11 \u2014 Regional Meteorological Data Engineering & Spatiotemporal Infrastructure",
+  "holdout_2025_accessed": false,
+  "python_version": "3.10.12",
+  "numpy_version": "2.2.6",
+  "cpu_count": 12,
+  "seed": 42,
+  "provenance": {
+    "git_commit": "f5c8712a89dbc949e98de1699635b84debadcdc7",
+    "dirty_working_tree": true
+  },
+  "channels": [
+    {
+      "index": 0,
+      "name": "temperature_2m",
+      "units": "degC",
+      "description": "Air temperature at 2 meters above ground",
+      "source_open_meteo_var": "temperature_2m",
+      "source_cds_short_name": "t2m",
+      "conversion_formula": "Open-Meteo: degC direct; CDS: t2m_K - 273.15"
+    },
+    {
+      "index": 1,
+      "name": "dew_point_2m",
+      "units": "degC",
+      "description": "Dew point temperature at 2 meters above ground",
+      "source_open_meteo_var": "dew_point_2m",
+      "source_cds_short_name": "d2m",
+      "conversion_formula": "Open-Meteo: degC direct; CDS: d2m_K - 273.15"
+    },
+    {
+      "index": 2,
+      "name": "relative_humidity_2m",
+      "units": "percent",
+      "description": "Relative humidity at 2 meters above ground",
+      "source_open_meteo_var": "relative_humidity_2m",
+      "source_cds_short_name": "derived_from_t2m_d2m",
+      "conversion_formula": "Open-Meteo: percent direct; CDS derived (Alduchov-Eskridge Magnus): 100 * exp(17.625*Td/(243.04+Td)) / exp(17.625*T/(243.04+T)), clipped to [0, 100]"
+    },
+    {
+      "index": 3,
+      "name": "precipitation",
+      "units": "mm/h",
+      "description": "Hourly total precipitation (liquid water equivalent)",
+      "source_open_meteo_var": "precipitation",
+      "source_cds_short_name": "tp",
+      "conversion_formula": "Open-Meteo: mm/h over preceding hour direct; CDS hourly ERA5: tp_m * 1000.0"
+    },
+    {
+      "index": 4,
+      "name": "surface_pressure",
+      "units": "hPa",
+      "description": "Atmospheric pressure at surface level",
+      "source_open_meteo_var": "surface_pressure",
+      "source_cds_short_name": "sp",
+      "conversion_formula": "Open-Meteo: hPa direct; CDS: sp_Pa / 100.0"
+    },
+    {
+      "index": 5,
+      "name": "pressure_msl",
+      "units": "hPa",
+      "description": "Mean sea level atmospheric pressure",
+      "source_open_meteo_var": "pressure_msl",
+      "source_cds_short_name": "msl",
+      "conversion_formula": "Open-Meteo: hPa direct; CDS: msl_Pa / 100.0"
+    },
+    {
+      "index": 6,
+      "name": "wind_speed_10m",
+      "units": "km/h",
+      "description": "Horizontal wind speed at 10 meters above ground",
+      "source_open_meteo_var": "wind_speed_10m",
+      "source_cds_short_name": "u10,v10",
+      "conversion_formula": "Open-Meteo: km/h direct; CDS: sqrt(u10^2 + v10^2) * 3.6"
+    },
+    {
+      "index": 7,
+      "name": "wind_direction_sin",
+      "units": "1",
+      "description": "Sine of meteorological wind direction (coming from, radians)",
+      "source_open_meteo_var": "wind_direction_10m",
+      "source_cds_short_name": "u10,v10",
+      "conversion_formula": "Open-Meteo: sin(deg2rad(wind_direction_10m)) with 0 on calm/missing; CDS calm-wind policy: 0.0 when hypot(u10, v10) < 1e-6 else sin(atan2(-u10, -v10))"
+    },
+    {
+      "index": 8,
+      "name": "wind_direction_cos",
+      "units": "1",
+      "description": "Cosine of meteorological wind direction (coming from, radians)",
+      "source_open_meteo_var": "wind_direction_10m",
+      "source_cds_short_name": "u10,v10",
+      "conversion_formula": "Open-Meteo: cos(deg2rad(wind_direction_10m)) with 1 on calm/0 deg; CDS calm-wind policy: 1.0 when hypot(u10, v10) < 1e-6 else cos(atan2(-u10, -v10))"
+    },
+    {
+      "index": 9,
+      "name": "cloud_cover",
+      "units": "percent",
+      "description": "Total cloud cover fraction",
+      "source_open_meteo_var": "cloud_cover",
+      "source_cds_short_name": "tcc",
+      "conversion_formula": "Open-Meteo: percent [0,100] direct; CDS: tcc_0_1 * 100.0"
+    },
+    {
+      "index": 10,
+      "name": "shortwave_radiation",
+      "units": "W/m2",
+      "description": "Mean surface downward shortwave solar radiation flux",
+      "source_open_meteo_var": "shortwave_radiation",
+      "source_cds_short_name": "ssrd",
+      "conversion_formula": "Open-Meteo: W/m2 preceding hourly average direct; CDS 1h accumulation interval (3600 s): ssrd_J_per_m2 / 3600.0"
+    }
+  ],
+  "generated_figures": [
+    "01_regional_grid_layout.png",
+    "02_mean_temperature_spatial_map.png",
+    "03_temperature_variability_spatial_map.png",
+    "04_annual_precipitation_spatial_map.png",
+    "05_mean_humidity_spatial_map.png",
+    "06_mean_wind_speed_spatial_map.png",
+    "07_mean_cloud_cover_spatial_map.png",
+    "08_mean_surface_pressure_spatial_map.png",
+    "09_land_sea_and_elevation.png",
+    "10_seasonal_temperature_maps.png",
+    "11_seasonal_precipitation_maps.png",
+    "12_center_cell_temperature_correlation.png",
+    "13_center_cell_precipitation_correlation.png",
+    "14_spatial_correlation_vs_distance.png",
+    "15_regional_weather_snapshots.png",
+    "16_spatiotemporal_precipitation_sequence.png",
+    "17_spatial_gradient_distributions.png",
+    "18_center_cell_source_comparison.png",
+    "19_channel_normalization_diagnostics.png",
+    "20_spatiotemporal_window_geometry.png",
+    "21_dataset_split_timeline.png",
+    "22_data_loading_performance.png"
+  ]
+}

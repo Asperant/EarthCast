@@ -1,0 +1,184 @@
+{
+  "analysis_period": {
+    "train_start_utc": "2015-01-01T00:00:00+00:00",
+    "train_end_utc": "2019-12-31T23:00:00+00:00",
+    "n_train_hours": 43824,
+    "n_train_years": 5,
+    "holdout_2025_accessed": false
+  },
+  "grid_config": {
+    "center_lat": 37.0,
+    "center_lon": 30.75,
+    "grid_height": 9,
+    "grid_width": 9,
+    "lat_spacing_deg": 0.25,
+    "lon_spacing_deg": 0.25,
+    "center_row": 4,
+    "center_col": 4,
+    "n_cells": 81,
+    "latitudes": [
+      38.0,
+      37.75,
+      37.5,
+      37.25,
+      37.0,
+      36.75,
+      36.5,
+      36.25,
+      36.0
+    ],
+    "longitudes": [
+      29.75,
+      30.0,
+      30.25,
+      30.5,
+      30.75,
+      31.0,
+      31.25,
+      31.5,
+      31.75
+    ],
+    "orientation": {
+      "latitude": "descending_north_to_south",
+      "longitude": "ascending_west_to_east"
+    },
+    "physical_spacing_km": {
+      "dy_km": 27.79877005838291,
+      "dx_km_center": 22.2010785256805
+    }
+  },
+  "spatial_variability_2015_2022": {
+    "temp_mean_range_c": [
+      10.49549562008198,
+      21.278101041657337
+    ],
+    "annual_precip_range_mm": [
+      346.04737396361685,
+      1256.7920490450247
+    ],
+    "elevation_temp_corr": -0.9909439430027486,
+    "zero_elev_cells_count": 26,
+    "elevated_cells_count": 55,
+    "zero_elev_mean_temp_c": 20.643618005174215,
+    "elevated_mean_temp_c": 13.715405009532413
+  },
+  "spatial_gradients_physical_2015_2022": {
+    "dy_km": 27.79877005838291,
+    "dx_km_center": 22.2010785256805,
+    "temp_ns_grad_mean_c_per_100km": -3.6849082785447687,
+    "temp_ew_grad_mean_c_per_100km": 0.5397363411354006,
+    "sp_ns_grad_mean_hpa_per_100km": -61.637658170333744,
+    "center_minus_region_temp_mean_c": 3.055866084025825,
+    "center_minus_region_temp_std_c": 1.7642239398103998,
+    "mean_regional_precip_coverage_frac": 0.12045770061164975
+  },
+  "precipitation_precursor_diagnostics": {
+    "pos_count": 9883,
+    "neg_count": 33773,
+    "pos_mean_regional_precip_mmh_at_t": 0.30174048826566646,
+    "neg_mean_regional_precip_mmh_at_t": 0.022742873519270238,
+    "pos_mean_coverage_ge_0_1mm_at_t": 0.371233556062724,
+    "neg_mean_coverage_ge_0_1mm_at_t": 0.04612786969501899
+  },
+  "center_cell_vs_legacy_full_summary": [
+    {
+      "variable": "temperature_2m",
+      "comparison_source": "prepared_single_cell_parquet",
+      "n_matched": 43656,
+      "mae": 1.2500435217156862,
+      "max_abs_diff": 1.3000015258789048,
+      "bias_regional_minus_legacy": -1.2500435217156862,
+      "pearson_corr": 0.9999824531076192
+    },
+    {
+      "variable": "dew_point_2m",
+      "comparison_source": "prepared_single_cell_parquet",
+      "n_matched": 43656,
+      "mae": 1.2547668095991433,
+      "max_abs_diff": 1.3000007629394545,
+      "bias_regional_minus_legacy": -1.2547668095991433,
+      "pearson_corr": 0.9999688371610921
+    },
+    {
+      "variable": "relative_humidity_2m",
+      "comparison_source": "prepared_single_cell_parquet",
+      "n_matched": 43656,
+      "mae": 0.25552043247205425,
+      "max_abs_diff": 1.0,
+      "bias_regional_minus_legacy": -0.25552043247205425,
+      "pearson_corr": 0.9997774143398522
+    },
+    {
+      "variable": "precipitation",
+      "comparison_source": "prepared_single_cell_parquet",
+      "n_matched": 43656,
+      "mae": 2.4953369284149242e-09,
+      "max_abs_diff": 3.8146972691777137e-07,
+      "bias_regional_minus_legacy": 4.746553679658876e-10,
+      "pearson_corr": 0.9999999999999972
+    },
+    {
+      "variable": "surface_pressure",
+      "comparison_source": "prepared_single_cell_parquet",
+      "n_matched": 43656,
+      "mae": 22.668712186332762,
+      "max_abs_diff": 24.800012207031273,
+      "bias_regional_minus_legacy": -22.668712186332762,
+      "pearson_corr": 0.9954165139385953
+    },
+    {
+      "variable": "pressure_msl",
+      "comparison_source": "prepared_single_cell_parquet",
+      "n_matched": 43656,
+      "mae": 1.5428237947532956e-05,
+      "max_abs_diff": 4.8828125045474735e-05,
+      "bias_regional_minus_legacy": 1.5099406221270396e-08,
+      "pearson_corr": 0.9999999999952914
+    },
+    {
+      "variable": "wind_speed_10m",
+      "comparison_source": "prepared_single_cell_parquet",
+      "n_matched": 43656,
+      "mae": 1.4943595494663577e-07,
+      "max_abs_diff": 1.5258789076710855e-06,
+      "bias_regional_minus_legacy": -1.2433199032456658e-08,
+      "pearson_corr": 0.9999999999999993
+    },
+    {
+      "variable": "wind_direction_sin",
+      "comparison_source": "prepared_single_cell_parquet",
+      "n_matched": 43656,
+      "mae": 9.749384030870154e-09,
+      "max_abs_diff": 2.9468782192232368e-08,
+      "bias_regional_minus_legacy": -9.894744425057017e-10,
+      "pearson_corr": 0.9999999999999994
+    },
+    {
+      "variable": "wind_direction_cos",
+      "comparison_source": "prepared_single_cell_parquet",
+      "n_matched": 43656,
+      "mae": 0.00036651573553412686,
+      "max_abs_diff": 1.0,
+      "bias_regional_minus_legacy": 0.00036650150868560826,
+      "pearson_corr": 0.9996771423718857
+    },
+    {
+      "variable": "cloud_cover",
+      "comparison_source": "prepared_single_cell_parquet",
+      "n_matched": 43656,
+      "mae": 0.0,
+      "max_abs_diff": 0.0,
+      "bias_regional_minus_legacy": 0.0,
+      "pearson_corr": 0.9999999999999998
+    },
+    {
+      "variable": "shortwave_radiation",
+      "comparison_source": "prepared_single_cell_parquet",
+      "n_matched": 43656,
+      "mae": 0.0,
+      "max_abs_diff": 0.0,
+      "bias_regional_minus_legacy": 0.0,
+      "pearson_corr": 1.0
+    }
+  ]
+}

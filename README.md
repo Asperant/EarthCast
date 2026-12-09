@@ -404,11 +404,61 @@ probs = model.predict_proba(X_eval_std)
 
 ![Multi-task gradient alignment](reports/modeling/task10/figures/22_multitask_regularized_and_gradient_alignment.png)
 
-See `reports/modeling/task10/summary.md`, `frozen-selection-manifest.json`, `ablation-regression.csv`, `ablation-classification.csv`, `learning-curves.csv`, `regression-leaderboard.csv`, `classification-leaderboard.csv`, `calibration-results.csv`, `multitask-results.csv`, `gradient-diagnostics.json`, `activation-sparsity.json`, `seed-stability.csv`, `regime-error-analysis.csv`, `summer-rain-analysis.json`, `uncertainty-analysis.json`, `runtime-benchmark.csv`, `checkpoint-resume-verification.json`, and `serialization-check.json` for full logs.
+See `reports/modeling/task10/summary.md`, `frozen-selection-manifest.json`, `ablation-regression.csv`, `ablation-classification.csv`, `learning-curves.csv`, `regression-leaderboard.csv`, `classification-leaderboard.csv`, `calibration-results.csv`, `multitask-results.csv`, `gradient-diagnostics.json`, `activation-sparsity.json`, `seed-stability.csv`, `regime-error-analysis.csv`, `summer-rain-analysis.json`, `uncertainty-analysis.json`, `runtime-benchmark.csv`, `checkpoint-resume-verification.json`, `figure-regeneration-manifest.json`, and `serialization-check.json` for full logs.
+
+## Task 11 Regional Meteorological Data Engineering & Spatiotemporal Infrastructure
+
+Task 11 extends EarthCast from single-grid-cell tabular tables to multidimensional spatiotemporal ERA5 tensors (`[time, channel, latitude, longitude]`) without yet training convolutional, recurrent, or attention neural models, alongside Task 10 review fixes (pre-manifest freezing of all candidate/baseline thresholds and zero-placeholder report-driven figure regeneration).
+
+### Implemented Regional Infrastructure & CLIs
+
+- **Grid & Canonical Channels (`earthcast.regional`)**: Configurable odd-sized grid (`RegionalGridConfig`, default `9×9`, `0.25° × 0.25°`, latitude descending N→S `38.00°N..36.00°N`, longitude ascending W→E `29.75°E..31.75°E`, Antalya center `[4,4]` = `(37.00°N, 30.75°E)`), `11` canonical `float32` channels (`temperature_2m`, `dew_point_2m`, `relative_humidity_2m`, `precipitation`, `surface_pressure`, `pressure_msl`, `wind_speed_10m`, `wind_direction_sin`, `wind_direction_cos`, `cloud_cover`, `shortwave_radiation`), and separate `(3, 9, 9)` static features (`latitude`, `longitude`, `elevation_m`).
+- **Acquisition & Storage (`earthcast-download-regional`, `earthcast-prepare-regional`, `earthcast-validate-regional`)**: Provider preflight & `CDSRegionalProvider` interface + unit-conversion pipeline; resumable SHA-256-verified `.json.gz` partitioned acquisition via Open-Meteo ERA5 (`models=era5`, `cell_selection=nearest`, `elevation=nan` x81, `timezone=UTC`); strict `< 2025-01-01` date validation before provider requests; and chunked Xarray/Zarr v2 storage (`chunks=(168, 11, 9, 9)`, `blosc_zstd` level 5 bitshuffle, `float64 → float32` quantization max abs error `4.88e-05` hPa).
+- **Train-Only Normalization, Lazy Windows & Loaders (`earthcast-analyze-regional`, `earthcast-benchmark-regional-loader`)**: Streaming `< 2023` normalizer (`RegionalChannelNormalizer`, optional `precip_log1p`, unit-circle identity policy for wind `sin/cos`), causal `SpatiotemporalWindowIndex` (`X[t-L+1 : t+1]` for `L ∈ {1, 6, 12, 24, 48, 72, 168}` in `spatial`, `temporal`, `spatiotemporal`, and `hybrid` modes joined on `forecast_origin`), process-safe `TorchRegionalDataset` + `NumPyBatchIterator` enforcing chronological `dev`/`eval` ordering.
+
+~~~python
+from pathlib import Path
+from earthcast.regional.dataset import build_regional_dataset, create_pytorch_dataloader
+from earthcast.regional.normalization import RegionalChannelNormalizer
+
+norm = RegionalChannelNormalizer.load(Path("reports/data/task11/normalization-stats.json"))
+ds_train = build_regional_dataset(
+    store_path=Path("data/regional/era5_9x9_2015_2024.zarr"),
+    split="train",
+    lookback_hours=24,
+    mode="spatiotemporal",
+    target_mode="multitask",
+    normalizer=norm,
+    include_static=True,
+)
+loader = create_pytorch_dataloader(ds_train, batch_size=32, shuffle=True, num_workers=0, seed=42)
+~~~
+
+### Verified Regional Results, Pilot & Quota Status (`holdout_2025_accessed = False`)
+
+| Component / Metric | Scope / Notes | Measured Outcome |
+|---|---|---|
+| **2018 Pilot Validation (`2018-01-01..07`)** | `168` hours × `81` cells (`165 KB` `.json.gz`, `2.05 s`) | `81/81` unique coordinates (`max_lat_diff=0.0`, `max_lon_diff=0.0`); `precip`/`msl`/`wind`/`cloud`/`rad` MAE `0.0`; `T2m` bias `-1.25 °C` (`248 m` vs `53 m` DEM lapse) |
+| **Acquired Regional Store Coverage** | Resumable `.json.gz` partitions (`46.37 MiB`) → Zarr v2 | **`43,824` / `87,672` hours** (`2015-01-01..2019-12-31`, `10/20` partitions, `0` gaps); Zarr `60.81 MiB` vs `148.95 MiB` uncompressed (`2.45×` ratio) |
+| **Pending Partitions & Quota Blockers** | Respecting official provider limits (`no bypass`) | **CDS**: unauthenticated/license unaccepted (`land_sea_mask` unavailable); **Open-Meteo**: HTTP 429 daily limit reached after `10` partitions (`Retry-After=35739s`); `2020_H1..2024_H2` resume from `download-manifest.json` |
+| **Target Alignment (`forecast_origin`)** | Single-cell Task 02/05 labels preserved untouched | `train=43,656/69,936` matched; `dev=0/8,736`, `eval=0/8,760` (`pending 2020–2024`); binary label consistency `True` |
+| **Regional EDA (`2015–2019` Training)** | `81` cells (`26` `0 m` sea cells, `55` land cells up to `1,658 m`) | Mean T `10.50–21.28 °C` (`r=-0.9909` vs elev); annual precip `346–1,257 mm/yr`; wet-cell coverage at `t` (`37.1%` rain+ vs `4.6%` rain-) |
+| **Lazy Zarr Loader Throughput** | `L=24h`, `bs=32`, normalized (`lazy index ~12.5 MiB` vs `>4.5 GB`) | NumPy Zarr `1,159.7 samples/s`; PyTorch `nw=0` `1,105.2 samples/s`, `nw=2` `1,349.5 samples/s` (`L=1h bs=64`: `2,222.8 s/s`) |
+
+![Regional Grid Layout](reports/data/task11/figures/01_regional_grid_layout.png)
+
+![Seasonal Temperature Maps](reports/data/task11/figures/10_seasonal_temperature_maps.png)
+
+![Spatiotemporal Precipitation Sequence](reports/data/task11/figures/16_spatiotemporal_precipitation_sequence.png)
+
+![Dataset Split and Acquisition Status](reports/data/task11/figures/21_dataset_split_timeline.png)
+
+See `reports/data/task11/summary.md`, `provider-config.json`, `acquisition-pilot-report.json`, `acquisition-blocker-report.json`, `storage-report.json`, `static-feature-manifest.json`, `regional-quality-report.json`, `target-alignment-report.json`, `normalization-stats.json`, `regional-eda-summary.json`, `regional-eda-cells.csv`, `spatial-correlations.csv`, `center-cell-source-comparison.csv`, `dataloader-benchmark.csv`, and `experiment-config.json` for complete metrics.
 
 ## Scientific Limitations
 
 - **Retrospective Reanalysis**: ERA5 is a consistent historical reanalysis, not a real-time operational weather feed.
+- **Regional Acquisition Quota & Static Mask Availability**: Copernicus CDS direct download requires user account credentials and interactive license acceptance, so fractional CDS `land_sea_mask` is explicitly marked unavailable rather than fabricated (only verified `(latitude, longitude, elevation_m)` are stored). Open-Meteo Historical Archive's daily quota (`10,000` weighted units/day) paused `9×9` acquisition after `10/20` semi-annual partitions (`2015-01-01..2019-12-31`, `43,824` hours); `2020–2024` partitions remain pending next-day quota resume, while native ERA5 center elevation (`248 m`, `elevation=nan`) creates the expected lapse-rate offset (`-1.25 °C`, `-22.67 hPa`) relative to Task 01's `53 m` DEM-adjusted single-cell series.
 - **Linearity, Independence & Multicollinearity**: Linear models (`OLS`, `Ridge`, `Lasso`, `LogisticRegression`, `LinearSVM`) cannot capture complex nonlinear dynamics (e.g., `94.61%` all-year `R2` `LogReg 140F` FNR across `204 / 3,053` positive forecast origins; reduced to `88.24%` by `2023`-tuned `LightGBM`); `GaussianNaiveBayes` suffers probability overconfidence (`ECE = 0.2110` uncalibrated on Group D) due to conditional independence assumptions across 140 collinear features.
 - **Regularization Trade-offs, Sample Inactivity & Rare Convective Rain**: Task 10 regularization (`Dropout`, `LayerNorm`, `BatchNorm1d`, `AdamW`, `ResidualBlock`, `WarmupCosine`) cuts classification generalization gaps nearly in half (`0.1268 -> 0.0673` for `t10_cls_residual_87`) and stabilizes multi-seed temperature variance (`0.0386 -> 0.0135 °C`) and multi-task negative transfer (`2.2403 -> 1.9326 °C`), yet single-year `dev_2023` selection can still pick configurations (`t10_reg_gelu_ln`, `1.9333 °C` on `2024`) outperformed by post-freeze variants (`t10_reg_combined_140_res`, `1.7595 °C`). In activation diagnostics, sample-level `inactive_neuron_fraction` across `256` `dev_2023` origins (corrected from Task 09's mislabeled `zero_activation_fraction` — e.g. `4.69%` L1 / `12.50%` L3 for Task 09 `cls_med_87`) reflects zero responses on a finite diagnostic sample and does not prove permanent neuron death. Rare summer/dry-regime rain (`2024` `R2`: `204 / 3,053` positive origins; `JJA`: `107 / 2,208` positive origins) still yields high FNR (`88.73%` `R2` / `87.85%` `JJA` for `t10_cls_dropout_01`, improved from `95.59%` / `98.13%` in Task 09).
 - **Weak Cluster Separation & Subset Bounds**: Clustering quality metrics (`Silhouette <= 0.2452` across full `U4` `KMeans`; `0.1300` for selected `K=4`) show weak separation, consistent with a continuous feature distribution rather than discrete weather classes. `KNNClassifier`, `RBF SVM`, `DBSCAN`, `AgglomerativeClustering`, and custom Python-loop tree ensembles (`Bagging`, `RandomForest`, `BinaryAdaBoost`, `GradBoost`) used deterministic chronological/stratified subsets (`n=10,000`, `12,000`, `4,000`, `1,200`) due to computational scaling, and budget-limited iterative runs report explicit `completed_budget` / `early_stopped` states rather than conflating budget completion with mathematical convergence.
@@ -417,11 +467,11 @@ See `reports/modeling/task10/summary.md`, `frozen-selection-manifest.json`, `abl
 
 ## EDA and Feature Artifacts
 
-- Training-only EDA reports and figures are in `reports/eda/`.
+- Training-only EDA reports and figures are in `reports/eda/` (single-cell) and `reports/data/task11/` (regional).
 - Feature definitions, units, availability, and lookback are recorded in `reports/features/feature-manifest.json`.
 - Split counts, bounds, source metadata, and exclusions are recorded in `reports/data/split-manifest.json` and `reports/modeling/task05/classification-split-manifest.json`.
-- Preparation validation is in `reports/data/quality-report.json`.
+- Preparation validation is in `reports/data/quality-report.json` and `reports/data/task11/regional-quality-report.json`.
 
 ## Tests
 
-The test suite covers data acquisition, source validation, leakage-safe temporal features, chronological partitions, pre-read holdout guards, evaluation metrics, train-only standardization, regression/classification baselines, analytical OLS, reusable optimizers (with transactional rollback and `AdamW`), finite-difference gradient checks, iterative/Ridge/Lasso regression, `LogisticRegression`, `KNNClassifier`, `GaussianNaiveBayes`, `LinearSVM`, `KMeans`, `DBSCAN`, `AgglomerativeClustering`, `NumPyPCA`, custom CART `DecisionTreeRegressor`/`DecisionTreeClassifier`, `BaggingRegressor`/`BaggingClassifier`, `RandomForestRegressor`/`RandomForestClassifier`, `BinaryAdaBoostClassifier`, `GradientBoostingRegressor`/`GradientBoostingClassifier`, reverse-mode `Tensor` autodiff (with stale-graph, accumulation-overflow, and duplicate-parameter guards), `earthcast.nn` (`Parameter`, persistent/non-persistent `Module` buffers, `Linear`, activations including `SiLU`/`GELU`, `Dropout`, `BatchNorm1d`, `LayerNorm`, `ResidualBlock`, `Sequential`, initializers, LR schedulers, gradient clipping, `Trainer`, inference & exact resumable checkpoints), `MLPRegressor`, `MLPClassifier`, `MultiTaskMLP`, backpropagation/PyTorch parity, clustering/ensemble metrics parity, calibration/serialization parity, walk-forward/explainability helpers, `dev_2023` selection invariance against `2024` labels, and end-to-end reproducibility. Run it with `pytest`.
+The test suite covers data acquisition, source validation, leakage-safe temporal features, chronological partitions, pre-read holdout guards, evaluation metrics, train-only standardization, regression/classification baselines, analytical OLS, reusable optimizers (with transactional rollback and `AdamW`), finite-difference gradient checks, iterative/Ridge/Lasso regression, `LogisticRegression`, `KNNClassifier`, `GaussianNaiveBayes`, `LinearSVM`, `KMeans`, `DBSCAN`, `AgglomerativeClustering`, `NumPyPCA`, custom CART `DecisionTreeRegressor`/`DecisionTreeClassifier`, `BaggingRegressor`/`BaggingClassifier`, `RandomForestRegressor`/`RandomForestClassifier`, `BinaryAdaBoostClassifier`, `GradientBoostingRegressor`/`GradientBoostingClassifier`, reverse-mode `Tensor` autodiff (with stale-graph, accumulation-overflow, and duplicate-parameter guards), `earthcast.nn` (`Parameter`, persistent/non-persistent `Module` buffers, `Linear`, activations including `SiLU`/`GELU`, `Dropout`, `BatchNorm1d`, `LayerNorm`, `ResidualBlock`, `Sequential`, initializers, LR schedulers, gradient clipping, `Trainer`, inference & exact resumable checkpoints), `MLPRegressor`, `MLPClassifier`, `MultiTaskMLP`, backpropagation/PyTorch parity, clustering/ensemble metrics parity, calibration/serialization parity, walk-forward/explainability helpers, `dev_2023` selection invariance against `2024` labels, pre-manifest threshold freezing and zero-placeholder report-driven figure regeneration, regional odd-grid geometry, ERA5 unit conversions, resumable partitioned downloads, Xarray/Zarr chunked storage QA, train-only regional normalization, causal spatiotemporal window leakage isolation, multi-worker Zarr `TorchRegionalDataset` loading, and end-to-end reproducibility. Run it with `pytest`.

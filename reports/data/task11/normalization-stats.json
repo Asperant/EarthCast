@@ -1,0 +1,57 @@
+{
+  "channel_names": [
+    "temperature_2m",
+    "dew_point_2m",
+    "relative_humidity_2m",
+    "precipitation",
+    "surface_pressure",
+    "pressure_msl",
+    "wind_speed_10m",
+    "wind_direction_sin",
+    "wind_direction_cos",
+    "cloud_cover",
+    "shortwave_radiation"
+  ],
+  "spatial_mode": "global",
+  "precip_log1p": false,
+  "normalize_directional_channels": false,
+  "directional_policy": "identity (mean=0, std=1; already bounded on unit circle [-1, 1])",
+  "min_std_threshold": 1e-08,
+  "constant_channels": [],
+  "effective_sample_count": 3549744,
+  "train_range_utc": {
+    "start": "2015-01-01T00:00:00+00:00",
+    "end": "2019-12-31T23:00:00+00:00"
+  },
+  "expected_train_partition": {
+    "start": "2015-01-01T00:00:00+00:00",
+    "end": "2022-12-31T23:00:00+00:00"
+  },
+  "dataset_fingerprint": "a811fc8da12a19ced7efc62b3bc61ee9b9f8354f564afc76dca891b2a60e1462",
+  "mean": [
+    15.93927584763966,
+    8.475500939128056,
+    64.70729241319937,
+    0.08656579216733468,
+    929.8817121500674,
+    1013.8891930425068,
+    8.953531401875797,
+    0.0,
+    0.0,
+    34.345278701788075,
+    212.28139127779355
+  ],
+  "std": [
+    8.701371108948315,
+    7.867717619337966,
+    18.80471004056692,
+    0.3894255474933719,
+    64.24677382533436,
+    5.886760674984602,
+    7.039274360992621,
+    1.0,
+    1.0,
+    37.437290337704724,
+    289.02166124184214
+  ]
+}

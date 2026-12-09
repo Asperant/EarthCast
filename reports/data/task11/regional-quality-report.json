@@ -1,0 +1,58 @@
+{
+  "store_path": "data/regional/era5_9x9_2015_2024.zarr",
+  "validation_passed": true,
+  "holdout_2025_accessed": false,
+  "temporal_qa": {
+    "n_timesteps": 43824,
+    "expected_hourly_steps": 43824,
+    "first_timestamp_utc": "2015-01-01T00:00:00+00:00",
+    "last_timestamp_utc": "2019-12-31T23:00:00+00:00",
+    "has_duplicates": false,
+    "is_monotonic_increasing": true,
+    "missing_hourly_gaps": 0
+  },
+  "spatial_qa": {
+    "grid_height": 9,
+    "grid_width": 9,
+    "n_cells": 81,
+    "unique_pairs": 81,
+    "center_row": 4,
+    "center_col": 4,
+    "center_observed_lat": 37.0,
+    "center_observed_lon": 30.75,
+    "max_lat_diff_deg": 0.0,
+    "max_lon_diff_deg": 0.0,
+    "center_lat_diff_deg": 0.0,
+    "center_lon_diff_deg": 0.0
+  },
+  "meteorological_qa": {
+    "non_finite_counts": {
+      "temperature_2m": 0,
+      "dew_point_2m": 0,
+      "relative_humidity_2m": 0,
+      "precipitation": 0,
+      "surface_pressure": 0,
+      "pressure_msl": 0,
+      "wind_speed_10m": 0,
+      "wind_direction_sin": 0,
+      "wind_direction_cos": 0,
+      "cloud_cover": 0,
+      "shortwave_radiation": 0
+    },
+    "precip_negative_count": 0,
+    "precip_negative_min": 0.0,
+    "wind_negative_count": 0,
+    "rh_out_of_range_count": 0,
+    "cloud_out_of_range_count": 0,
+    "surface_pressure_out_of_range_count": 0,
+    "msl_pressure_out_of_range_count": 0,
+    "radiation_negative_count": 0,
+    "radiation_negative_min": 0.0
+  },
+  "cross_variable_diagnostics": {
+    "dew_point_exceeds_temp_by_gt_0_25C_count": 0,
+    "wind_vector_norm_max_abs_err": 6.806242325296807e-08,
+    "note": "Observations are preserved verbatim without silent clipping."
+  },
+  "hard_failures": []
+}
