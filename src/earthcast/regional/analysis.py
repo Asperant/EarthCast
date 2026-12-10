@@ -30,7 +30,11 @@ from earthcast.regional.download import compare_center_cell_with_legacy
 from earthcast.regional.grid import RegionalGridConfig, haversine_distance_km
 from earthcast.regional.normalization import RegionalChannelNormalizer
 from earthcast.regional.storage import open_regional_zarr_arrays
-from earthcast.regional.windows import SpatiotemporalWindowIndex, load_trusted_aligned_targets
+from earthcast.regional.windows import (
+    SpatiotemporalWindowIndex,
+    build_target_alignment_summary,
+    load_trusted_aligned_targets,
+)
 
 
 def _streaming_correlation_to_center(arr: np.ndarray, ch_idx: int, center_row: int, center_col: int) -> np.ndarray:
@@ -56,10 +60,11 @@ def run_regional_eda(
     grid: RegionalGridConfig | None = None,
     legacy_raw_dir: Path = Path("data/raw"),
     require_canonical_paths: bool = True,
+    allow_partial: bool = False,
 ) -> dict[str, Any]:
-    """Execute training-only (2015-2022) regional exploratory and spatial feature analysis."""
+    """Execute training-period regional exploratory and spatial feature analysis."""
     reports_dir.mkdir(parents=True, exist_ok=True)
-    weather_arr, static_arr, ts_utc, attrs = open_regional_zarr_arrays(store_path)
+    weather_arr, static_arr, ts_utc, attrs = open_regional_zarr_arrays(store_path, allow_partial=allow_partial)
     validate_permitted_timestamps(ts_utc)
     g = grid or RegionalGridConfig.from_dict(json.loads(attrs["grid_config_json"]))
 
@@ -184,9 +189,9 @@ def run_regional_eda(
     temp_center_minus_reg = temp_tr[:, g.center_row, g.center_col] - temp_reg_mean
     precip_cov_frac = np.mean(precip_tr >= 0.1, axis=(1, 2))
 
-    # Elevation / sea contrast diagnostics (explicitly distinguishing zero-elevation sea vs elevated land cells)
-    sea_mask = np.isfinite(elev_hw) & (elev_hw <= 0.5)
-    land_mask = np.isfinite(elev_hw) & (elev_hw > 0.5)
+    # Near-zero-elevation vs elevated cell diagnostics (fractional CDS land-sea mask is unavailable)
+    near_zero_elev_mask = np.isfinite(elev_hw) & (elev_hw <= 0.5)
+    elevated_mask = np.isfinite(elev_hw) & (elev_hw > 0.5)
     elev_temp_corr = float(np.corrcoef(elev_hw.ravel(), spatial_maps["mean_temperature_2m"].ravel())[0, 1]) if np.std(elev_hw) > 1e-6 else 0.0
 
     # E. Training-only target-conditioned precipitation precursor patterns + concrete event sequence
@@ -230,9 +235,15 @@ def run_regional_eda(
     ]
 
     # Fit canonical & log1p train-only normalizers and save normalization-stats.json
-    norm_default = RegionalChannelNormalizer(precip_log1p=False, normalize_directional_channels=False).fit_from_zarr(store_path)
+    norm_default = RegionalChannelNormalizer(precip_log1p=False, normalize_directional_channels=False).fit_from_zarr(
+        store_path,
+        allow_partial=allow_partial,
+    )
     norm_default.save(reports_dir / "normalization-stats.json")
-    norm_log1p = RegionalChannelNormalizer(precip_log1p=True, normalize_directional_channels=False).fit_from_zarr(store_path)
+    norm_log1p = RegionalChannelNormalizer(precip_log1p=True, normalize_directional_channels=False).fit_from_zarr(
+        store_path,
+        allow_partial=allow_partial,
+    )
 
     # Raw vs normalized precipitation sample (subsampled 5000 points for histogram figure)
     rng_s = np.random.default_rng(42)
@@ -241,7 +252,7 @@ def run_regional_eda(
     norm_block_default = norm_default.transform(sample_block, channel_axis=1)
     norm_block_log1p = norm_log1p.transform(sample_block, channel_axis=1)
 
-    # Full 2015-2024 center-cell comparison against legacy Task 01/02 single-cell observations
+    # Full acquired center-cell comparison against legacy Task 01/02 single-cell observations
     all_raw_slice = np.asarray(weather_arr[:], dtype=np.float64)
     comp_full_df, _ = compare_center_cell_with_legacy(
         all_raw_slice,
@@ -265,10 +276,11 @@ def run_regional_eda(
             "temp_mean_range_c": [float(spatial_maps["mean_temperature_2m"].min()), float(spatial_maps["mean_temperature_2m"].max())],
             "annual_precip_range_mm": [float(spatial_maps["annual_precipitation_mm"].min()), float(spatial_maps["annual_precipitation_mm"].max())],
             "elevation_temp_corr": elev_temp_corr,
-            "zero_elev_cells_count": int(np.sum(sea_mask)),
-            "elevated_cells_count": int(np.sum(land_mask)),
-            "zero_elev_mean_temp_c": float(np.mean(spatial_maps["mean_temperature_2m"][sea_mask])) if np.any(sea_mask) else None,
-            "elevated_mean_temp_c": float(np.mean(spatial_maps["mean_temperature_2m"][land_mask])) if np.any(land_mask) else None,
+            "near_zero_elev_cells_count": int(np.sum(near_zero_elev_mask)),
+            "elevated_cells_count": int(np.sum(elevated_mask)),
+            "near_zero_elev_mean_temp_c": float(np.mean(spatial_maps["mean_temperature_2m"][near_zero_elev_mask])) if np.any(near_zero_elev_mask) else None,
+            "elevated_mean_temp_c": float(np.mean(spatial_maps["mean_temperature_2m"][elevated_mask])) if np.any(elevated_mask) else None,
+            "land_sea_mask_available": False,
         },
         "spatial_gradients_physical_2015_2022": {
             "dy_km": dy_km,
@@ -337,17 +349,18 @@ def benchmark_regional_loader(
     store_path: Path,
     reports_dir: Path,
     require_canonical_paths: bool = True,
+    allow_partial: bool = False,
     n_batches: int = 8,
     seed: int = 42,
 ) -> pd.DataFrame:
     """Measure real batch-loading throughput, cold vs warm reads, and lazy memory usage."""
     reports_dir.mkdir(parents=True, exist_ok=True)
-    weather_arr, _, ts_utc, _ = open_regional_zarr_arrays(store_path)
+    weather_arr, _, ts_utc, _ = open_regional_zarr_arrays(store_path, allow_partial=allow_partial)
     targets_df, _ = load_trusted_aligned_targets(split="train", include_tabular=False, require_canonical_paths=require_canonical_paths)
     ts_avail = set(ts_utc.tz_convert("UTC")[168:])
     t_orig = pd.DatetimeIndex(targets_df["forecast_origin"]).tz_convert("UTC")
     targets_df = targets_df.loc[[t in ts_avail for t in t_orig]].reset_index(drop=True)
-    norm = RegionalChannelNormalizer().fit_from_zarr(store_path)
+    norm = RegionalChannelNormalizer().fit_from_zarr(store_path, allow_partial=allow_partial)
     grid = RegionalGridConfig()
 
     configs: list[tuple[str, int, tuple[int, ...], bool]] = [
@@ -375,6 +388,7 @@ def benchmark_regional_loader(
             window_index=win_idx,
             store_path=store_path,
             normalizer=norm if use_norm else None,
+            allow_partial=allow_partial,
         )
         _, peak_index_bytes = tracemalloc.get_traced_memory()
         tracemalloc.stop()
@@ -430,7 +444,14 @@ def benchmark_regional_loader(
         mode="spatiotemporal",
         target_mode="regression",
     )
-    ds24 = TorchRegionalDataset(RegionalWeatherDataset(window_index=win24, store_path=store_path, normalizer=norm))
+    ds24 = TorchRegionalDataset(
+        RegionalWeatherDataset(
+            window_index=win24,
+            store_path=store_path,
+            normalizer=norm,
+            allow_partial=allow_partial,
+        )
+    )
     for nw in (0, 2):
         dl = create_pytorch_dataloader(ds24, batch_size=32, shuffle=True, num_workers=nw, seed=seed)
         it_pt = iter(dl)
@@ -478,3 +499,178 @@ def benchmark_regional_loader(
     }
     (reports_dir / "dataloader-benchmark-summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
     return df
+
+
+def verify_cnn_readiness(
+    *,
+    store_path: Path,
+    reports_dir: Path | None = None,
+    normalizer: RegionalChannelNormalizer | None = None,
+    require_canonical_paths: bool = True,
+    allow_partial: bool = False,
+    batch_size: int = 16,
+    lookback_hours: int = 24,
+    seed: int = 42,
+    target_paths: dict[str, Path] | None = None,
+) -> dict[str, Any]:
+    """Verify end-to-end real-data batch shapes, chronological evaluation ordering, and target coverage."""
+    weather_arr, static_arr, ts_utc, attrs = open_regional_zarr_arrays(store_path, allow_partial=allow_partial)
+    validate_permitted_timestamps(ts_utc)
+    grid = RegionalGridConfig.from_dict(json.loads(attrs["grid_config_json"]))
+    norm = normalizer or RegionalChannelNormalizer().fit_from_zarr(store_path, allow_partial=allow_partial)
+    tp = dict(target_paths or {})
+    align_tp = {k: v for k, v in tp.items() if k in {"reg_train_path", "reg_val_path", "cls_train_path", "cls_val_path"}}
+
+    dataset_complete = bool(attrs.get("dataset_complete_for_planned_span", False))
+    try:
+        align_summary = build_target_alignment_summary(
+            ts_utc,
+            require_canonical_paths=require_canonical_paths,
+            require_full_coverage=not allow_partial,
+            **align_tp,
+        )
+        full_coverage_verified = bool(align_summary.get("full_coverage_verified", False))
+    except Exception as exc:
+        align_summary = {"error": str(exc), "full_coverage_verified": False}
+        full_coverage_verified = False
+
+    n_channels = int(weather_arr.shape[1])
+    n_static = int(static_arr.shape[0]) if static_arr is not None else 0
+    h_dim, w_dim = int(weather_arr.shape[2]), int(weather_arr.shape[3])
+
+    mode_specs: list[tuple[str, str, int, bool]] = [
+        ("spatial", "spatial", 1, False),
+        ("spatial_with_static", "spatial", 1, True),
+        ("temporal", "temporal", lookback_hours, False),
+        ("spatiotemporal", "spatiotemporal", lookback_hours, False),
+        ("hybrid", "hybrid", lookback_hours, False),
+    ]
+
+    checks: list[dict[str, Any]] = []
+    all_checks_ok = True
+    dev_eval_chronology_enforced = True
+    ts_avail_set = set(ts_utc.tz_convert("UTC")[lookback_hours - 1 :])
+
+    for split in ("train", "dev", "eval"):
+        targets_df, tab_cols = load_trusted_aligned_targets(
+            split=split,
+            include_tabular=True,
+            require_canonical_paths=require_canonical_paths,
+            **tp,
+        )
+        # Keep only origins whose lookback window exists in the store (for partial diagnostics, still fail cnn_ready)
+        if allow_partial:
+            t_orig = pd.DatetimeIndex(targets_df["forecast_origin"]).tz_convert("UTC")
+            targets_df = targets_df.loc[[t in ts_avail_set for t in t_orig]].reset_index(drop=True)
+
+        for label, mode, lb, inc_static in mode_specs:
+            expected_shape = {
+                "spatial": [batch_size, n_channels, h_dim, w_dim],
+                "spatial_with_static": [batch_size, n_channels + n_static, h_dim, w_dim],
+                "temporal": [batch_size, lb, n_channels],
+                "spatiotemporal": [batch_size, lb, n_channels, h_dim, w_dim],
+                "hybrid": [[batch_size, lb, n_channels, h_dim, w_dim], [batch_size, len(tab_cols)]],
+            }[label]
+            for target_mode in ("regression", "classification"):
+                win_idx = SpatiotemporalWindowIndex.build(
+                    store_timestamps_utc=ts_utc,
+                    targets_df=targets_df,
+                    split=split,
+                    lookback_hours=lb,
+                    grid=grid,
+                    mode=mode,
+                    target_mode=target_mode,
+                    tabular_cols=tab_cols if mode == "hybrid" else None,
+                )
+                ds_np = RegionalWeatherDataset(
+                    window_index=win_idx,
+                    store_path=store_path,
+                    normalizer=norm,
+                    include_static=inc_static,
+                    allow_partial=allow_partial,
+                )
+
+                # Verify dev/eval reject shuffling in both NumPy and PyTorch adapters
+                if split in ("dev", "eval"):
+                    for loader_kind in ("numpy", "pytorch"):
+                        rejected = False
+                        try:
+                            if loader_kind == "numpy":
+                                NumPyBatchIterator(ds_np, batch_size=batch_size, shuffle=True, seed=seed)
+                            else:
+                                create_pytorch_dataloader(
+                                    TorchRegionalDataset(ds_np),
+                                    batch_size=batch_size,
+                                    shuffle=True,
+                                    num_workers=0,
+                                    seed=seed,
+                                )
+                        except ValueError:
+                            rejected = True
+                        if not rejected:
+                            dev_eval_chronology_enforced = False
+                            all_checks_ok = False
+
+                shuffle_flag = split == "train"
+                t_np0 = time.perf_counter()
+                xb_np, yb_np = next(iter(NumPyBatchIterator(ds_np, batch_size=batch_size, shuffle=shuffle_flag, seed=seed)))
+                np_sec = time.perf_counter() - t_np0
+
+                if mode == "hybrid":
+                    np_shape: Any = [list(xb_np["regional"].shape), list(xb_np["tabular"].shape)]
+                    np_finite = bool(np.all(np.isfinite(xb_np["regional"])) and np.all(np.isfinite(xb_np["tabular"])))
+                else:
+                    np_shape = list(xb_np.shape)
+                    np_finite = bool(np.all(np.isfinite(xb_np)))
+
+                pt_ds = TorchRegionalDataset(ds_np)
+                pt_dl = create_pytorch_dataloader(pt_ds, batch_size=batch_size, shuffle=shuffle_flag, num_workers=0, seed=seed)
+                t_pt0 = time.perf_counter()
+                xb_pt, yb_pt = next(iter(pt_dl))
+                pt_sec = time.perf_counter() - t_pt0
+
+                if mode == "hybrid":
+                    pt_shape: Any = [list(xb_pt["regional"].shape), list(xb_pt["tabular"].shape)]
+                    pt_finite = bool(np.all(np.isfinite(xb_pt["regional"].numpy())) and np.all(np.isfinite(xb_pt["tabular"].numpy())))
+                else:
+                    pt_shape = list(xb_pt.shape)
+                    pt_finite = bool(np.all(np.isfinite(xb_pt.numpy())))
+
+                y_ok = bool(list(yb_np.shape) == [batch_size] and list(yb_pt.shape) == [batch_size] and np.all(np.isfinite(yb_np)))
+                shapes_ok = bool(np_shape == expected_shape and pt_shape == expected_shape and np_finite and pt_finite and y_ok)
+                if not shapes_ok:
+                    all_checks_ok = False
+
+                checks.append(
+                    {
+                        "split": split,
+                        "mode_label": label,
+                        "target_mode": target_mode,
+                        "n_samples_in_split": int(len(ds_np)),
+                        "expected_batch_shape": expected_shape,
+                        "numpy_batch_shape": np_shape,
+                        "pytorch_batch_shape": pt_shape,
+                        "target_shape": list(yb_np.shape),
+                        "numpy_batch_sec": float(np_sec),
+                        "pytorch_batch_sec": float(pt_sec),
+                        "passed": shapes_ok,
+                    }
+                )
+
+    cnn_ready = bool(dataset_complete and full_coverage_verified and all_checks_ok and dev_eval_chronology_enforced)
+    report = {
+        "store_path": str(store_path),
+        "dataset_fingerprint_sha256": attrs.get("full_content_fingerprint_sha256"),
+        "dataset_complete_for_planned_span": dataset_complete,
+        "full_coverage_verified": full_coverage_verified,
+        "dev_eval_chronological_order_enforced": dev_eval_chronology_enforced,
+        "all_shape_and_finiteness_checks_passed": all_checks_ok,
+        "holdout_2025_accessed": False,
+        "cnn_ready": cnn_ready,
+        "checks_count": len(checks),
+        "checks": checks,
+    }
+    if reports_dir is not None:
+        reports_dir.mkdir(parents=True, exist_ok=True)
+        (reports_dir / "cnn-readiness-report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
+    return report

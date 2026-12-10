@@ -163,12 +163,12 @@ def generate_task11_figures(
         _plot_spatial_map(ax, maps[key], grid, cmap=cmap, title=title, cbar_label=cbar_lbl, fmt=fmt)
         _finish(fig, fname)
 
-    # 09 Elevation & 0m-sea-elevation indicator (explicit note on CDS land-sea mask blocker)
+    # 09 Elevation & near-zero-elevation indicator (explicit note that CDS land-sea mask is unavailable)
     fig, axes = plt.subplots(1, 2, figsize=(12.5, 5.0))
     _plot_spatial_map(axes[0], elev, grid, cmap="terrain", title="Native ERA5 Cell Elevation (elevation=nan)", cbar_label="Elevation (m)", fmt="{:.0f}")
-    sea_ind = (elev <= 0.5).astype(np.float64)
-    _plot_spatial_map(axes[1], sea_ind, grid, cmap="Blues", title="0 m Elevation Indicator (CDS LSM Unavailable)", cbar_label="1 = elev ≤ 0.5 m (Sea Cell)", fmt="{:.0f}")
-    fig.suptitle("Static Regional Elevation & Coastal Indicator (Fractional CDS Land-Sea Mask Blocked Without Auth)", fontweight="bold")
+    near_zero_elev = (elev <= 0.5).astype(np.float64)
+    _plot_spatial_map(axes[1], near_zero_elev, grid, cmap="Blues", title="Near-Zero-Elevation Indicator (CDS LSM Unavailable)", cbar_label="1 = elev <= 0.5 m (Near-Zero-Elev Cell)", fmt="{:.0f}")
+    fig.suptitle("Static Regional Elevation & Near-Zero-Elevation Indicator (Fractional CDS Land-Sea Mask Unavailable)", fontweight="bold")
     _finish(fig, "09_land_sea_and_elevation.png")
 
     # 10 Seasonal temperature maps

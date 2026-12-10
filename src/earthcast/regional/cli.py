@@ -15,7 +15,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-from earthcast.regional.analysis import benchmark_regional_loader, run_regional_eda
+from earthcast.regional.analysis import benchmark_regional_loader, run_regional_eda, verify_cnn_readiness
 from earthcast.regional.config import (
     DEFAULT_REGIONAL_RAW_DIR,
     DEFAULT_REGIONAL_STORE_PATH,
@@ -55,6 +55,7 @@ def write_task11_summary_markdown(
     storage_report: dict[str, Any] | None,
     align_report: dict[str, Any],
     fig_paths: list[str],
+    cnn_readiness: dict[str, Any] | None = None,
 ) -> None:
     """Write tracked reports/data/task11/summary.md from real persisted results."""
     g: RegionalGridConfig = eda_res["grid"]
@@ -90,7 +91,8 @@ def write_task11_summary_markdown(
         f"- **Dataset Completion Status**: `{status_str}`.",
         f"- **Verified Acquired Temporal Span**: `{qa_report['temporal_qa']['first_timestamp_utc']}` to `{qa_report['temporal_qa']['last_timestamp_utc']}` (`{qa_report['temporal_qa']['n_timesteps']:,}` hourly steps, `{qa_report['temporal_qa']['missing_hourly_gaps']}` gaps, `{qa_report['spatial_qa']['unique_pairs']}/{qa_report['spatial_qa']['n_cells']}` unique spatial cells).",
         f"- **Storage Format**: Chunked Xarray/Zarr v2 (`float32`, chunks `{(storage_report or {}).get('chunks', {}).get('weather', 'unknown')}`, `blosc_zstd`), compressed size `{((storage_report or {}).get('compressed_disk_bytes', 0) / (1024*1024)):.2f} MiB` vs `{((storage_report or {}).get('uncompressed_bytes', 0) / (1024*1024)):.2f} MiB` uncompressed.",
-        f"- **Static Features**: `static_features.shape = (3, {g.grid_height}, {g.grid_width})` (`latitude`, `longitude`, `elevation_m`). Fractional CDS `land_sea_mask` is explicitly marked unavailable without CDS authentication.",
+        f"- **Full-Content Dataset Fingerprint (SHA-256)**: `{qa_report.get('full_content_fingerprint_sha256')}`.",
+        f"- **Static Features**: `static_features.shape = (3, {g.grid_height}, {g.grid_width})` (`latitude`, `longitude`, `elevation_m`). Fractional CDS `land_sea_mask` is explicitly marked unavailable without CDS authentication; elevation groups report `near-zero-elevation` (`{sv['near_zero_elev_cells_count']}` cells) vs `elevated` (`{sv['elevated_cells_count']}` cells).",
         f"- **Benchmark Target Alignment**: Matched on exact `forecast_origin` (`train={align_report['splits']['train']['matched_in_regional_store']:,}/{align_report['splits']['train']['n_origins']:,}`, `dev={align_report['splits']['dev']['matched_in_regional_store']:,}/{align_report['splits']['dev']['n_origins']:,}`, `eval={align_report['splits']['eval']['matched_in_regional_store']:,}/{align_report['splits']['eval']['n_origins']:,}`, `full_coverage={align_report['full_coverage_verified']}`).",
         "",
         f"## 3. Acquired Training-Period (`{span_lbl}`) Spatial Diagnostics",
@@ -98,10 +100,11 @@ def write_task11_summary_markdown(
         f"- **Annual Precipitation Range**: `{sv['annual_precip_range_mm'][0]:.1f}` to `{sv['annual_precip_range_mm'][1]:.1f} mm/yr`.",
         f"- **Regional Precursor Signal (`{span_lbl}` `target_rain_24h`)**: Positive origins mean coverage `{pr['pos_mean_coverage_ge_0_1mm_at_t']*100:.1f}%` vs negative origins `{pr['neg_mean_coverage_ge_0_1mm_at_t']*100:.1f}%`.",
         "",
-        "## 4. Measured Lazy DataLoader Performance",
+        "## 4. Measured Lazy DataLoader & CNN Readiness Verification",
         f"- **NumPy Zarr (`L=24h, bs=32, normalized`)**: `{float(np_24_32['samples_per_sec'].iloc[0]) if not np_24_32.empty else 0.0:.1f} samples/s`",
         f"- **PyTorch DataLoader (`L=24h, bs=32, nw=0`)**: `{float(pt_nw0['samples_per_sec'].iloc[0]) if not pt_nw0.empty else 0.0:.1f} samples/s`",
         f"- **PyTorch DataLoader (`L=24h, bs=32, nw=2`)**: `{float(pt_nw2['samples_per_sec'].iloc[0]) if not pt_nw2.empty else 0.0:.1f} samples/s`",
+        f"- **CNN Readiness**: `cnn_ready={(cnn_readiness or {}).get('cnn_ready', False)}` (`{(cnn_readiness or {}).get('checks_count', 0)}` split/mode/loader checks).",
         "",
         f"## 5. Visualizations (`{len(fig_paths)}/{len(TASK11_FIGURE_FILES)}` Figures)",
         "All spatial maps and diagnostics under `reports/data/task11/figures/` are generated directly from verified regional observations without fabricated boundaries or placeholder metrics.",
@@ -175,10 +178,10 @@ def validate_main(argv: list[str] | None = None) -> int:
     parser.add_argument("--allow-partial", action="store_true")
     args = parser.parse_args(argv)
 
-    qa = validate_regional_store(args.store_path, reports_dir=args.reports_dir)
+    qa = validate_regional_store(args.store_path, reports_dir=args.reports_dir, allow_partial=args.allow_partial)
     out: dict[str, Any] = {"quality_assurance": qa}
     if not args.skip_target_alignment:
-        _, _, ts_utc, _ = open_regional_zarr_arrays(args.store_path)
+        _, _, ts_utc, _ = open_regional_zarr_arrays(args.store_path, allow_partial=args.allow_partial)
         align = build_target_alignment_summary(
             ts_utc,
             reports_dir=args.reports_dir,
@@ -195,11 +198,13 @@ def benchmark_loader_main(argv: list[str] | None = None) -> int:
     parser.add_argument("--reports-dir", type=Path, default=DEFAULT_TASK11_REPORTS_DIR)
     parser.add_argument("--n-batches", type=int, default=8)
     parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument("--allow-partial", action="store_true")
     args = parser.parse_args(argv)
 
     df = benchmark_regional_loader(
         store_path=args.store_path,
         reports_dir=args.reports_dir,
+        allow_partial=args.allow_partial,
         n_batches=args.n_batches,
         seed=args.seed,
     )
@@ -217,19 +222,26 @@ def analyze_main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     args.reports_dir.mkdir(parents=True, exist_ok=True)
-    qa = validate_regional_store(args.store_path, reports_dir=args.reports_dir)
-    _, _, ts_utc, _ = open_regional_zarr_arrays(args.store_path)
+    qa = validate_regional_store(args.store_path, reports_dir=args.reports_dir, allow_partial=args.allow_partial)
+    _, _, ts_utc, _ = open_regional_zarr_arrays(args.store_path, allow_partial=args.allow_partial)
     align = build_target_alignment_summary(
         ts_utc,
         reports_dir=args.reports_dir,
         require_full_coverage=not args.allow_partial,
     )
 
-    eda_res = run_regional_eda(store_path=args.store_path, reports_dir=args.reports_dir)
+    eda_res = run_regional_eda(store_path=args.store_path, reports_dir=args.reports_dir, allow_partial=args.allow_partial)
     loader_df = benchmark_regional_loader(
         store_path=args.store_path,
         reports_dir=args.reports_dir,
+        allow_partial=args.allow_partial,
         n_batches=args.n_batches,
+        seed=args.seed,
+    )
+    cnn_readiness = verify_cnn_readiness(
+        store_path=args.store_path,
+        reports_dir=args.reports_dir,
+        allow_partial=args.allow_partial,
         seed=args.seed,
     )
     fig_paths = generate_task11_figures(
@@ -264,6 +276,17 @@ def analyze_main(argv: list[str] | None = None) -> int:
         storage_report=storage_report,
         align_report=align,
         fig_paths=fig_paths,
+        cnn_readiness=cnn_readiness,
     )
-    print(json.dumps({"reports_dir": str(args.reports_dir), "figures_count": len(fig_paths), "validation_passed": qa["validation_passed"]}, indent=2))
+    print(
+        json.dumps(
+            {
+                "reports_dir": str(args.reports_dir),
+                "figures_count": len(fig_paths),
+                "validation_passed": qa["validation_passed"],
+                "cnn_ready": cnn_readiness["cnn_ready"],
+            },
+            indent=2,
+        )
+    )
     return 0
