@@ -56,6 +56,7 @@ from earthcast.autodiff.operations import (
 )
 from earthcast.autodiff.optimizer_adapter import collect_gradients, optimizer_step, zero_grad
 from earthcast.autodiff.pooling import avg_pool2d, global_avg_pool2d, max_pool2d
+from earthcast.autodiff.sequence import bmm, sequence_mean, sequence_sum, split, stack, swapaxes, unbind
 from earthcast.autodiff.tensor import Tensor
 
 __all__ = [
@@ -65,6 +66,7 @@ __all__ = [
     "autodiff_gradcheck",
     "avg_pool2d",
     "binary_cross_entropy_with_logits",
+    "bmm",
     "collect_gradients",
     "compare_with_pytorch",
     "compute_conv2d_output_shape",
@@ -97,13 +99,18 @@ __all__ = [
     "relu",
     "reshape",
     "reverse_mode_backward",
+    "sequence_mean",
+    "sequence_sum",
     "sigmoid",
     "silu",
     "softplus",
+    "split",
     "sqrt",
     "squeeze",
+    "stack",
     "sub",
     "sum_to_shape",
+    "swapaxes",
     "tanh",
     "tensor_abs",
     "tensor_mean",
@@ -111,6 +118,7 @@ __all__ = [
     "to_dot",
     "topological_order",
     "transpose",
+    "unbind",
     "unsqueeze",
     "zero_grad",
 ]
