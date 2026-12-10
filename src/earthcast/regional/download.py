@@ -16,7 +16,11 @@ import numpy as np
 import pandas as pd
 
 from earthcast.classification_data import load_historical_raw_weather
-from earthcast.regional.config import expected_hourly_steps, validate_permitted_date_range
+from earthcast.regional.config import (
+    OPEN_METEO_HOURLY_VARIABLES,
+    expected_hourly_steps,
+    validate_permitted_date_range,
+)
 from earthcast.regional.conversion import open_meteo_payload_to_tensor
 from earthcast.regional.grid import RegionalGridConfig
 from earthcast.regional.providers import OpenMeteoRegionalProvider, build_provider_preflight_summary
@@ -122,6 +126,115 @@ def read_raw_partition(path: Path) -> list[dict[str, Any]] | dict[str, Any]:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
+def _canonical_provider_config(provider: OpenMeteoRegionalProvider) -> dict[str, Any]:
+    return {
+        "provider": "open_meteo_era5",
+        "endpoint": provider.endpoint,
+        "model": "era5",
+        "cell_selection": "nearest",
+        "elevation_policy": "nan_per_coordinate",
+        "timezone": "UTC",
+        "hourly_variables": list(OPEN_METEO_HOURLY_VARIABLES),
+    }
+
+
+def _assert_safe_raw_path(raw_dir: Path, path: Path) -> Path:
+    raw_root = raw_dir.resolve()
+    resolved = path.resolve(strict=False)
+    if not resolved.is_relative_to(raw_root):
+        raise ValueError(f"Raw partition path escapes permitted raw directory '{raw_root}': '{path}'")
+    if "2025" in resolved.name:
+        raise PermissionError(f"Forbidden 2025+ partition filename rejected: '{path}'")
+    return resolved
+
+
+def _validate_existing_manifest_compatibility(
+    existing_manifest: dict[str, Any],
+    *,
+    grid: RegionalGridConfig,
+    start_date: date,
+    end_date: date,
+    granularity: str,
+    expected_prov_cfg: dict[str, Any],
+) -> None:
+    if not existing_manifest:
+        return
+    if existing_manifest.get("provider") != expected_prov_cfg["provider"]:
+        raise ValueError(
+            f"Incompatible manifest provider: {existing_manifest.get('provider')!r} != {expected_prov_cfg['provider']!r}"
+        )
+    if existing_manifest.get("granularity") != granularity:
+        raise ValueError(
+            f"Incompatible manifest granularity: {existing_manifest.get('granularity')!r} != {granularity!r}"
+        )
+    if existing_manifest.get("start_date") != start_date.isoformat() or existing_manifest.get("end_date") != end_date.isoformat():
+        raise ValueError(
+            f"Incompatible manifest date span: {existing_manifest.get('start_date')}..{existing_manifest.get('end_date')} "
+            f"!= {start_date.isoformat()}..{end_date.isoformat()}"
+        )
+    prev_grid = existing_manifest.get("grid_config", {})
+    exp_grid = grid.to_dict()
+    for key in ("center_lat", "center_lon", "grid_height", "grid_width", "lat_spacing_deg", "lon_spacing_deg", "latitudes", "longitudes"):
+        if prev_grid.get(key) != exp_grid.get(key):
+            raise ValueError(f"Incompatible manifest grid_config[{key!r}]: {prev_grid.get(key)} != {exp_grid.get(key)}")
+
+    prev_prov_cfg = existing_manifest.get("provider_config")
+    if prev_prov_cfg is not None:
+        for key in ("provider", "model", "cell_selection", "elevation_policy", "timezone", "hourly_variables"):
+            if prev_prov_cfg.get(key) != expected_prov_cfg.get(key):
+                raise ValueError(
+                    f"Incompatible manifest provider_config[{key!r}]: {prev_prov_cfg.get(key)} != {expected_prov_cfg.get(key)}"
+                )
+
+
+def _verify_raw_partition_before_reuse(
+    *,
+    raw_dir: Path,
+    part_file: Path,
+    prev: dict[str, Any],
+    spec: PartitionSpec,
+    grid: RegionalGridConfig,
+    verify_payload_contents: bool = False,
+) -> dict[str, Any]:
+    _assert_safe_raw_path(raw_dir, part_file)
+    if prev.get("file_path"):
+        _assert_safe_raw_path(raw_dir, Path(prev["file_path"]))
+    if not part_file.exists():
+        raise FileNotFoundError(f"Manifest marks partition {spec.partition_id!r} completed, but file is missing: {part_file}")
+    if prev.get("start_date") != spec.start_date.isoformat() or prev.get("end_date") != spec.end_date.isoformat():
+        raise ValueError(
+            f"Partition {spec.partition_id!r} date mismatch: {prev.get('start_date')}..{prev.get('end_date')} "
+            f"!= {spec.start_date.isoformat()}..{spec.end_date.isoformat()}"
+        )
+    if int(prev.get("expected_steps", -1)) != spec.expected_steps:
+        raise ValueError(
+            f"Partition {spec.partition_id!r} step count mismatch: {prev.get('expected_steps')} != {spec.expected_steps}"
+        )
+    exp_first = f"{spec.start_date.isoformat()}T00:00:00+00:00"
+    exp_last = f"{spec.end_date.isoformat()}T23:00:00+00:00"
+    if prev.get("first_timestamp_utc") != exp_first or prev.get("last_timestamp_utc") != exp_last:
+        raise ValueError(
+            f"Partition {spec.partition_id!r} timestamp bounds mismatch: {prev.get('first_timestamp_utc')}..{prev.get('last_timestamp_utc')} "
+            f"!= {exp_first}..{exp_last}"
+        )
+    actual_sha = _sha256_file(part_file)
+    if actual_sha != prev.get("sha256"):
+        raise ValueError(
+            f"Corrupted raw partition {spec.partition_id!r}: SHA-256 {actual_sha} != manifest {prev.get('sha256')}"
+        )
+    if verify_payload_contents:
+        payload = read_raw_partition(part_file)
+        tensor_f64, _, _, _ = open_meteo_payload_to_tensor(
+            payload,
+            grid,
+            expected_steps=spec.expected_steps,
+            expected_start_date=spec.start_date,
+            expected_end_date=spec.end_date,
+        )
+        del tensor_f64
+    return prev
+
+
 def download_regional_partitions(
     *,
     raw_dir: Path,
@@ -137,6 +250,7 @@ def download_regional_partitions(
     validate_permitted_date_range(start_date, end_date)
     g = grid or RegionalGridConfig()
     prov = provider or OpenMeteoRegionalProvider()
+    expected_prov_cfg = _canonical_provider_config(prov)
     raw_dir.mkdir(parents=True, exist_ok=True)
     manifest_path = raw_dir / manifest_name
 
@@ -144,14 +258,30 @@ def download_regional_partitions(
     if manifest_path.exists() and not force:
         try:
             existing_manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-        except json.JSONDecodeError:
-            existing_manifest = {}
+        except json.JSONDecodeError as exc:
+            raise ValueError(f"Corrupted download manifest JSON at {manifest_path}: {exc}") from exc
+        _validate_existing_manifest_compatibility(
+            existing_manifest,
+            grid=g,
+            start_date=start_date,
+            end_date=end_date,
+            granularity=granularity,
+            expected_prov_cfg=expected_prov_cfg,
+        )
 
-    existing_parts: dict[str, Any] = dict(existing_manifest.get("partitions", {}))
     plan = build_partition_plan(start_date, end_date, granularity=granularity)
+    planned_ids = {spec.partition_id for spec in plan}
+    existing_parts: dict[str, Any] = dict(existing_manifest.get("partitions", {}))
+    if not force:
+        unexpected_ids = set(existing_parts.keys()) - planned_ids
+        if unexpected_ids:
+            raise ValueError(f"Unexpected partitions in existing manifest: {sorted(unexpected_ids)}")
+
+    legacy_upgrade = bool(existing_manifest) and ("provider_config" not in existing_manifest)
 
     manifest_record: dict[str, Any] = {
         "provider": "open_meteo_era5",
+        "provider_config": expected_prov_cfg,
         "grid_config": g.to_dict(),
         "start_date": start_date.isoformat(),
         "end_date": end_date.isoformat(),
@@ -168,25 +298,28 @@ def download_regional_partitions(
     for spec in plan:
         part_file = raw_dir / f"era5_{g.grid_height}x{g.grid_width}_{spec.partition_id}.json.gz"
         prev = existing_parts.get(spec.partition_id)
-        if (
-            not force
-            and prev is not None
-            and prev.get("status") == "completed"
-            and part_file.exists()
-            and int(prev.get("expected_steps", -1)) == spec.expected_steps
-            and _sha256_file(part_file) == prev.get("sha256")
-        ):
+        if not force and prev is not None and prev.get("status") == "completed":
+            _verify_raw_partition_before_reuse(
+                raw_dir=raw_dir,
+                part_file=part_file,
+                prev=prev,
+                spec=spec,
+                grid=g,
+                verify_payload_contents=legacy_upgrade,
+            )
             reused_count += 1
             total_compressed_bytes += int(part_file.stat().st_size)
             continue
 
         t0 = time.perf_counter()
         payload, fetch_meta = prov.fetch_json(spec.start_date, spec.end_date, g)
-        # Validate spatial orientation, cell uniqueness, hourly continuity, and finite values BEFORE committing
+        # Validate spatial orientation, cell uniqueness, hourly continuity, exact date bounds, and finite values
         tensor_f64, ts_utc, elev_hw, conv_meta = open_meteo_payload_to_tensor(
             payload,
             g,
             expected_steps=spec.expected_steps,
+            expected_start_date=spec.start_date,
+            expected_end_date=spec.end_date,
         )
         del tensor_f64  # free memory immediately after validation
 

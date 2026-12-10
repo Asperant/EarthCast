@@ -28,6 +28,7 @@ class RegionalWeatherDataset:
         static_array: np.ndarray | None = None,
         normalizer: RegionalChannelNormalizer | None = None,
         include_static: bool = False,
+        allow_partial: bool = False,
     ) -> None:
         if store_path is None and weather_array is None:
             raise ValueError("Provide either store_path or weather_array")
@@ -35,6 +36,7 @@ class RegionalWeatherDataset:
         self.store_path = Path(store_path) if store_path is not None else None
         self.normalizer = normalizer
         self.include_static = bool(include_static)
+        self.allow_partial = bool(allow_partial)
 
         self._in_memory_weather = weather_array
         self._in_memory_static = static_array
@@ -54,7 +56,10 @@ class RegionalWeatherDataset:
             return self._in_memory_weather, st
         if self._zarr_weather is None:
             assert self.store_path is not None
-            w_arr, s_arr, _, _ = open_regional_zarr_arrays(self.store_path)
+            w_arr, s_arr, _, _ = open_regional_zarr_arrays(
+                self.store_path,
+                allow_partial=self.allow_partial,
+            )
             self._zarr_weather = w_arr
             self._zarr_static = np.asarray(s_arr[:], dtype=np.float32) if s_arr is not None else None
         st = self._zarr_static if self.include_static else None
@@ -205,9 +210,10 @@ def build_regional_dataset(
     include_static: bool = False,
     include_tabular: bool = False,
     require_canonical_paths: bool = True,
+    allow_partial: bool = False,
 ) -> RegionalWeatherDataset:
     """Construct an aligned, lazy RegionalWeatherDataset directly from a regional Zarr store."""
-    _, _, ts_utc, _ = open_regional_zarr_arrays(store_path)
+    _, _, ts_utc, _ = open_regional_zarr_arrays(store_path, allow_partial=allow_partial)
     targets_df, tab_cols = load_trusted_aligned_targets(
         split=split,
         include_tabular=include_tabular or (mode == "hybrid"),
@@ -229,4 +235,5 @@ def build_regional_dataset(
         store_path=store_path,
         normalizer=normalizer,
         include_static=include_static,
+        allow_partial=allow_partial,
     )

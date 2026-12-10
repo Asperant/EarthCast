@@ -126,6 +126,8 @@ def open_meteo_payload_to_tensor(
     grid: RegionalGridConfig,
     *,
     expected_steps: int | None = None,
+    expected_start_date: Any = None,
+    expected_end_date: Any = None,
 ) -> tuple[np.ndarray, pd.DatetimeIndex, np.ndarray, dict[str, Any]]:
     """Convert an Open-Meteo multi-point ERA5 archive payload into canonical float64 tensor.
 
@@ -151,6 +153,18 @@ def open_meteo_payload_to_tensor(
     n_times = len(timestamps_utc)
     if expected_steps is not None and n_times != expected_steps:
         raise ValueError(f"Expected {expected_steps} timestamps, got {n_times}")
+    if expected_start_date is not None:
+        exp_start_ts = pd.Timestamp(f"{expected_start_date} 00:00:00", tz="UTC")
+        if timestamps_utc[0] != exp_start_ts:
+            raise ValueError(
+                f"Partition start timestamp {timestamps_utc[0].isoformat()} != expected {exp_start_ts.isoformat()}"
+            )
+    if expected_end_date is not None:
+        exp_end_ts = pd.Timestamp(f"{expected_end_date} 23:00:00", tz="UTC")
+        if timestamps_utc[-1] != exp_end_ts:
+            raise ValueError(
+                f"Partition end timestamp {timestamps_utc[-1].isoformat()} != expected {exp_end_ts.isoformat()}"
+            )
     if not timestamps_utc.is_monotonic_increasing or timestamps_utc.has_duplicates:
         raise ValueError("Returned Open-Meteo timestamps must be strictly increasing with no duplicates")
     if n_times > 1:
