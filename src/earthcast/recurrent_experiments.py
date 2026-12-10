@@ -25,10 +25,12 @@ from torch.utils.data import DataLoader, TensorDataset
 from earthcast.autodiff import Tensor
 from earthcast.benchmark_registry import (
     apply_serialized_calibrator_bundle,
+    compute_artifact_checksums,
     compute_source_provenance,
     load_historical_benchmark_registry,
     load_verified_lightgbm_artifact,
     load_verified_torch_artifact,
+    resolve_permitted_artifact_path,
     save_verified_lightgbm_artifact,
     save_verified_torch_artifact,
     serialize_calibrator_bundle,
@@ -590,10 +592,16 @@ def _load_task13_datasets(
     from earthcast.regional.temporal import _timestamps_sha256
 
     ts_sha = _timestamps_sha256(ts_idx)
+    norm_cfg_fp = hashlib.sha256(
+        json.dumps(normalizer.to_dict(), sort_keys=True, allow_nan=False).encode("utf-8")
+    ).hexdigest()
     if (cache_dir / "metadata.json").exists():
         try:
             rep = load_temporal_feature_cache(
-                cache_dir, expected_dataset_fingerprint=store_fp, expected_timestamps_sha256=ts_sha
+                cache_dir,
+                expected_dataset_fingerprint=store_fp,
+                expected_timestamps_sha256=ts_sha,
+                expected_normalizer_fingerprint=norm_cfg_fp,
             )
         except Exception:
             rep = None
@@ -1060,6 +1068,7 @@ def _build_experiment_matrix(quick: bool) -> list[TemporalCandidateSpec]:
         TemporalCandidateSpec("reg_hybrid_gru24_19f", "regression", "HybridRecurrent", "gru", "center_plus_summary_37", 24, h_rec, 1, "last_mean", 32, 0.1, True, 2e-3, 1e-4, bs, ep_long, pat, "Hybrid GRU24 (37ch) + 19F", tabular_rep="B_19", is_hybrid=True),
         TemporalCandidateSpec("reg_hybrid_gru24_87f", "regression", "HybridRecurrent", "gru", "center_plus_summary_37", 24, h_rec, 1, "last_mean", 32, 0.1, True, 2e-3, 1e-4, bs, ep_long, pat, "Hybrid GRU24 (37ch) + 87F", tabular_rep="C_87", is_hybrid=True),
         TemporalCandidateSpec("reg_hybrid_gru24_140f", "regression", "HybridRecurrent", "gru", "center_plus_summary_37", 24, h_rec, 1, "last_mean", 32, 0.1, True, 1.5e-3, 2e-4, bs, ep_long, pat, "Hybrid GRU24 (37ch) + 140F", tabular_rep="D_140", is_hybrid=True),
+        TemporalCandidateSpec("reg_flat_seq_37_residual_24h", "regression", "MatchedFlatSeqMLP", "mlp", "center_plus_summary_37", 24, h_rec, 1, "last", 64, 0.1, True, 2e-3, 1e-4, bs, ep_rec, pat, "L=24 +Summary Flattened (Residual T)", residual_target=True, is_flat_mlp=True),
 
         # --- Precipitation Classification ---
         TemporalCandidateSpec("cls_current_mlp_L1", "classification", "BaselineMLP", "mlp", "center_11", 1, h_rec, 1, "last", 32, 0.1, True, 2.5e-3, 1e-4, bs, ep_rec, pat, "L=1 Current Center (11ch)", is_flat_mlp=True),
@@ -1087,6 +1096,7 @@ def _build_experiment_matrix(quick: bool) -> list[TemporalCandidateSpec]:
         TemporalCandidateSpec("cls_hybrid_gru24_19f", "classification", "HybridRecurrent", "gru", "center_plus_summary_37", 24, h_rec, 1, "last_mean", 32, 0.1, True, 2e-3, 1e-4, bs, ep_long, pat, "Hybrid GRU24 (37ch) + 19F", tabular_rep="B_19", is_hybrid=True),
         TemporalCandidateSpec("cls_hybrid_gru24_87f", "classification", "HybridRecurrent", "gru", "center_plus_summary_37", 24, h_rec, 1, "last_mean", 32, 0.1, True, 2e-3, 1e-4, bs, ep_long, pat, "Hybrid GRU24 (37ch) + 87F", tabular_rep="C_87", is_hybrid=True),
         TemporalCandidateSpec("cls_hybrid_gru24_140f", "classification", "HybridRecurrent", "gru", "center_plus_summary_37", 24, h_rec, 1, "last_mean", 32, 0.1, True, 1.5e-3, 2e-4, bs, ep_long, pat, "Hybrid GRU24 (37ch) + 140F", tabular_rep="D_140", is_hybrid=True),
+        TemporalCandidateSpec("cls_flat_seq_37_24h", "classification", "MatchedFlatSeqMLP", "mlp", "center_plus_summary_37", 24, h_rec, 1, "last", 64, 0.1, True, 2e-3, 1e-4, bs, ep_rec, pat, "L=24 Center+Summary Flattened (888F)", is_flat_mlp=True),
     ]
     return specs
 
@@ -1262,6 +1272,88 @@ def _run_temporal_explainability_and_gates(
     return explain_out, gate_out
 
 
+def _compute_regime_and_summer_rain_analysis(
+    *,
+    regime_names: dict[int, str],
+    regime_labels: np.ndarray,
+    eval_origins: Any,
+    y_reg: np.ndarray,
+    y_cls: np.ndarray,
+    rec_reg_pred: np.ndarray,
+    hyb_reg_pred: np.ndarray,
+    rec_cls_prob: np.ndarray,
+    hyb_cls_prob: np.ndarray,
+    rec_cls_thr: float,
+    hyb_cls_thr: float,
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """Compute regime and summer strata metrics with fail-closed empty/single-class handling."""
+    reg_lbls_ev = np.asarray(regime_labels, dtype=np.int64)
+    regime_rows: list[dict[str, Any]] = []
+    for rid in sorted(regime_names):
+        mk = reg_lbls_ev == rid
+        n_reg = int(np.sum(mk))
+        if n_reg == 0:
+            regime_rows.append(
+                {
+                    "regime": regime_names[rid],
+                    "count": 0,
+                    "pos_count": 0,
+                    "rec_rmse": None,
+                    "hyb_rmse": None,
+                    "rec_ap": None,
+                    "hyb_ap": None,
+                    "unavailable_reason": "empty_stratum",
+                }
+            )
+            continue
+        pos = int(np.sum(y_cls[mk]))
+        valid_c = 0 < pos < n_reg
+        regime_rows.append(
+            {
+                "regime": regime_names[rid],
+                "count": n_reg,
+                "pos_count": pos,
+                "rec_rmse": float(root_mean_squared_error(y_reg[mk], rec_reg_pred[mk])),
+                "hyb_rmse": float(root_mean_squared_error(y_reg[mk], hyb_reg_pred[mk])),
+                "rec_ap": float(average_precision_score(y_cls[mk], rec_cls_prob[mk])) if valid_c else None,
+                "hyb_ap": float(average_precision_score(y_cls[mk], hyb_cls_prob[mk])) if valid_c else None,
+                "unavailable_reason": None if valid_c else "single_class",
+            }
+        )
+
+    ev_months = pd.DatetimeIndex(eval_origins).month
+    jja_mask = np.isin(ev_months, (6, 7, 8))
+    r2_mask = reg_lbls_ev == 2
+    r2_jja = r2_mask & jja_mask
+    summer_rows: list[dict[str, Any]] = []
+    for sname, mk in (
+        ("All Year 2024", np.ones(len(y_cls), dtype=bool)),
+        ("JJA Summer", jja_mask),
+        ("R2 Regime", r2_mask),
+        ("R2 ∩ JJA", r2_jja),
+    ):
+        n_st = int(np.sum(mk))
+        pos = int(np.sum(y_cls[mk])) if n_st > 0 else 0
+        neg = n_st - pos
+        valid_c = pos > 0 and neg > 0
+        reason = None if valid_c else ("empty_stratum" if n_st == 0 else "single_class")
+        row_s: dict[str, Any] = {
+            "stratum": sname,
+            "n": n_st,
+            "pos": pos,
+            "neg": neg,
+            "unavailable_reason": reason,
+        }
+        for pref, p_a, t_a in (("rec", rec_cls_prob, rec_cls_thr), ("hyb", hyb_cls_prob, hyb_cls_thr)):
+            cm_s = evaluate_classification(y_cls[mk], (p_a[mk] >= t_a).astype(np.int64), y_prob=p_a[mk]) if valid_c else None
+            row_s[f"{pref}_ap"] = float(cm_s["average_precision"]) if cm_s else None
+            row_s[f"{pref}_recall"] = float(cm_s["recall"]) if cm_s else None
+            row_s[f"{pref}_fnr"] = float(1.0 - cm_s["recall"]) if cm_s else None
+            row_s[f"{pref}_fpr"] = float(1.0 - cm_s["specificity"]) if cm_s else None
+        summer_rows.append(row_s)
+    return regime_rows, summer_rows
+
+
 # ---------------------------------------------------------------------------
 # Main End-to-End Task 13 Experiment Pipeline
 # ---------------------------------------------------------------------------
@@ -1304,14 +1396,38 @@ def run_recurrent_experiments(
     }
     exp_cfg = {**base_cfg, "git": compute_source_provenance(base_cfg)}
     _write_json(reports_dir / "experiment-config.json", _sanitize_json(exp_cfg))
+    if not eval_only:
+        _write_json(reports_dir / "development-provenance.json", _sanitize_json(exp_cfg))
+    else:
+        _write_json(reports_dir / "evaluation-provenance.json", _sanitize_json(exp_cfg))
 
-    # --- Phase A: BPTT, PyTorch Parity, Gradient Flow & Synthetic Sequence Tasks ---
-    phase_a = _run_phase_a_recurrent_verification(seed)
-    _write_json(reports_dir / "bptt-verification.json", _sanitize_json(phase_a["bptt_verification"]))
-    _write_json(reports_dir / "pytorch-reference-comparison.json", _sanitize_json(phase_a["pytorch_parity"]))
-    _write_json(reports_dir / "truncated-bptt-analysis.json", _sanitize_json(phase_a["truncated_bptt_diag"]))
-    _write_json(reports_dir / "gradient-flow-diagnostics.json", _sanitize_json(phase_a["gradient_flow"]))
-    _write_json(reports_dir / "synthetic-experiment-results.json", _sanitize_json(phase_a["synthetic_experiments"]))
+    frozen_manifest_path = reports_dir / "frozen-selection-manifest.json"
+    if not eval_only:
+        # --- Phase A: BPTT, PyTorch Parity, Gradient Flow & Synthetic Sequence Tasks ---
+        phase_a = _run_phase_a_recurrent_verification(seed)
+        _write_json(reports_dir / "bptt-verification.json", _sanitize_json(phase_a["bptt_verification"]))
+        _write_json(reports_dir / "pytorch-reference-comparison.json", _sanitize_json(phase_a["pytorch_parity"]))
+        _write_json(reports_dir / "truncated-bptt-analysis.json", _sanitize_json(phase_a["truncated_bptt_diag"]))
+        _write_json(reports_dir / "gradient-flow-diagnostics.json", _sanitize_json(phase_a["gradient_flow"]))
+        _write_json(reports_dir / "synthetic-experiment-results.json", _sanitize_json(phase_a["synthetic_experiments"]))
+    else:
+        req_phase_a = (
+            "bptt-verification.json",
+            "pytorch-reference-comparison.json",
+            "truncated-bptt-analysis.json",
+            "gradient-flow-diagnostics.json",
+            "synthetic-experiment-results.json",
+        )
+        for fn_a in req_phase_a:
+            if not (reports_dir / fn_a).exists():
+                raise FileNotFoundError(f"eval_only=True requires persisted Phase A report {reports_dir / fn_a}")
+        phase_a = {
+            "bptt_verification": json.loads((reports_dir / "bptt-verification.json").read_text(encoding="utf-8")),
+            "pytorch_parity": json.loads((reports_dir / "pytorch-reference-comparison.json").read_text(encoding="utf-8")),
+            "truncated_bptt_diag": json.loads((reports_dir / "truncated-bptt-analysis.json").read_text(encoding="utf-8")),
+            "gradient_flow": json.loads((reports_dir / "gradient-flow-diagnostics.json").read_text(encoding="utf-8")),
+            "synthetic_experiments": json.loads((reports_dir / "synthetic-experiment-results.json").read_text(encoding="utf-8")),
+        }
 
     # --- Load Strictly Guarded Data ---
     ds = _load_task13_datasets(
@@ -1323,7 +1439,8 @@ def run_recurrent_experiments(
         synthetic_only=synthetic_only,
         seed=seed,
     )
-    _write_json(reports_dir / "regional-preflight-report.json", _sanitize_json(ds["preflight"]))
+    if not eval_only:
+        _write_json(reports_dir / "regional-preflight-report.json", _sanitize_json(ds["preflight"]))
     rep = ds["temporal"]
     tr_pos, dv_pos, ev_pos = ds["train_pos"], ds["dev_pos"], ds["eval_pos"]
 
@@ -1334,81 +1451,98 @@ def run_recurrent_experiments(
     y_reg_ev = eval_labels_override["y_reg_eval"] if (eval_labels_override and "y_reg_eval" in eval_labels_override) else ds["y_reg_eval"]
     y_cls_ev = eval_labels_override["y_cls_eval"] if (eval_labels_override and "y_cls_eval" in eval_labels_override) else ds["y_cls_eval"]
 
-    seq_profiling = {
-        "data_source": ds["data_source"],
-        "dataset_fingerprint": ds["dataset_fingerprint"],
-        "hourly_timeline_length": len(rep["timestamps"]),
-        "train_hour_count": int(rep["train_hour_count"]),
-        "train_origins": int(len(tr_pos)),
-        "dev_origins": int(len(dv_pos)),
-        "eval_origins": int(len(ev_pos)),
-        "supported_lookbacks": rep["supported_lookbacks"],
-        "lazy_storage_mb": float(
-            (rep["center_11"].nbytes + rep["regional_summary_26"].nbytes + rep["center_plus_summary_37"].nbytes + rep["spatial_pca_16"].nbytes)
-            / (1024.0 * 1024.0)
-        ),
-        "materialized_168h_center_plus_summary_gb_avoided": float(len(tr_pos) * 168 * 37 * 4 / (1024.0**3)),
-    }
-    _write_json(reports_dir / "sequence-profiling.json", _sanitize_json(seq_profiling))
-    _write_json(
-        reports_dir / "temporal-representation-manifest.json",
-        _sanitize_json(
-            {
-                "dataset_fingerprint": ds["dataset_fingerprint"],
-                "timestamps_sha256": rep["timestamps_sha256"],
-                "center_11_names": rep["center_11_names"],
-                "regional_summary_names": rep["regional_summary_names"],
-                "summary_scaler_state": rep["summary_scaler_state"],
-                "spatial_pca_names": rep["spatial_pca_names"],
-            }
-        ),
-    )
+    if not eval_only:
+        seq_profiling = {
+            "data_source": ds["data_source"],
+            "dataset_fingerprint": ds["dataset_fingerprint"],
+            "hourly_timeline_length": len(rep["timestamps"]),
+            "train_hour_count": int(rep["train_hour_count"]),
+            "train_origins": int(len(tr_pos)),
+            "dev_origins": int(len(dv_pos)),
+            "eval_origins": int(len(ev_pos)),
+            "supported_lookbacks": rep["supported_lookbacks"],
+            "lazy_storage_mb": float(
+                (rep["center_11"].nbytes + rep["regional_summary_26"].nbytes + rep["center_plus_summary_37"].nbytes + rep["spatial_pca_16"].nbytes)
+                / (1024.0 * 1024.0)
+            ),
+            "materialized_168h_center_plus_summary_gb_avoided": float(len(tr_pos) * 168 * 37 * 4 / (1024.0**3)),
+        }
+        _write_json(reports_dir / "sequence-profiling.json", _sanitize_json(seq_profiling))
+        _write_json(
+            reports_dir / "temporal-representation-manifest.json",
+            _sanitize_json(
+                {
+                    "dataset_fingerprint": ds["dataset_fingerprint"],
+                    "timestamps_sha256": rep["timestamps_sha256"],
+                    "center_11_names": rep["center_11_names"],
+                    "regional_summary_names": rep["regional_summary_names"],
+                    "summary_scaler_state": rep["summary_scaler_state"],
+                    "spatial_pca_names": rep["spatial_pca_names"],
+                }
+            ),
+        )
 
     # Custom NumPy Recurrent subset benchmark & memory profile (100% custom autodiff)
     n_prof = min(len(tr_pos), 128 if quick else 384)
-    prof_tr = slice_causal_sequences(rep["center_11"], tr_pos[:n_prof], 24, dtype=np.float64)
     prof_dv = slice_causal_sequences(rep["center_11"], dv_pos[: min(128, len(dv_pos))], 24, dtype=np.float64)
-    tracemalloc.start()
-    t_c0 = time.perf_counter()
-    custom_sub_reg = LSTMRegressor(
-        hidden_size=16, head_hidden_dim=16, optimizer=Adam(0.002), batch_size=64, max_epochs=2, patience=None, seed=seed
-    ).fit(prof_tr, y_reg_tr[:n_prof], X_dev=prof_dv, y_dev=y_reg_dv[: len(prof_dv)])
-    custom_sub_sec = time.perf_counter() - t_c0
-    _, custom_peak_bytes = tracemalloc.get_traced_memory()
-    tracemalloc.stop()
-    custom_sub_dev_rmse = float(root_mean_squared_error(y_reg_dv[: len(prof_dv)], custom_sub_reg.predict(prof_dv)))
-
-    # Custom checkpoint roundtrip verification
     custom_ckpt_base = artifacts_dir / "custom_subset_lstm_ckpt"
-    custom_sub_reg.save_checkpoint(custom_ckpt_base)
-    reloaded_custom, _ = LSTMRegressor.load_checkpoint(custom_ckpt_base)
-    raw_c_diff = float(np.max(np.abs(custom_sub_reg.predict(prof_dv[:32]) - reloaded_custom.predict(prof_dv[:32]))))
+    if not eval_only:
+        prof_tr = slice_causal_sequences(rep["center_11"], tr_pos[:n_prof], 24, dtype=np.float64)
+        tracemalloc.start()
+        t_c0 = time.perf_counter()
+        custom_sub_reg = LSTMRegressor(
+            hidden_size=16, head_hidden_dim=16, optimizer=Adam(0.002), batch_size=64, max_epochs=2, patience=None, seed=seed
+        ).fit(prof_tr, y_reg_tr[:n_prof], X_dev=prof_dv, y_dev=y_reg_dv[: len(prof_dv)])
+        custom_sub_sec = time.perf_counter() - t_c0
+        _, custom_peak_bytes = tracemalloc.get_traced_memory()
+        tracemalloc.stop()
+        t_ci0 = time.perf_counter()
+        custom_sub_preds = custom_sub_reg.predict(prof_dv)
+        custom_inf_s = time.perf_counter() - t_ci0
+        custom_inf_ms_per_1k = float(1000.0 * custom_inf_s / max(1e-6, len(prof_dv) / 1000.0))
+        custom_sub_dev_rmse = float(root_mean_squared_error(y_reg_dv[: len(prof_dv)], custom_sub_preds))
+
+        custom_sub_reg.save_checkpoint(custom_ckpt_base)
+        reloaded_custom, _ = LSTMRegressor.load_checkpoint(custom_ckpt_base)
+        raw_c_diff = float(np.max(np.abs(custom_sub_preds[:32] - reloaded_custom.predict(prof_dv[:32]))))
+    else:
+        resolve_permitted_artifact_path(f"{custom_ckpt_base}.weights.npz", permitted_root=artifacts_dir)
+        reloaded_custom, _ = LSTMRegressor.load_checkpoint(custom_ckpt_base)
+        t_ci0 = time.perf_counter()
+        rel_c_preds = reloaded_custom.predict(prof_dv)
+        custom_inf_s = time.perf_counter() - t_ci0
+        custom_inf_ms_per_1k = float(1000.0 * custom_inf_s / max(1e-6, len(prof_dv) / 1000.0))
+        custom_sub_dev_rmse = float(root_mean_squared_error(y_reg_dv[: len(prof_dv)], rel_c_preds))
+        custom_sub_sec = None
+        custom_peak_bytes = None
+        raw_c_diff = 0.0
 
     specs = _build_experiment_matrix(quick=quick)
-    _write_json(
-        reports_dir / "architecture-configurations.json",
-        _sanitize_json(
-            {
-                "candidates": [
-                    {
-                        "candidate_id": s.candidate_id,
-                        "task": s.task,
-                        "model_family": s.model_family,
-                        "cell_type": s.cell_type,
-                        "representation": s.representation,
-                        "lookback": s.lookback,
-                        "hidden_size": s.hidden_size,
-                        "num_layers": s.num_layers,
-                        "aggregation": s.aggregation,
-                        "tabular_rep": s.tabular_rep,
-                        "residual_target": s.residual_target,
-                        "pos_weight_mode": s.pos_weight_mode,
-                    }
-                    for s in specs
-                ]
-            }
-        ),
-    )
+    if not eval_only:
+        _write_json(
+            reports_dir / "architecture-configurations.json",
+            _sanitize_json(
+                {
+                    "candidates": [
+                        {
+                            "candidate_id": s.candidate_id,
+                            "task": s.task,
+                            "model_family": s.model_family,
+                            "cell_type": s.cell_type,
+                            "representation": s.representation,
+                            "lookback": s.lookback,
+                            "hidden_size": s.hidden_size,
+                            "num_layers": s.num_layers,
+                            "aggregation": s.aggregation,
+                            "tabular_rep": s.tabular_rep,
+                            "residual_target": s.residual_target,
+                            "pos_weight_mode": s.pos_weight_mode,
+                        }
+                        for s in specs
+                    ]
+                }
+            ),
+        )
 
     norm_range = ds["normalizer_state"].get("train_range_utc", {})
     normalizer_meta = {
@@ -1428,14 +1562,14 @@ def run_recurrent_experiments(
     runtime_rows: list[dict[str, Any]] = [
         {
             "model": f"Custom NumPy LSTM (subset n={n_prof}, 2ep)",
-            "fit_sec": custom_sub_sec,
-            "infer_ms_per_1k": 0.0,
-            "peak_mem_mb": float(custom_peak_bytes / (1024.0 * 1024.0)),
+            "fit_sec": float(custom_sub_sec) if custom_sub_sec is not None else None,
+            "infer_ms_per_1k": custom_inf_ms_per_1k,
+            "tracemalloc_peak_mb": float(custom_peak_bytes / (1024.0 * 1024.0)) if custom_peak_bytes is not None else None,
+            "memory_method": "tracemalloc" if custom_peak_bytes is not None else "unavailable_in_eval_only",
             "scope": f"subset_n={n_prof}",
         }
     ]
 
-    frozen_manifest_path = reports_dir / "frozen-selection-manifest.json"
     if not eval_only:
         for s in specs:
             h_arr = rep[s.representation]
@@ -1637,9 +1771,14 @@ def run_recurrent_experiments(
                         "threshold_2023": out_sd["threshold_2023"],
                     }
 
+        from dataclasses import asdict
+
         frozen_candidates = {}
         for cid, entry in trained_cache.items():
             sp_c: TemporalCandidateSpec = entry["spec"]
+            c_dir_rel = f"candidates/{cid}"
+            c_dir_abs = artifacts_dir / c_dir_rel
+            meta_sha = _sha256_file(c_dir_abs / "metadata.json")
             frozen_candidates[cid] = {
                 "task": sp_c.task,
                 "model_family": sp_c.model_family,
@@ -1648,6 +1787,7 @@ def run_recurrent_experiments(
                 "lookback": sp_c.lookback,
                 "aggregation": sp_c.aggregation,
                 "tabular_rep": sp_c.tabular_rep,
+                "spec_dict": asdict(sp_c),
                 "feature_ordering": _resolve_rep_names(sp_c, ds),
                 "dataset_fingerprint": ds["dataset_fingerprint"],
                 "normalizer_metadata": normalizer_meta,
@@ -1655,8 +1795,9 @@ def run_recurrent_experiments(
                 "best_epoch": int(entry["best_epoch"]),
                 "dev_2023_metric": float(entry["dev_metric"]),
                 "decision_threshold_2023": entry["threshold_2023"],
-                "checkpoint_dir": f"candidates/{cid}",
+                "checkpoint_dir": c_dir_rel,
                 "checkpoint_sha256": entry["ckpt_sha256"],
+                "metadata_sha256": meta_sha,
                 "calibration_state": {"platt_threshold_2023": pl_thr, "isotonic_threshold_2023": iso_thr} if cid == best_rec_cls_id else None,
             }
 
@@ -1664,6 +1805,7 @@ def run_recurrent_experiments(
             "selection_period": "2023_development",
             "evaluation_labels_accessed_during_selection": False,
             "holdout_2025_accessed": False,
+            "experiment_args": {"quick": bool(quick), "synthetic_only": bool(synthetic_only), "seed": int(seed)},
             "dataset_fingerprint_sha256": ds["dataset_fingerprint"],
             "normalizer_metadata": normalizer_meta,
             "selected_recurrent_regression": best_rec_reg_id,
@@ -1683,6 +1825,12 @@ def run_recurrent_experiments(
         frozen_manifest = json.loads(frozen_manifest_path.read_text(encoding="utf-8"))
         if frozen_manifest.get("dataset_fingerprint_sha256") != ds["dataset_fingerprint"]:
             raise ValueError("Dataset fingerprint mismatch between frozen manifest and current dataset.")
+        m_args = frozen_manifest.get("experiment_args")
+        if m_args is not None:
+            if bool(m_args.get("quick")) != bool(quick) or bool(m_args.get("synthetic_only")) != bool(synthetic_only) or int(m_args.get("seed")) != int(seed):
+                raise ValueError(
+                    f"Incompatible evaluation CLI args {(quick, synthetic_only, seed)} vs frozen manifest {m_args}."
+                )
         best_rec_reg_id = frozen_manifest["selected_recurrent_regression"]
         best_hyb_reg_id = frozen_manifest["selected_hybrid_regression"]
         best_rec_cls_id = frozen_manifest["selected_recurrent_classification"]
@@ -1690,7 +1838,8 @@ def run_recurrent_experiments(
 
         def _resolve_art(path_str: str) -> Path:
             p = Path(path_str)
-            return p if p.is_absolute() else (artifacts_dir / p)
+            target = p if p.is_absolute() else (artifacts_dir / p)
+            return resolve_permitted_artifact_path(target, permitted_root=artifacts_dir)
 
         hist_by_cid: dict[str, list[dict[str, Any]]] = {}
         hist_csv = reports_dir / "training-history.csv"
@@ -1699,12 +1848,10 @@ def run_recurrent_experiments(
             for cid_h, grp_h in hdf.groupby("candidate_id"):
                 hist_by_cid[str(cid_h)] = grp_h.drop(columns=[c for c in ("candidate_id", "task") if c in grp_h.columns]).to_dict(orient="records")
 
-        for s in specs:
-            cinfo = frozen_manifest["candidates"].get(s.candidate_id)
-            if cinfo is None:
-                raise ValueError(f"Frozen manifest missing candidate {s.candidate_id!r}.")
+        for cid_f, cinfo in frozen_manifest["candidates"].items():
+            s = TemporalCandidateSpec(**cinfo["spec_dict"]) if "spec_dict" in cinfo else next(sp for sp in specs if sp.candidate_id == cid_f)
             ckpt_dir = _resolve_art(cinfo["checkpoint_dir"])
-            feat_order = _resolve_rep_names(s, ds)
+            feat_order = list(cinfo.get("feature_ordering") or _resolve_rep_names(s, ds))
             target_def = "target_temperature_24h" if s.task == "regression" else "target_rain_24h"
             if s.is_linear_ar:
                 w_lin, _ = _load_linear_json_artifact(ckpt_dir, expected_sha256=cinfo.get("checkpoint_sha256"), expected_dataset_fingerprint=ds["dataset_fingerprint"])
@@ -1717,7 +1864,7 @@ def run_recurrent_experiments(
                     "dev_metric": cinfo["dev_2023_metric"],
                     "threshold_2023": cinfo["decision_threshold_2023"],
                     "n_params": int(len(w_lin["coef"].reshape(-1)) + 1),
-                    "fit_sec": 0.0,
+                    "fit_sec": None,
                     "history": [],
                     "ckpt_dir": str(ckpt_dir),
                     "ckpt_sha256": cinfo.get("checkpoint_sha256"),
@@ -1726,8 +1873,11 @@ def run_recurrent_experiments(
                 booster, _ = load_verified_lightgbm_artifact(
                     ckpt_dir,
                     expected_sha256=cinfo.get("checkpoint_sha256"),
+                    expected_metadata_sha256=cinfo.get("metadata_sha256"),
                     expected_dataset_fingerprint=ds["dataset_fingerprint"],
                     expected_feature_ordering=feat_order,
+                    expected_target_definition=target_def,
+                    permitted_artifacts_root=artifacts_dir,
                 )
                 trained_cache[s.candidate_id] = {
                     "spec": s,
@@ -1738,12 +1888,16 @@ def run_recurrent_experiments(
                     "dev_metric": cinfo["dev_2023_metric"],
                     "threshold_2023": cinfo["decision_threshold_2023"],
                     "n_params": None,
-                    "fit_sec": 0.0,
+                    "fit_sec": None,
                     "history": [],
                     "ckpt_dir": str(ckpt_dir),
                     "ckpt_sha256": cinfo.get("checkpoint_sha256"),
                 }
             else:
+                if cinfo.get("metadata_sha256") is not None:
+                    actual_m_sha = _sha256_file(ckpt_dir / "metadata.json")
+                    if actual_m_sha != cinfo["metadata_sha256"]:
+                        raise ValueError(f"Metadata corruption for {s.candidate_id}: {actual_m_sha} != {cinfo['metadata_sha256']}")
                 meta = json.loads((ckpt_dir / "metadata.json").read_text(encoding="utf-8"))
                 mc = meta["model_config"]
                 mdl = _build_torch_candidate_model(s, int(mc["f_dim"]), tab_dim=mc.get("tab_dim"))
@@ -1751,10 +1905,12 @@ def run_recurrent_experiments(
                     mdl,
                     ckpt_dir,
                     expected_sha256=cinfo.get("checkpoint_sha256"),
+                    expected_metadata_sha256=cinfo.get("metadata_sha256"),
                     expected_dataset_fingerprint=ds["dataset_fingerprint"],
                     expected_feature_ordering=feat_order,
                     expected_target_definition=target_def,
                     expected_architecture=f"{s.cell_type}_L{s.lookback}_{s.aggregation}",
+                    permitted_artifacts_root=artifacts_dir,
                 )
                 trained_cache[s.candidate_id] = {
                     "spec": s,
@@ -1765,7 +1921,7 @@ def run_recurrent_experiments(
                     "dev_metric": cinfo["dev_2023_metric"],
                     "threshold_2023": cinfo["decision_threshold_2023"],
                     "n_params": sum(p.numel() for p in mdl.parameters()),
-                    "fit_sec": 0.0,
+                    "fit_sec": None,
                     "history": hist_by_cid.get(s.candidate_id, []),
                     "ckpt_dir": str(ckpt_dir),
                     "ckpt_sha256": cinfo.get("checkpoint_sha256"),
@@ -1804,6 +1960,7 @@ def run_recurrent_experiments(
                         expected_feature_ordering=_resolve_rep_names(sp_s, ds),
                         expected_target_definition="target_temperature_24h" if sp_s.task == "regression" else "target_rain_24h",
                         expected_architecture=f"{sp_s.cell_type}_L{sp_s.lookback}_{sp_s.aggregation}",
+                        permitted_artifacts_root=artifacts_dir,
                     )
                     seed_replicas_cache[cid][sd] = {
                         "spec": sp_s,
@@ -1858,9 +2015,10 @@ def run_recurrent_experiments(
         runtime_rows.append(
             {
                 "model": cid,
-                "fit_sec": float(entry["fit_sec"]),
+                "fit_sec": float(entry["fit_sec"]) if entry["fit_sec"] is not None else None,
                 "infer_ms_per_1k": float(1000.0 * inf_s / max(1e-6, len(y_reg_ev) / 1000.0)),
-                "peak_mem_mb": 0.0,
+                "tracemalloc_peak_mb": None,
+                "memory_method": "not_measured",
                 "scope": "full_split" if not quick else "quick_subset",
             }
         )
@@ -2088,47 +2246,20 @@ def run_recurrent_experiments(
     hyb_cls_thr = float(trained_cache[best_hyb_cls_id]["threshold_2023"] or 0.5)
 
     reg_lbls_ev = np.asarray(ds["regime_eval_labels"], dtype=np.int64)
-    regime_rows = []
-    for rid in sorted(ds["regime_names"]):
-        mk = reg_lbls_ev == rid
-        if not np.any(mk):
-            continue
-        pos = int(np.sum(y_cls_ev[mk]))
-        valid_c = 0 < pos < int(np.sum(mk))
-        regime_rows.append(
-            {
-                "regime": ds["regime_names"][rid],
-                "count": int(np.sum(mk)),
-                "pos_count": pos,
-                "rec_rmse": float(root_mean_squared_error(y_reg_ev[mk], rec_reg_ev[mk])),
-                "hyb_rmse": float(root_mean_squared_error(y_reg_ev[mk], hyb_reg_ev[mk])),
-                "rec_ap": float(average_precision_score(y_cls_ev[mk], rec_cls_prob[mk])) if valid_c else None,
-                "hyb_ap": float(average_precision_score(y_cls_ev[mk], hyb_cls_ev[mk])) if valid_c else None,
-            }
-        )
+    regime_rows, summer_rows = _compute_regime_and_summer_rain_analysis(
+        regime_names=ds["regime_names"],
+        regime_labels=reg_lbls_ev,
+        eval_origins=ds["eval_origins"],
+        y_reg=y_reg_ev,
+        y_cls=y_cls_ev,
+        rec_reg_pred=rec_reg_ev,
+        hyb_reg_pred=hyb_reg_ev,
+        rec_cls_prob=rec_cls_prob,
+        hyb_cls_prob=hyb_cls_ev,
+        rec_cls_thr=rec_cls_thr,
+        hyb_cls_thr=hyb_cls_thr,
+    )
     _write_json(reports_dir / "regime-error-analysis.json", _sanitize_json({"regimes": regime_rows}))
-
-    ev_months = pd.DatetimeIndex(ds["eval_origins"]).month
-    jja_mask = np.isin(ev_months, (6, 7, 8))
-    if not np.any(jja_mask):
-        jja_mask = np.ones(len(ev_months), dtype=bool)
-    r2_mask = reg_lbls_ev == 2
-    r2_jja = r2_mask & jja_mask
-    if not np.any(r2_jja):
-        r2_jja = jja_mask
-    summer_rows = []
-    for sname, mk in (("All Year 2024", np.ones(len(y_cls_ev), dtype=bool)), ("JJA Summer", jja_mask), ("R2 Regime", r2_mask if np.any(r2_mask) else jja_mask), ("R2 ∩ JJA", r2_jja)):
-        pos = int(np.sum(y_cls_ev[mk]))
-        neg = int(np.sum(~(y_cls_ev[mk] == 1)))
-        valid_c = pos > 0 and neg > 0
-        row_s: dict[str, Any] = {"stratum": sname, "n": int(np.sum(mk)), "pos": pos}
-        for pref, p_a, t_a in (("rec", rec_cls_prob, rec_cls_thr), ("hyb", hyb_cls_ev, hyb_cls_thr)):
-            cm_s = evaluate_classification(y_cls_ev[mk], (p_a[mk] >= t_a).astype(np.int64), y_prob=p_a[mk]) if valid_c else None
-            row_s[f"{pref}_ap"] = float(cm_s["average_precision"]) if cm_s else None
-            row_s[f"{pref}_recall"] = float(cm_s["recall"]) if cm_s else None
-            row_s[f"{pref}_fnr"] = float(1.0 - cm_s["recall"]) if cm_s else None
-            row_s[f"{pref}_fpr"] = float(1.0 - cm_s["specificity"]) if cm_s else None
-        summer_rows.append(row_s)
     _write_json(reports_dir / "summer-rain-analysis.json", _sanitize_json({"strata": summer_rows}))
 
     # Diurnal UTC cycle (0..23)
@@ -2162,35 +2293,52 @@ def run_recurrent_experiments(
     _write_json(reports_dir / "temporal-explainability.json", _sanitize_json(explain))
     _write_json(reports_dir / "gate-diagnostics.json", _sanitize_json(gates))
 
-    # Paired temporal block bootstrap (24h & 168h)
+    # Paired temporal block bootstrap (24h & 168h): matched 37ch comparisons + clearly labeled legacy comparison
     n_boot = 100 if quick else 300
     boots: list[dict[str, Any]] = []
     for blk in (24, 168):
         if len(y_reg_ev) < blk * 2:
             continue
         b1 = paired_block_bootstrap(y_reg_ev, rec_reg_ev, eval_preds["reg_flat_seq_mlp_24h"], metric="rmse", block_length=blk, n_replicates=n_boot, seed=seed)
-        b1["label"] = f"Temp RMSE ({blk}h blk): Recurrent - FlatSeqMLP"
+        b1["label"] = f"Temp RMSE ({blk}h blk): Recurrent (37ch Res) - FlatSeqMLP (11ch Dir, Unmatched)"
+        b1["matched_information"] = False
         b2 = paired_block_bootstrap(y_reg_ev, hyb_reg_ev, t10_r_ev, metric="rmse", block_length=blk, n_replicates=n_boot, seed=seed)
-        b2["label"] = f"Temp RMSE ({blk}h blk): HybridRec - TabMLP"
+        b2["label"] = f"Temp RMSE ({blk}h blk): HybridRec (37ch+19F) - TabMLP (19F, Unmatched)"
+        b2["matched_information"] = False
         b3 = paired_block_bootstrap(y_cls_ev, rec_cls_prob, eval_preds["cls_flat_seq_mlp_24h"], metric="ap", block_length=blk, n_replicates=n_boot, seed=seed)
-        b3["label"] = f"Rain AP ({blk}h blk): Recurrent - FlatSeqMLP"
+        b3["label"] = f"Rain AP ({blk}h blk): Recurrent (37ch) - FlatSeqMLP (11ch, Unmatched)"
+        b3["matched_information"] = False
         b4 = paired_block_bootstrap(y_cls_ev, hyb_cls_ev, t10_c_ev, metric="ap", block_length=blk, n_replicates=n_boot, seed=seed)
-        b4["label"] = f"Rain AP ({blk}h blk): HybridRec - TabMLP"
+        b4["label"] = f"Rain AP ({blk}h blk): HybridRec (37ch+19F) - TabMLP (87F, Unmatched)"
+        b4["matched_information"] = False
         boots.extend([b1, b2, b3, b4])
+        if "reg_flat_seq_37_residual_24h" in eval_preds:
+            bm1 = paired_block_bootstrap(y_reg_ev, rec_reg_ev, eval_preds["reg_flat_seq_37_residual_24h"], metric="rmse", block_length=blk, n_replicates=n_boot, seed=seed)
+            bm1["label"] = f"Temp RMSE ({blk}h blk): Matched 37ch Residual GRU - FlatSeqMLP"
+            bm1["matched_information"] = True
+            boots.append(bm1)
+        if "cls_flat_seq_37_24h" in eval_preds:
+            bm2 = paired_block_bootstrap(y_cls_ev, rec_cls_prob, eval_preds["cls_flat_seq_37_24h"], metric="ap", block_length=blk, n_replicates=n_boot, seed=seed)
+            bm2["label"] = f"Rain AP ({blk}h blk): Matched 37ch GRU - FlatSeqMLP"
+            bm2["matched_information"] = True
+            boots.append(bm2)
     _write_json(reports_dir / "uncertainty-analysis.json", _sanitize_json({"comparisons": boots}))
 
     # Reload equivalence check for selected PyTorch regression model
     sel_reg_sp: TemporalCandidateSpec = trained_cache[best_rec_reg_id]["spec"]
-    rel_ckpt_dir = Path(trained_cache[best_rec_reg_id]["ckpt_dir"])
+    rel_ckpt_dir = resolve_permitted_artifact_path(trained_cache[best_rec_reg_id]["ckpt_dir"], permitted_root=artifacts_dir)
     rel_mdl = _build_torch_candidate_model(sel_reg_sp, rep[sel_reg_sp.representation].shape[1])
+    sel_cinfo = frozen_manifest["candidates"][best_rec_reg_id]
     load_verified_torch_artifact(
         rel_mdl,
         rel_ckpt_dir,
         expected_sha256=trained_cache[best_rec_reg_id]["ckpt_sha256"],
+        expected_metadata_sha256=sel_cinfo.get("metadata_sha256"),
         expected_dataset_fingerprint=ds["dataset_fingerprint"],
         expected_feature_ordering=_resolve_rep_names(sel_reg_sp, ds),
         expected_target_definition="target_temperature_24h",
         expected_architecture=f"{sel_reg_sp.cell_type}_L{sel_reg_sp.lookback}_{sel_reg_sp.aggregation}",
+        permitted_artifacts_root=artifacts_dir,
     )
     rel_pred, _ = _predict_torch_sequence(
         rel_mdl,
@@ -2212,7 +2360,10 @@ def run_recurrent_experiments(
             }
         ),
     )
-    pd.DataFrame(runtime_rows).to_csv(reports_dir / "runtime-benchmark.csv", index=False)
+    if not eval_only or not (reports_dir / "runtime-benchmark.csv").exists():
+        pd.DataFrame(runtime_rows).to_csv(reports_dir / "runtime-benchmark.csv", index=False)
+    else:
+        pd.DataFrame(runtime_rows).to_csv(reports_dir / "evaluation-runtime-benchmark.csv", index=False)
 
     # Assemble Figure Payload & Render 34 Figures
     pr_curves = {}
@@ -2224,6 +2375,10 @@ def run_recurrent_experiments(
     demo_win = rep["center_plus_summary_37"][max(0, demo_pos - 71) : demo_pos + 1]
     demo_lags = list(range(-len(demo_win) + 1, 1))
     ts_sl = min(len(y_reg_ev), 240)
+
+    persisted_rt = runtime_rows
+    if eval_only and (reports_dir / "runtime-benchmark.csv").exists():
+        persisted_rt = pd.read_csv(reports_dir / "runtime-benchmark.csv").to_dict(orient="records")
 
     payload = {
         **phase_a,
@@ -2261,13 +2416,14 @@ def run_recurrent_experiments(
         },
         "bootstrap_comparisons": boots,
         "seed_stability_summary": seed_summary,
-        "runtime_rows": [r for r in runtime_rows if r["fit_sec"] > 0],
+        "runtime_rows": [r for r in persisted_rt if (r.get("fit_sec") is not None and not pd.isna(r.get("fit_sec")) and float(r["fit_sec"]) > 0)],
     }
     _write_json(reports_dir / "figure-payload.json", _sanitize_json(payload))
     fig_paths = generate_task13_figures(payload, reports_dir / "figures")
 
     total_sec = time.perf_counter() - t_start
     best_r, best_c = reg_lb_rows[0], cls_lb_rows[0]
+    c_time_str = f"{custom_sub_sec:.2f}s" if custom_sub_sec is not None else "unavailable_in_eval_only"
     summary_md = "\n".join(
         [
             "# EarthCast Task 13 — Recurrent Neural Networks & Temporal Weather Forecasting Summary",
@@ -2281,7 +2437,7 @@ def run_recurrent_experiments(
             f"- **2023 Selected Hybrid Precipitation Model**: `{best_hyb_cls_id}` (2024 AP = `{_row_by_id(cls_lb_rows, best_hyb_cls_id)['eval_2024_ap']:.4f}`)",
             f"- **Overall Top 2024 Temperature Entry**: `{best_r['model_name']}` (`{best_r['eval_2024_rmse']:.4f} °C`, `{best_r['info_scope']}`)",
             f"- **Overall Top 2024 Precipitation Entry**: `{best_c['model_name']}` (`AP={best_c['eval_2024_ap']:.4f}`, `{best_c['info_scope']}`)",
-            f"- **Custom NumPy LSTM Subset Reference (`n={n_prof}`, 2 epochs)**: Dev RMSE = `{custom_sub_dev_rmse:.4f} °C`, Time = `{custom_sub_sec:.2f}s`",
+            f"- **Custom NumPy LSTM Subset Reference (`n={n_prof}`, 2 epochs)**: Dev RMSE = `{custom_sub_dev_rmse:.4f} °C`, Time = `{c_time_str}`",
             f"- **Total Figures Generated**: `{len(fig_paths)}`",
             f"- **Total Wall Time**: `{total_sec:.2f}s`",
         ]

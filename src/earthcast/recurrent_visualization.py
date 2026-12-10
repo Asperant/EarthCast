@@ -574,8 +574,8 @@ def _plot_fig_29_30_31_32_33_34(payload: dict[str, Any], fig_dir: Path) -> list[
     names = [r["regime"] for r in reg_rows]
     x = np.arange(len(names))
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10.5, 4.1))
-    ax1.bar(x - 0.18, [r["rec_rmse"] for r in reg_rows], width=0.35, label="Recurrent", color="#2b6cb0")
-    ax1.bar(x + 0.18, [r["hyb_rmse"] for r in reg_rows], width=0.35, label="Hybrid", color="#dd6b20")
+    ax1.bar(x - 0.18, [r["rec_rmse"] or 0.0 for r in reg_rows], width=0.35, label="Recurrent", color="#2b6cb0")
+    ax1.bar(x + 0.18, [r["hyb_rmse"] or 0.0 for r in reg_rows], width=0.35, label="Hybrid", color="#dd6b20")
     ax1.set_xticks(x)
     ax1.set_xticklabels(names, rotation=18, ha="right", fontsize=8.5)
     ax1.set_ylabel("RMSE (°C)")

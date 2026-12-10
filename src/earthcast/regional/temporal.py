@@ -269,6 +269,17 @@ class TrainHourlySpatialPCA:
         full_proj = (flat - self.mean_) @ self.components_
         return ((full_proj - self.out_mean_) / self.out_std_).astype(np.float32)
 
+    def state_fingerprint(self) -> str:
+        """Deterministic SHA-256 fingerprint of fitted PCA mean, eigenvectors, and output scales."""
+        if self.mean_ is None or self.components_ is None or self.out_mean_ is None or self.out_std_ is None:
+            raise RuntimeError("TrainHourlySpatialPCA must be fitted before computing state_fingerprint.")
+        h = hashlib.sha256()
+        for arr in (self.mean_, self.components_, self.out_mean_, self.out_std_):
+            c = np.ascontiguousarray(arr, dtype="<f8")
+            h.update(str(c.shape).encode("utf-8"))
+            h.update(c.tobytes())
+        return h.hexdigest()
+
     @property
     def feature_names(self) -> tuple[str, ...]:
         return tuple(f"spatial_3x3_pca_{i:02d}" for i in range(self.n_components))
@@ -440,10 +451,24 @@ def build_regional_temporal_representations(
     pca_proj = TrainHourlySpatialPCA(n_components=16)
     spatial_pca_16 = pca_proj.fit_transform_hourly(std_full[:, :, c_sl_y, c_sl_x], train_hour_mask)
 
+    chan_norm_dict = channel_normalizer.to_dict()
+    chan_norm_fp = _sha256_bytes(json.dumps(chan_norm_dict, sort_keys=True, allow_nan=False).encode("utf-8"))
+    summary_def_fp = _sha256_bytes(
+        json.dumps(
+            {"features": list(REGIONAL_SUMMARY_FEATURES), "wet_threshold_mm": 0.1},
+            sort_keys=True,
+            allow_nan=False,
+        ).encode("utf-8")
+    )
+    pca_fp = pca_proj.state_fingerprint()
+
     return {
         "timestamps": ts_idx,
         "timestamps_sha256": _timestamps_sha256(ts_idx),
         "dataset_fingerprint": str(dataset_fingerprint),
+        "channel_normalizer_fingerprint": chan_norm_fp,
+        "summary_definition_fingerprint": summary_def_fp,
+        "pca_state_fingerprint": pca_fp,
         "train_hour_count": int(np.sum(train_hour_mask)),
         "supported_lookbacks": list(SUPPORTED_LOOKBACK_HOURS),
         "center_11": center_11,
@@ -458,35 +483,86 @@ def build_regional_temporal_representations(
     }
 
 
+def _sha256_file_stream(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as f:
+        while True:
+            chunk = f.read(1 << 20)
+            if not chunk:
+                break
+            h.update(chunk)
+    return h.hexdigest()
+
+
 def save_temporal_feature_cache(cache_dir: Path, payload: dict[str, Any]) -> Path:
-    """Persist per-hour sequence feature tables with dataset & transformation provenance."""
+    """Atomically persist per-hour sequence feature tables with full NPZ & metadata SHA-256 verification."""
+    import os
+
     cache_dir.mkdir(parents=True, exist_ok=True)
     npz_path = cache_dir / "hourly_temporal_features.npz"
     meta_path = cache_dir / "metadata.json"
-    np.savez(
-        npz_path,
-        center_11=payload["center_11"],
-        regional_summary_26=payload["regional_summary_26"],
-        center_plus_summary_37=payload["center_plus_summary_37"],
-        spatial_pca_16=payload["spatial_pca_16"],
-        timestamps_ns=payload["timestamps"].asi8,
+    meta_sha_path = cache_dir / "metadata.sha256"
+
+    tmp_npz = cache_dir / f".hourly_temporal_features.{os.getpid()}.tmp.npz"
+    tmp_meta = cache_dir / f".metadata.{os.getpid()}.tmp.json"
+    tmp_meta_sha = cache_dir / f".metadata.{os.getpid()}.tmp.sha256"
+
+    arrays = {
+        "center_11": np.ascontiguousarray(payload["center_11"], dtype=np.float32),
+        "regional_summary_26": np.ascontiguousarray(payload["regional_summary_26"], dtype=np.float32),
+        "center_plus_summary_37": np.ascontiguousarray(payload["center_plus_summary_37"], dtype=np.float32),
+        "spatial_pca_16": np.ascontiguousarray(payload["spatial_pca_16"], dtype=np.float32),
+        "timestamps_ns": np.ascontiguousarray(payload["timestamps"].asi8, dtype=np.int64),
+    }
+    for name, arr in arrays.items():
+        if not np.isfinite(arr).all():
+            raise ValueError(f"Non-finite values detected in '{name}' before caching.")
+
+    with tmp_npz.open("wb") as f:
+        np.savez(f, **arrays)
+        f.flush()
+        os.fsync(f.fileno())
+    npz_sha = _sha256_file_stream(tmp_npz)
+
+    chan_norm_fp = payload.get("channel_normalizer_fingerprint")
+    if not chan_norm_fp:
+        chan_norm_fp = _sha256_bytes(
+            json.dumps(payload["summary_scaler_state"], sort_keys=True, allow_nan=False).encode("utf-8")
+        )
+    summary_def_fp = payload.get("summary_definition_fingerprint") or _sha256_bytes(
+        json.dumps({"features": list(REGIONAL_SUMMARY_FEATURES), "wet_threshold_mm": 0.1}, sort_keys=True).encode("utf-8")
     )
+
     meta = {
+        "cache_version": "temporal_cache_v2",
         "source_dataset_fingerprint": payload["dataset_fingerprint"],
         "timestamps_sha256": payload["timestamps_sha256"],
         "timestamp_start": str(payload["timestamps"][0]),
         "timestamp_end": str(payload["timestamps"][-1]),
         "train_hour_count": int(payload["train_hour_count"]),
+        "npz_sha256": npz_sha,
+        "channel_normalizer_fingerprint": chan_norm_fp,
+        "summary_definition_fingerprint": summary_def_fp,
+        "pca_state_fingerprint": payload.get("pca_state_fingerprint"),
+        "array_shapes": {k: [int(d) for d in v.shape] for k, v in arrays.items()},
+        "array_dtypes": {k: str(v.dtype) for k, v in arrays.items()},
         "feature_ordering": {
-            "center_11": payload["center_11_names"],
-            "regional_summary_26": payload["regional_summary_names"],
-            "center_plus_summary_37": payload["center_plus_summary_names"],
-            "spatial_pca_16": payload["spatial_pca_names"],
+            "center_11": list(payload["center_11_names"]),
+            "regional_summary_26": list(payload["regional_summary_names"]),
+            "center_plus_summary_37": list(payload["center_plus_summary_names"]),
+            "spatial_pca_16": list(payload["spatial_pca_names"]),
         },
         "normalization_identity": payload["summary_scaler_state"],
-        "supported_lookbacks": payload["supported_lookbacks"],
+        "supported_lookbacks": list(payload["supported_lookbacks"]),
     }
-    meta_path.write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
+    meta_bytes = (json.dumps(meta, indent=2, sort_keys=True, allow_nan=False) + "\n").encode("utf-8")
+    tmp_meta.write_bytes(meta_bytes)
+    meta_sha = _sha256_bytes(meta_bytes)
+    tmp_meta_sha.write_text(meta_sha + "\n", encoding="utf-8")
+
+    os.replace(tmp_npz, npz_path)
+    os.replace(tmp_meta, meta_path)
+    os.replace(tmp_meta_sha, meta_sha_path)
     return npz_path
 
 
@@ -495,36 +571,94 @@ def load_temporal_feature_cache(
     *,
     expected_dataset_fingerprint: str | None = None,
     expected_timestamps_sha256: str | None = None,
+    expected_normalizer_fingerprint: str | None = None,
+    expected_summary_definition_fingerprint: str | None = None,
+    expected_pca_fingerprint: str | None = None,
+    expected_feature_ordering: dict[str, Sequence[str]] | None = None,
 ) -> dict[str, Any]:
-    """Load and verify cached per-hour temporal tables against dataset & timestamp fingerprints."""
+    """Load and fail-closed verify cached per-hour temporal tables (NPZ/metadata SHA-256, dtypes, shapes, finiteness)."""
     meta_path = cache_dir / "metadata.json"
     npz_path = cache_dir / "hourly_temporal_features.npz"
-    if not meta_path.exists() or not npz_path.exists():
-        raise FileNotFoundError(f"Temporal cache missing at {cache_dir}")
+    meta_sha_path = cache_dir / "metadata.sha256"
+    if not meta_path.exists() or not npz_path.exists() or not meta_sha_path.exists():
+        raise FileNotFoundError(f"Incomplete temporal cache at {cache_dir} (requires npz, metadata.json, metadata.sha256)")
+
+    expected_meta_sha = meta_sha_path.read_text(encoding="utf-8").strip()
+    actual_meta_sha = _sha256_file_stream(meta_path)
+    if actual_meta_sha != expected_meta_sha:
+        raise ValueError(f"Temporal cache metadata SHA-256 mismatch: {actual_meta_sha} != {expected_meta_sha}")
+
     meta = json.loads(meta_path.read_text(encoding="utf-8"))
+    if meta.get("cache_version") != "temporal_cache_v2":
+        raise ValueError(f"Incompatible or stale temporal cache version: {meta.get('cache_version')!r}")
+
+    recorded_npz_sha = meta.get("npz_sha256")
+    actual_npz_sha = _sha256_file_stream(npz_path)
+    if not recorded_npz_sha or actual_npz_sha != recorded_npz_sha:
+        raise ValueError(f"Temporal cache NPZ content corrupted: {actual_npz_sha} != {recorded_npz_sha}")
+
     if expected_dataset_fingerprint is not None and meta.get("source_dataset_fingerprint") != expected_dataset_fingerprint:
         raise ValueError(
             f"Temporal cache dataset fingerprint mismatch: {meta.get('source_dataset_fingerprint')} != {expected_dataset_fingerprint}"
         )
     if expected_timestamps_sha256 is not None and meta.get("timestamps_sha256") != expected_timestamps_sha256:
         raise ValueError("Temporal cache timestamps SHA-256 mismatch.")
+    if expected_normalizer_fingerprint is not None and meta.get("channel_normalizer_fingerprint") != expected_normalizer_fingerprint:
+        raise ValueError("Temporal cache normalizer configuration fingerprint mismatch.")
+    if expected_summary_definition_fingerprint is not None and meta.get("summary_definition_fingerprint") != expected_summary_definition_fingerprint:
+        raise ValueError("Temporal cache regional summary definition fingerprint mismatch.")
+    if expected_pca_fingerprint is not None and meta.get("pca_state_fingerprint") != expected_pca_fingerprint:
+        raise ValueError("Temporal cache PCA state fingerprint mismatch.")
+
+    expected_order = expected_feature_ordering or {
+        "center_11": list(CANONICAL_DYNAMIC_CHANNELS),
+        "regional_summary_26": list(REGIONAL_SUMMARY_FEATURES),
+        "center_plus_summary_37": list(CANONICAL_DYNAMIC_CHANNELS) + list(REGIONAL_SUMMARY_FEATURES),
+    }
+    feat_meta = meta.get("feature_ordering", {})
+    for key_o, exp_cols in expected_order.items():
+        if list(feat_meta.get(key_o, [])) != list(exp_cols):
+            raise ValueError(f"Temporal cache feature ordering mismatch for {key_o!r}.")
+
+    expected_shapes = meta.get("array_shapes", {})
+    expected_dtypes = meta.get("array_dtypes", {})
     with np.load(npz_path, allow_pickle=False) as arc:
-        ts = pd.DatetimeIndex(pd.to_datetime(arc["timestamps_ns"], unit="ns", utc=True))
+        loaded: dict[str, np.ndarray] = {}
+        for k in ("center_11", "regional_summary_26", "center_plus_summary_37", "spatial_pca_16", "timestamps_ns"):
+            if k not in arc.files:
+                raise ValueError(f"Temporal cache missing required array {k!r}.")
+            arr = np.asarray(arc[k])
+            exp_dt = "int64" if k == "timestamps_ns" else "float32"
+            if str(arr.dtype) != exp_dt or (k in expected_dtypes and str(arr.dtype) != expected_dtypes[k]):
+                raise ValueError(f"Temporal cache dtype mismatch for {k!r}: {arr.dtype} != {exp_dt}")
+            if k in expected_shapes and list(arr.shape) != list(expected_shapes[k]):
+                raise ValueError(f"Temporal cache shape mismatch for {k!r}: {list(arr.shape)} != {expected_shapes[k]}")
+            if not np.isfinite(arr).all():
+                raise ValueError(f"Temporal cache array {k!r} contains non-finite values.")
+            loaded[k] = arr.copy()
+
+        ts = validate_hourly_continuity_and_holdout(pd.DatetimeIndex(pd.to_datetime(loaded["timestamps_ns"], unit="ns", utc=True)))
         if _timestamps_sha256(ts) != meta.get("timestamps_sha256"):
             raise ValueError("Temporal cache timestamps corrupted vs metadata.")
+
         return {
             "timestamps": ts,
             "timestamps_sha256": meta["timestamps_sha256"],
             "dataset_fingerprint": meta["source_dataset_fingerprint"],
+            "channel_normalizer_fingerprint": meta["channel_normalizer_fingerprint"],
+            "summary_definition_fingerprint": meta["summary_definition_fingerprint"],
+            "pca_state_fingerprint": meta.get("pca_state_fingerprint"),
+            "npz_sha256": recorded_npz_sha,
+            "metadata_sha256": expected_meta_sha,
             "train_hour_count": meta["train_hour_count"],
             "supported_lookbacks": meta["supported_lookbacks"],
-            "center_11": np.asarray(arc["center_11"], dtype=np.float32),
-            "center_11_names": meta["feature_ordering"]["center_11"],
-            "regional_summary_26": np.asarray(arc["regional_summary_26"], dtype=np.float32),
-            "regional_summary_names": meta["feature_ordering"]["regional_summary_26"],
-            "center_plus_summary_37": np.asarray(arc["center_plus_summary_37"], dtype=np.float32),
-            "center_plus_summary_names": meta["feature_ordering"]["center_plus_summary_37"],
-            "spatial_pca_16": np.asarray(arc["spatial_pca_16"], dtype=np.float32),
-            "spatial_pca_names": meta["feature_ordering"]["spatial_pca_16"],
+            "center_11": loaded["center_11"],
+            "center_11_names": feat_meta["center_11"],
+            "regional_summary_26": loaded["regional_summary_26"],
+            "regional_summary_names": feat_meta["regional_summary_26"],
+            "center_plus_summary_37": loaded["center_plus_summary_37"],
+            "center_plus_summary_names": feat_meta["center_plus_summary_37"],
+            "spatial_pca_16": loaded["spatial_pca_16"],
+            "spatial_pca_names": feat_meta["spatial_pca_16"],
             "summary_scaler_state": meta["normalization_identity"],
         }

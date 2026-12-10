@@ -157,6 +157,36 @@ def apply_serialized_calibrator_bundle(
 # ---------------------------------------------------------------------------
 
 
+def resolve_permitted_artifact_path(
+    path: Path | str,
+    *,
+    permitted_root: Path | str | None = None,
+) -> Path:
+    """Resolve an artifact path and verify it stays strictly inside permitted_root when supplied."""
+    resolved = Path(path).resolve()
+    if permitted_root is not None:
+        root_res = Path(permitted_root).resolve()
+        try:
+            resolved.relative_to(root_res)
+        except ValueError as exc:
+            raise PermissionError(
+                f"Artifact path {resolved} escapes permitted artifact directory {root_res}."
+            ) from exc
+    return resolved
+
+
+def compute_artifact_checksums(ckpt_dir: Path, *, artifact_file: str = "model_state.pt") -> dict[str, str]:
+    """Return SHA-256 checksums for both binary/model weights and metadata.json."""
+    w_path = ckpt_dir / artifact_file
+    m_path = ckpt_dir / "metadata.json"
+    if not w_path.exists() or not m_path.exists():
+        raise FileNotFoundError(f"Incomplete artifact directory for checksums: {ckpt_dir}")
+    return {
+        "weights_sha256": _sha256_file(w_path),
+        "metadata_sha256": _sha256_file(m_path),
+    }
+
+
 def save_verified_torch_artifact(
     model: torch_nn.Module,
     ckpt_dir: Path,
@@ -193,24 +223,47 @@ def load_verified_torch_artifact(
     ckpt_dir: Path,
     *,
     expected_sha256: str | None = None,
+    expected_metadata_sha256: str | None = None,
     expected_dataset_fingerprint: str | None = None,
     expected_feature_ordering: list[str] | tuple[str, ...] | None = None,
     expected_target_definition: str | None = None,
+    expected_target_transformation: dict[str, Any] | None = None,
+    expected_normalization_identity: Any | None = None,
+    expected_training_scope: str | None = None,
+    expected_model_config: dict[str, Any] | None = None,
     expected_architecture: str | None = None,
+    permitted_artifacts_root: Path | None = None,
 ) -> dict[str, Any]:
-    """Verify SHA-256 checksum & metadata contracts BEFORE loading weights_only state_dict."""
-    weights_path = ckpt_dir / "model_state.pt"
-    meta_path = ckpt_dir / "metadata.json"
+    """Verify SHA-256 checksums & mandatory metadata contracts BEFORE loading weights_only state_dict."""
+    ckpt_res = resolve_permitted_artifact_path(ckpt_dir, permitted_root=permitted_artifacts_root)
+    weights_path = ckpt_res / "model_state.pt"
+    meta_path = ckpt_res / "metadata.json"
     if not weights_path.exists() or not meta_path.exists():
-        raise FileNotFoundError(f"Incomplete PyTorch checkpoint directory: {ckpt_dir}")
+        raise FileNotFoundError(f"Incomplete PyTorch checkpoint directory: {ckpt_res}")
+
+    if expected_metadata_sha256 is not None:
+        actual_meta_sha = _sha256_file(meta_path)
+        if actual_meta_sha != expected_metadata_sha256:
+            raise ValueError(
+                f"Metadata corruption: actual SHA-256 {actual_meta_sha} != manifest {expected_metadata_sha256} ({meta_path})."
+            )
 
     meta = json.loads(meta_path.read_text(encoding="utf-8"))
-    actual_sha = _sha256_file(weights_path)
+    if meta.get("artifact_format") != "torch_state_dict_weights_only":
+        raise ValueError(f"Unsupported or missing artifact_format in {meta_path}: {meta.get('artifact_format')!r}")
+
     recorded_sha = meta.get("weights_sha256")
+    if not isinstance(recorded_sha, str) or not recorded_sha:
+        raise ValueError(f"Mandatory weights_sha256 missing in {meta_path}.")
+    actual_sha = _sha256_file(weights_path)
     if actual_sha != recorded_sha:
         raise ValueError(f"Checkpoint corruption: actual SHA-256 {actual_sha} != metadata {recorded_sha} ({weights_path}).")
     if expected_sha256 is not None and actual_sha != expected_sha256:
         raise ValueError(f"Checkpoint mismatch against manifest SHA-256: {actual_sha} != {expected_sha256}.")
+
+    for req_key in ("parameter_names", "parameter_shapes", "parameter_dtypes"):
+        if req_key not in meta or not meta[req_key]:
+            raise ValueError(f"Mandatory checkpoint metadata field '{req_key}' missing in {meta_path}.")
 
     if expected_dataset_fingerprint is not None:
         if meta.get("dataset_fingerprint") != expected_dataset_fingerprint:
@@ -218,37 +271,69 @@ def load_verified_torch_artifact(
                 f"Checkpoint dataset_fingerprint mismatch: {meta.get('dataset_fingerprint')} != {expected_dataset_fingerprint}"
             )
 
-    if expected_feature_ordering is not None and "feature_ordering" in meta:
+    if expected_feature_ordering is not None:
+        if "feature_ordering" not in meta:
+            raise ValueError(f"Mandatory 'feature_ordering' missing in {meta_path}.")
         if list(meta["feature_ordering"]) != list(expected_feature_ordering):
             raise ValueError(f"Checkpoint feature ordering mismatch: {meta['feature_ordering']} != {list(expected_feature_ordering)}")
 
-    if expected_target_definition is not None and "target_definition" in meta:
+    if expected_target_definition is not None:
+        if "target_definition" not in meta:
+            raise ValueError(f"Mandatory 'target_definition' missing in {meta_path}.")
         if meta["target_definition"] != expected_target_definition:
             raise ValueError(f"Checkpoint target definition mismatch: {meta['target_definition']} != {expected_target_definition}")
 
-    if expected_architecture is not None and "architecture" in meta:
+    if expected_target_transformation is not None:
+        if "target_transformation" not in meta:
+            raise ValueError(f"Mandatory 'target_transformation' missing in {meta_path}.")
+        if meta["target_transformation"] != expected_target_transformation:
+            raise ValueError("Checkpoint target_transformation mismatch.")
+
+    if expected_normalization_identity is not None:
+        if "normalization_identity" not in meta:
+            raise ValueError(f"Mandatory 'normalization_identity' missing in {meta_path}.")
+        if meta["normalization_identity"] != expected_normalization_identity:
+            raise ValueError("Checkpoint normalization_identity mismatch.")
+
+    if expected_training_scope is not None:
+        if "training_scope" not in meta:
+            raise ValueError(f"Mandatory 'training_scope' missing in {meta_path}.")
+        if meta["training_scope"] != expected_training_scope:
+            raise ValueError(f"Checkpoint training_scope mismatch: {meta['training_scope']} != {expected_training_scope}")
+
+    if expected_model_config is not None:
+        if "model_config" not in meta:
+            raise ValueError(f"Mandatory 'model_config' missing in {meta_path}.")
+        if meta["model_config"] != expected_model_config:
+            raise ValueError("Checkpoint model_config mismatch.")
+
+    if expected_architecture is not None:
+        if "architecture" not in meta:
+            raise ValueError(f"Mandatory 'architecture' missing in {meta_path}.")
         if meta["architecture"] != expected_architecture:
             raise ValueError(f"Checkpoint architecture mismatch: {meta['architecture']} != {expected_architecture}")
 
     state = torch.load(weights_path, map_location="cpu", weights_only=True)
-    expected_keys = list(meta.get("parameter_names", []))
-    if expected_keys and list(state.keys()) != expected_keys:
+    expected_keys = list(meta["parameter_names"])
+    if list(state.keys()) != expected_keys:
         raise ValueError(f"State key mismatch in {weights_path}: {list(state.keys())} != {expected_keys}")
 
-    expected_shapes = meta.get("parameter_shapes", {})
-    expected_dtypes = meta.get("parameter_dtypes", {})
+    expected_shapes = meta["parameter_shapes"]
+    expected_dtypes = meta["parameter_dtypes"]
     model_state = model.state_dict()
     if set(state.keys()) != set(model_state.keys()):
-        raise ValueError(f"Model architecture state keys mismatch for {ckpt_dir}")
+        raise ValueError(f"Model architecture state keys mismatch for {ckpt_res}")
     for k, tensor_val in state.items():
         if not torch.isfinite(tensor_val).all():
             raise ValueError(f"Non-finite parameter value loaded for {k} in {weights_path}")
-        if k in expected_shapes and list(tensor_val.shape) != list(expected_shapes[k]):
-            raise ValueError(f"Shape mismatch for {k}: {list(tensor_val.shape)} != {expected_shapes[k]}")
+        if k not in expected_shapes or list(tensor_val.shape) != list(expected_shapes[k]):
+            raise ValueError(f"Shape mismatch for {k}: {list(tensor_val.shape)} != {expected_shapes.get(k)}")
         if list(tensor_val.shape) != list(model_state[k].shape):
             raise ValueError(f"Model parameter shape mismatch for {k}: {list(tensor_val.shape)} != {list(model_state[k].shape)}")
-        if k in expected_dtypes and str(tensor_val.dtype) != str(expected_dtypes[k]):
-            raise ValueError(f"Dtype mismatch for {k}: {tensor_val.dtype} != {expected_dtypes[k]}")
+        if k not in expected_dtypes or str(tensor_val.dtype) != str(expected_dtypes[k]):
+            raise ValueError(f"Metadata dtype mismatch for {k}: {tensor_val.dtype} != {expected_dtypes.get(k)}")
+        if tensor_val.dtype != model_state[k].dtype:
+            raise ValueError(f"Destination model dtype mismatch for {k}: {tensor_val.dtype} != {model_state[k].dtype}")
 
     model.load_state_dict(state, strict=True)
     model.eval()
@@ -281,28 +366,54 @@ def load_verified_lightgbm_artifact(
     ckpt_dir: Path,
     *,
     expected_sha256: str | None = None,
+    expected_metadata_sha256: str | None = None,
     expected_dataset_fingerprint: str | None = None,
     expected_feature_ordering: list[str] | tuple[str, ...] | None = None,
+    expected_target_definition: str | None = None,
+    expected_training_scope: str | None = None,
+    permitted_artifacts_root: Path | None = None,
 ) -> tuple[Any, dict[str, Any]]:
-    """Verify SHA-256 checksum and metadata before loading a safe native LightGBM Booster."""
+    """Verify SHA-256 checksums and mandatory metadata before loading a safe native LightGBM Booster."""
     import lightgbm as lgb
 
-    txt_path = ckpt_dir / "lgb_model.txt"
-    meta_path = ckpt_dir / "metadata.json"
+    ckpt_res = resolve_permitted_artifact_path(ckpt_dir, permitted_root=permitted_artifacts_root)
+    txt_path = ckpt_res / "lgb_model.txt"
+    meta_path = ckpt_res / "metadata.json"
     if not txt_path.exists() or not meta_path.exists():
-        raise FileNotFoundError(f"Incomplete LightGBM artifact directory: {ckpt_dir}")
+        raise FileNotFoundError(f"Incomplete LightGBM artifact directory: {ckpt_res}")
+    if expected_metadata_sha256 is not None:
+        actual_meta_sha = _sha256_file(meta_path)
+        if actual_meta_sha != expected_metadata_sha256:
+            raise ValueError(
+                f"LightGBM metadata corrupted: {actual_meta_sha} != {expected_metadata_sha256} ({meta_path})"
+            )
     meta = json.loads(meta_path.read_text(encoding="utf-8"))
+    if meta.get("artifact_format") != "lightgbm_native_text":
+        raise ValueError(f"Unsupported LightGBM artifact_format: {meta.get('artifact_format')!r}")
+    recorded_sha = meta.get("model_sha256")
+    if not isinstance(recorded_sha, str) or not recorded_sha:
+        raise ValueError(f"Mandatory model_sha256 missing in {meta_path}")
     actual_sha = _sha256_file(txt_path)
-    if actual_sha != meta.get("model_sha256"):
-        raise ValueError(f"LightGBM artifact corrupted: {actual_sha} != {meta.get('model_sha256')}")
+    if actual_sha != recorded_sha:
+        raise ValueError(f"LightGBM artifact corrupted: {actual_sha} != {recorded_sha}")
     if expected_sha256 is not None and actual_sha != expected_sha256:
         raise ValueError(f"LightGBM artifact manifest SHA mismatch: {actual_sha} != {expected_sha256}")
-    if expected_dataset_fingerprint is not None and "dataset_fingerprint" in meta:
-        if meta["dataset_fingerprint"] != expected_dataset_fingerprint:
-            raise ValueError(f"LightGBM dataset_fingerprint mismatch: {meta['dataset_fingerprint']} != {expected_dataset_fingerprint}")
-    if expected_feature_ordering is not None and "feature_ordering" in meta:
+    if expected_dataset_fingerprint is not None:
+        if meta.get("dataset_fingerprint") != expected_dataset_fingerprint:
+            raise ValueError(
+                f"LightGBM dataset_fingerprint mismatch: {meta.get('dataset_fingerprint')} != {expected_dataset_fingerprint}"
+            )
+    if expected_feature_ordering is not None:
+        if "feature_ordering" not in meta:
+            raise ValueError(f"Mandatory 'feature_ordering' missing in {meta_path}")
         if list(meta["feature_ordering"]) != list(expected_feature_ordering):
             raise ValueError("LightGBM feature_ordering mismatch.")
+    if expected_target_definition is not None:
+        if meta.get("target_definition") != expected_target_definition:
+            raise ValueError(f"LightGBM target_definition mismatch: {meta.get('target_definition')} != {expected_target_definition}")
+    if expected_training_scope is not None:
+        if meta.get("training_scope") != expected_training_scope:
+            raise ValueError(f"LightGBM training_scope mismatch: {meta.get('training_scope')} != {expected_training_scope}")
     booster = lgb.Booster(model_file=str(txt_path))
     return booster, meta
 
@@ -326,8 +437,8 @@ def _val_or_none(v: Any) -> float | None:
     return float(v)
 
 
-def load_historical_benchmark_registry() -> dict[str, Any]:
-    """Load verified Task 07, Task 10, and Task 12 benchmarks directly from persisted CSV reports."""
+def load_historical_benchmark_registry(*, include_task13: bool = False) -> dict[str, Any]:
+    """Load verified Task 07, Task 10, Task 12, and optionally Task 13 benchmarks directly from persisted reports."""
     reg_entries: list[dict[str, Any]] = []
     cls_entries: list[dict[str, Any]] = []
     source_checksums: dict[str, str] = {}
@@ -542,6 +653,99 @@ def load_historical_benchmark_registry() -> dict[str, Any]:
                     "source": "task12_persisted_report",
                 }
             )
+
+    if include_task13:
+        t13_man_p = Path("reports/modeling/task13/frozen-selection-manifest.json")
+        t13_selected: set[str] = set()
+        if t13_man_p.exists():
+            _track(t13_man_p)
+            m13 = json.loads(t13_man_p.read_text(encoding="utf-8"))
+            for mk in (
+                "selected_recurrent_regression",
+                "selected_hybrid_regression",
+                "selected_recurrent_classification",
+                "selected_hybrid_classification",
+            ):
+                if m13.get(mk):
+                    t13_selected.add(str(m13[mk]))
+
+        t13_reg_p = Path("reports/modeling/task13/regression-leaderboard.csv")
+        if t13_reg_p.exists():
+            sha = _track(t13_reg_p)
+            for mid, disp in (
+                ("reg_gru_L24_residual_target", "Task 13 Selected GRU (37ch Residual)"),
+                ("reg_hybrid_gru24_87f", "Task 13 Hybrid GRU24 + 87F"),
+                ("reg_hybrid_gru24_19f", "Task 13 Selected Hybrid GRU24 + 19F"),
+                ("reg_gru_L24_center", "Task 13 Center GRU (L=24, 11ch)"),
+                ("reg_flat_seq_mlp_24h", "Task 13 Center FlatSeqMLP (L=24, 11ch)"),
+            ):
+                r = _read_csv_row(t13_reg_p, "model_name", mid)
+                reg_entries.append(
+                    {
+                        "original_task": "Task 13",
+                        "source_report": str(t13_reg_p),
+                        "source_report_sha256": sha,
+                        "model_id": disp,
+                        "raw_model_id": mid,
+                        "model_family": "Task13RecurrentRef",
+                        "info_scope": str(r["info_scope"]),
+                        "evaluation_period": "2024_internal_comparison",
+                        "dataset_identity": "data/regional/era5_9x9_2015_2024.zarr",
+                        "target_identity": "target_temperature_24h",
+                        "forecast_origin_scope": "8760 origins (full_train)",
+                        "dev_selected": mid in t13_selected,
+                        "dev_2023_rmse": _val_or_none(r.get("dev_2023_rmse")),
+                        "eval_2024_rmse": _val_or_none(r.get("eval_2024_rmse")),
+                        "eval_2024_mae": _val_or_none(r.get("eval_2024_mae")),
+                        "eval_2024_r2": _val_or_none(r.get("eval_2024_r2")),
+                        "eval_2024_mbe": _val_or_none(r.get("eval_2024_mbe")),
+                        "skill_persistence": _val_or_none(r.get("skill_persistence")),
+                        "skill_climatology": _val_or_none(r.get("skill_climatology")),
+                        "n_params": int(r["n_params"]) if pd.notna(r.get("n_params")) else None,
+                        "source": "task13_persisted_report",
+                    }
+                )
+
+        t13_cls_p = Path("reports/modeling/task13/classification-leaderboard.csv")
+        if t13_cls_p.exists():
+            sha = _track(t13_cls_p)
+            for mid, disp in (
+                ("cls_gru_L24_center_plus_sum", "Task 13 Selected GRU (37ch)"),
+                ("cls_gru_L24_sum26", "Task 13 Regional Summary GRU (26ch)"),
+                ("cls_hybrid_gru24_19f", "Task 13 Selected Hybrid GRU24 + 19F"),
+                ("cls_gru_L24_center", "Task 13 Center GRU (L=24, 11ch)"),
+                ("cls_flat_seq_mlp_24h", "Task 13 Center FlatSeqMLP (L=24, 11ch)"),
+            ):
+                r = _read_csv_row(t13_cls_p, "model_name", mid)
+                cls_entries.append(
+                    {
+                        "original_task": "Task 13",
+                        "source_report": str(t13_cls_p),
+                        "source_report_sha256": sha,
+                        "model_id": disp,
+                        "raw_model_id": mid,
+                        "model_family": "Task13RecurrentRef",
+                        "info_scope": str(r["info_scope"]),
+                        "evaluation_period": "2024_internal_comparison",
+                        "dataset_identity": "data/regional/era5_9x9_2015_2024.zarr",
+                        "target_identity": "target_rain_24h",
+                        "forecast_origin_scope": "8760 origins (full_train)",
+                        "dev_selected": mid in t13_selected,
+                        "threshold_2023": _val_or_none(r.get("threshold_2023")),
+                        "dev_2023_ap": _val_or_none(r.get("dev_2023_ap")),
+                        "eval_2024_ap": _val_or_none(r.get("eval_2024_ap")),
+                        "eval_2024_roc_auc": _val_or_none(r.get("eval_2024_roc_auc")),
+                        "eval_2024_f1_tuned": _val_or_none(r.get("eval_2024_f1_tuned")),
+                        "eval_2024_precision": _val_or_none(r.get("eval_2024_precision")),
+                        "eval_2024_recall": _val_or_none(r.get("eval_2024_recall")),
+                        "eval_2024_mcc": _val_or_none(r.get("eval_2024_mcc")),
+                        "eval_2024_brier": _val_or_none(r.get("eval_2024_brier")),
+                        "eval_2024_log_loss": _val_or_none(r.get("eval_2024_log_loss")),
+                        "eval_2024_ece": _val_or_none(r.get("eval_2024_ece")),
+                        "n_params": int(r["n_params"]) if pd.notna(r.get("n_params")) else None,
+                        "source": "task13_persisted_report",
+                    }
+                )
 
     return {
         "source_report_sha256": source_checksums,
