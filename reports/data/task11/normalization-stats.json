@@ -27,7 +27,7 @@
     "start": "2015-01-01T00:00:00+00:00",
     "end": "2022-12-31T23:00:00+00:00"
   },
-  "dataset_fingerprint": "6b4a7ea668f57bb68aec0ea0a64339d28019b22bdc36817cf6a7540ab84082fd",
+  "dataset_fingerprint": "a637b786e80373447606714cec4f6e1a4bc60299007db643b35ededf202a2923",
   "mean": [
     15.987832109996233,
     8.32976983345157,

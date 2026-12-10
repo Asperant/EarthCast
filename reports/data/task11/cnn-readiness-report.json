@@ -1,6 +1,6 @@
 {
   "store_path": "data/regional/era5_9x9_2015_2024.zarr",
-  "dataset_fingerprint_sha256": "6b4a7ea668f57bb68aec0ea0a64339d28019b22bdc36817cf6a7540ab84082fd",
+  "dataset_fingerprint_sha256": "a637b786e80373447606714cec4f6e1a4bc60299007db643b35ededf202a2923",
   "dataset_complete_for_planned_span": true,
   "full_coverage_verified": true,
   "dev_eval_chronological_order_enforced": true,
@@ -35,8 +35,8 @@
       "target_shape": [
         16
       ],
-      "numpy_batch_sec": 0.023459654999896884,
-      "pytorch_batch_sec": 0.014494756003841758,
+      "numpy_batch_sec": 0.01699605499743484,
+      "pytorch_batch_sec": 0.014340570000058506,
       "passed": true
     },
     {
@@ -65,8 +65,8 @@
       "target_shape": [
         16
       ],
-      "numpy_batch_sec": 0.01969843100232538,
-      "pytorch_batch_sec": 0.015183258001343347,
+      "numpy_batch_sec": 0.018879256000218447,
+      "pytorch_batch_sec": 0.017709220002871007,
       "passed": true
     },
     {
@@ -95,8 +95,8 @@
       "target_shape": [
         16
       ],
-      "numpy_batch_sec": 0.014926012001524214,
-      "pytorch_batch_sec": 0.013738804002059624,
+      "numpy_batch_sec": 0.017426083999453112,
+      "pytorch_batch_sec": 0.013592108000011649,
       "passed": true
     },
     {
@@ -125,8 +125,8 @@
       "target_shape": [
         16
       ],
-      "numpy_batch_sec": 0.021651782997651026,
-      "pytorch_batch_sec": 0.01811691799957771,
+      "numpy_batch_sec": 0.021641325001837686,
+      "pytorch_batch_sec": 0.019166203994245734,
       "passed": true
     },
     {
@@ -152,8 +152,8 @@
       "target_shape": [
         16
       ],
-      "numpy_batch_sec": 0.02023266900505405,
-      "pytorch_batch_sec": 0.01917458499519853,
+      "numpy_batch_sec": 0.02076305099762976,
+      "pytorch_batch_sec": 0.01685931999963941,
       "passed": true
     },
     {
@@ -179,8 +179,8 @@
       "target_shape": [
         16
       ],
-      "numpy_batch_sec": 0.020608817001630086,
-      "pytorch_batch_sec": 0.018054173997370526,
+      "numpy_batch_sec": 0.019451063002634328,
+      "pytorch_batch_sec": 0.018803548002324533,
       "passed": true
     },
     {
@@ -212,8 +212,8 @@
       "target_shape": [
         16
       ],
-      "numpy_batch_sec": 0.01966688399988925,
-      "pytorch_batch_sec": 0.017761178001819644,
+      "numpy_batch_sec": 0.016091036995931063,
+      "pytorch_batch_sec": 0.0144085859938059,
       "passed": true
     },
     {
@@ -245,8 +245,8 @@
       "target_shape": [
         16
       ],
-      "numpy_batch_sec": 0.023167634004494175,
-      "pytorch_batch_sec": 0.018553351001173723,
+      "numpy_batch_sec": 0.027155657000548672,
+      "pytorch_batch_sec": 0.02107124800386373,
       "passed": true
     },
     {
@@ -296,8 +296,8 @@
       "target_shape": [
         16
       ],
-      "numpy_batch_sec": 0.02066572200419614,
-      "pytorch_batch_sec": 0.01961295699584298,
+      "numpy_batch_sec": 0.022051256004488096,
+      "pytorch_batch_sec": 0.01889858600043226,
       "passed": true
     },
     {
@@ -347,8 +347,8 @@
       "target_shape": [
         16
       ],
-      "numpy_batch_sec": 0.021176456997636706,
-      "pytorch_batch_sec": 0.020197493002342526,
+      "numpy_batch_sec": 0.022296601004200056,
+      "pytorch_batch_sec": 0.022855257004266605,
       "passed": true
     },
     {
@@ -377,8 +377,8 @@
       "target_shape": [
         16
       ],
-      "numpy_batch_sec": 0.023657231002289336,
-      "pytorch_batch_sec": 0.013471647995174862,
+      "numpy_batch_sec": 0.01700847999745747,
+      "pytorch_batch_sec": 0.009800742998777423,
       "passed": true
     },
     {
@@ -407,8 +407,8 @@
       "target_shape": [
         16
       ],
-      "numpy_batch_sec": 0.018758689002424944,
-      "pytorch_batch_sec": 0.009529798997391481,
+      "numpy_batch_sec": 0.01883606699993834,
+      "pytorch_batch_sec": 0.0067977630023960955,
       "passed": true
     },
     {
@@ -437,8 +437,8 @@
       "target_shape": [
         16
       ],
-      "numpy_batch_sec": 0.01648821299750125,
-      "pytorch_batch_sec": 0.00856501900125295,
+      "numpy_batch_sec": 0.01767486800235929,
+      "pytorch_batch_sec": 0.00929336700210115,
       "passed": true
     },
     {
@@ -467,8 +467,8 @@
       "target_shape": [
         16
       ],
-      "numpy_batch_sec": 0.01373672099725809,
-      "pytorch_batch_sec": 0.006791583000449464,
+      "numpy_batch_sec": 0.02132190299744252,
+      "pytorch_batch_sec": 0.012253499000507873,
       "passed": true
     },
     {
@@ -494,8 +494,8 @@
       "target_shape": [
         16
       ],
-      "numpy_batch_sec": 0.017816530998970848,
-      "pytorch_batch_sec": 0.008284370000183117,
+      "numpy_batch_sec": 0.01767588399525266,
+      "pytorch_batch_sec": 0.010047632997157052,
       "passed": true
     },
     {
@@ -521,8 +521,8 @@
       "target_shape": [
         16
       ],
-      "numpy_batch_sec": 0.021154270005354192,
-      "pytorch_batch_sec": 0.009023026999784634,
+      "numpy_batch_sec": 0.018577541995909996,
+      "pytorch_batch_sec": 0.006760830998246092,
       "passed": true
     },
     {
@@ -554,8 +554,8 @@
       "target_shape": [
         16
       ],
-      "numpy_batch_sec": 0.018926548000308685,
-      "pytorch_batch_sec": 0.010590578996925615,
+      "numpy_batch_sec": 0.01883145299507305,
+      "pytorch_batch_sec": 0.010419702994113322,
       "passed": true
     },
     {
@@ -587,8 +587,8 @@
       "target_shape": [
         16
       ],
-      "numpy_batch_sec": 0.018977642997924704,
-      "pytorch_batch_sec": 0.008806532998278271,
+      "numpy_batch_sec": 0.018105280003510416,
+      "pytorch_batch_sec": 0.0126663809933234,
       "passed": true
     },
     {
@@ -638,8 +638,8 @@
       "target_shape": [
         16
       ],
-      "numpy_batch_sec": 0.02053190999868093,
-      "pytorch_batch_sec": 0.012985813998966478,
+      "numpy_batch_sec": 0.014671463999547996,
+      "pytorch_batch_sec": 0.009283913997933269,
       "passed": true
     },
     {
@@ -689,8 +689,8 @@
       "target_shape": [
         16
       ],
-      "numpy_batch_sec": 0.022529516005306505,
-      "pytorch_batch_sec": 0.017609751004783902,
+      "numpy_batch_sec": 0.017831705998105463,
+      "pytorch_batch_sec": 0.01124036999681266,
       "passed": true
     },
     {
@@ -719,8 +719,8 @@
       "target_shape": [
         16
       ],
-      "numpy_batch_sec": 0.019108166001387872,
-      "pytorch_batch_sec": 0.007173317004344426,
+      "numpy_batch_sec": 0.01690026599681005,
+      "pytorch_batch_sec": 0.006400400001439266,
       "passed": true
     },
     {
@@ -749,8 +749,8 @@
       "target_shape": [
         16
       ],
-      "numpy_batch_sec": 0.015305464999983087,
-      "pytorch_batch_sec": 0.007359559000178706,
+      "numpy_batch_sec": 0.016859768998983782,
+      "pytorch_batch_sec": 0.007600003002153244,
       "passed": true
     },
     {
@@ -779,8 +779,8 @@
       "target_shape": [
         16
       ],
-      "numpy_batch_sec": 0.01913757500005886,
-      "pytorch_batch_sec": 0.006493581000540871,
+      "numpy_batch_sec": 0.017996766000578646,
+      "pytorch_batch_sec": 0.00768361400696449,
       "passed": true
     },
     {
@@ -809,8 +809,8 @@
       "target_shape": [
         16
       ],
-      "numpy_batch_sec": 0.024523427004169207,
-      "pytorch_batch_sec": 0.008993616997031495,
+      "numpy_batch_sec": 0.019410977998632006,
+      "pytorch_batch_sec": 0.010722263003117405,
       "passed": true
     },
     {
@@ -836,8 +836,8 @@
       "target_shape": [
         16
       ],
-      "numpy_batch_sec": 0.018644840994966216,
-      "pytorch_batch_sec": 0.0076746449994971044,
+      "numpy_batch_sec": 0.017570040996361058,
+      "pytorch_batch_sec": 0.007846779000828974,
       "passed": true
     },
     {
@@ -863,8 +863,8 @@
       "target_shape": [
         16
       ],
-      "numpy_batch_sec": 0.019619893995695747,
-      "pytorch_batch_sec": 0.008592129001044668,
+      "numpy_batch_sec": 0.017903902997204568,
+      "pytorch_batch_sec": 0.00824600600026315,
       "passed": true
     },
     {
@@ -896,8 +896,8 @@
       "target_shape": [
         16
       ],
-      "numpy_batch_sec": 0.017194997999467887,
-      "pytorch_batch_sec": 0.00755070400191471,
+      "numpy_batch_sec": 0.018586033998872153,
+      "pytorch_batch_sec": 0.011779412998293992,
       "passed": true
     },
     {
@@ -929,8 +929,8 @@
       "target_shape": [
         16
       ],
-      "numpy_batch_sec": 0.021411621004517656,
-      "pytorch_batch_sec": 0.012115949000872206,
+      "numpy_batch_sec": 0.018558475996542256,
+      "pytorch_batch_sec": 0.011847547000797931,
       "passed": true
     },
     {
@@ -980,8 +980,8 @@
       "target_shape": [
         16
       ],
-      "numpy_batch_sec": 0.020375004001834895,
-      "pytorch_batch_sec": 0.01135807299579028,
+      "numpy_batch_sec": 0.019763042000704445,
+      "pytorch_batch_sec": 0.010172226000577211,
       "passed": true
     },
     {
@@ -1031,8 +1031,8 @@
       "target_shape": [
         16
       ],
-      "numpy_batch_sec": 0.02221258399367798,
-      "pytorch_batch_sec": 0.011722142000508029,
+      "numpy_batch_sec": 0.021194897002715152,
+      "pytorch_batch_sec": 0.011118606002128217,
       "passed": true
     }
   ]

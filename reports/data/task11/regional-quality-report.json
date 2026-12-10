@@ -3,7 +3,7 @@
   "validation_passed": true,
   "holdout_2025_accessed": false,
   "dataset_complete_for_planned_span": true,
-  "full_content_fingerprint_sha256": "6b4a7ea668f57bb68aec0ea0a64339d28019b22bdc36817cf6a7540ab84082fd",
+  "full_content_fingerprint_sha256": "a637b786e80373447606714cec4f6e1a4bc60299007db643b35ededf202a2923",
   "temporal_qa": {
     "n_timesteps": 87672,
     "expected_hourly_steps": 87672,
@@ -25,7 +25,8 @@
     "max_lat_diff_deg": 0.0,
     "max_lon_diff_deg": 0.0,
     "center_lat_diff_deg": 0.0,
-    "center_lon_diff_deg": 0.0
+    "center_lon_diff_deg": 0.0,
+    "static_coord_max_err_deg": 0.0
   },
   "meteorological_qa": {
     "non_finite_counts": {

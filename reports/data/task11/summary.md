@@ -10,7 +10,7 @@
 - **Dataset Completion Status**: `COMPLETE (2015–2024)`.
 - **Verified Acquired Temporal Span**: `2015-01-01T00:00:00+00:00` to `2024-12-31T23:00:00+00:00` (`87,672` hourly steps, `0` gaps, `81/81` unique spatial cells).
 - **Storage Format**: Chunked Xarray/Zarr v2 (`float32`, chunks `[168, 11, 9, 9]`, `blosc_zstd`), compressed size `121.57 MiB` vs `297.99 MiB` uncompressed.
-- **Full-Content Dataset Fingerprint (SHA-256)**: `6b4a7ea668f57bb68aec0ea0a64339d28019b22bdc36817cf6a7540ab84082fd`.
+- **Full-Content Dataset Fingerprint (SHA-256)**: `a637b786e80373447606714cec4f6e1a4bc60299007db643b35ededf202a2923`.
 - **Static Features**: `static_features.shape = (3, 9, 9)` (`latitude`, `longitude`, `elevation_m`). Fractional CDS `land_sea_mask` is explicitly marked unavailable without CDS authentication; elevation groups report `near-zero-elevation` (`26` cells) vs `elevated` (`55` cells).
 - **Benchmark Target Alignment**: Matched on exact `forecast_origin` (`train=69,936/69,936`, `dev=8,736/8,736`, `eval=8,760/8,760`, `full_coverage=True`).
 
@@ -20,9 +20,9 @@
 - **Regional Precursor Signal (`2015–2022` `target_rain_24h`)**: Positive origins mean coverage `37.2%` vs negative origins `4.7%`.
 
 ## 4. Measured Lazy DataLoader & CNN Readiness Verification
-- **NumPy Zarr (`L=24h, bs=32, normalized`)**: `1020.5 samples/s`
-- **PyTorch DataLoader (`L=24h, bs=32, nw=0`)**: `1256.0 samples/s`
-- **PyTorch DataLoader (`L=24h, bs=32, nw=2`)**: `1419.1 samples/s`
+- **NumPy Zarr (`L=24h, bs=32, normalized`)**: `1372.4 samples/s`
+- **PyTorch DataLoader (`L=24h, bs=32, nw=0`)**: `1459.0 samples/s`
+- **PyTorch DataLoader (`L=24h, bs=32, nw=2`)**: `1467.0 samples/s`
 - **CNN Readiness**: `cnn_ready=True` (`30` split/mode/loader checks).
 
 ## 5. Visualizations (`22/22` Figures)
