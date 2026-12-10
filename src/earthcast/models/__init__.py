@@ -30,6 +30,13 @@ from earthcast.models.hybrid_recurrent import (
     TorchHybridRecurrentMLPNet,
     sync_custom_hybrid_recurrent_to_torch,
 )
+from earthcast.models.hybrid_transformer import (
+    HybridTransformerClassifier,
+    HybridTransformerMLPNet,
+    HybridTransformerRegressor,
+    TorchHybridTransformerMLPNet,
+    sync_custom_hybrid_transformer_to_torch,
+)
 from earthcast.models.iterative_regression import (
     IterativeLinearRegression,
     compute_gradient_lipschitz_constant,
@@ -74,6 +81,18 @@ from earthcast.models.spatial_cnn import (
     sync_custom_cnn_to_torch,
 )
 from earthcast.models.svm import LinearSVM, compute_hinge_objective_and_subgrads
+from earthcast.models.transformer import (
+    GRUAttentionClassifier,
+    GRUAttentionNet,
+    GRUAttentionRegressor,
+    TemporalTransformerNet,
+    TorchGRUAttentionNet,
+    TorchTemporalTransformerNet,
+    TransformerClassifier,
+    TransformerRegressor,
+    sync_custom_gru_attn_to_torch,
+    sync_custom_transformer_to_torch,
+)
 
 __all__ = [
     "AgglomerativeClustering",
@@ -85,6 +104,9 @@ __all__ = [
     "DBSCAN",
     "DecisionTreeClassifier",
     "DecisionTreeRegressor",
+    "GRUAttentionClassifier",
+    "GRUAttentionNet",
+    "GRUAttentionRegressor",
     "GRUClassifier",
     "GRURegressor",
     "GaussianNaiveBayes",
@@ -97,6 +119,9 @@ __all__ = [
     "HybridRecurrentClassifier",
     "HybridRecurrentMLPNet",
     "HybridRecurrentRegressor",
+    "HybridTransformerClassifier",
+    "HybridTransformerMLPNet",
+    "HybridTransformerRegressor",
     "IterativeLinearRegression",
     "KMeans",
     "KNNClassifier",
@@ -120,11 +145,17 @@ __all__ = [
     "SpatialCNNNet",
     "SpatialCNNRegressor",
     "StaticFeatureScaler",
+    "TemporalTransformerNet",
+    "TorchGRUAttentionNet",
     "TorchHybridCNNMLPNet",
     "TorchHybridRecurrentMLPNet",
+    "TorchHybridTransformerMLPNet",
     "TorchRecurrentNet",
     "TorchSpatialCNNNet",
     "TorchSpatialResBlock",
+    "TorchTemporalTransformerNet",
+    "TransformerClassifier",
+    "TransformerRegressor",
     "compute_gradient_lipschitz_constant",
     "compute_hinge_objective_and_subgrads",
     "compute_k_distances",
@@ -138,6 +169,9 @@ __all__ = [
     "inspect_design_matrix_conditioning",
     "stable_sigmoid",
     "sync_custom_cnn_to_torch",
+    "sync_custom_gru_attn_to_torch",
     "sync_custom_hybrid_recurrent_to_torch",
+    "sync_custom_hybrid_transformer_to_torch",
     "sync_custom_recurrent_to_torch",
+    "sync_custom_transformer_to_torch",
 ]
