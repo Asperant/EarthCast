@@ -326,13 +326,14 @@ def generate_task12_figures(payload: dict[str, Any], figures_dir: Path) -> list[
     generated.append(_save(fig, figures_dir / "11_spatial_crop_geometry.png"))
 
     # 12: Temperature spatial ablation (crop sizes, Dev 2023 vs Eval 2024)
-    fig, ax = plt.subplots(figsize=(8.6, 4.4))
+    fig, ax = plt.subplots(figsize=(8.6, 4.5))
     ta = payload["spatial_ablation_temp"]
     x_c = np.arange(len(ta))
     ax.plot(x_c, [r["dev_rmse"] for r in ta], "o-", label="Dev 2023 RMSE (Selection)", color="#1a73e8", linewidth=2)
     ax.plot(x_c, [r["eval_rmse"] for r in ta], "s--", label="Eval 2024 RMSE (Frozen)", color="#e37400", linewidth=2)
     for i, r in enumerate(ta):
-        ax.text(i, r["eval_rmse"] + 0.02, f"{r['eval_rmse']:.3f}", ha="center", fontsize=7.5, color="#b06000")
+        ax.text(i, r["eval_rmse"] + 0.018, f"{r['eval_rmse']:.3f}", ha="center", fontsize=7.5, color="#b06000")
+    ax.margins(y=0.18)
     ax.set_xticks(x_c)
     ax.set_xticklabels([r["crop_label"] for r in ta], fontsize=8.5)
     ax.set_ylabel("Temperature 24h RMSE (°C)")
@@ -342,13 +343,14 @@ def generate_task12_figures(payload: dict[str, Any], figures_dir: Path) -> list[
     generated.append(_save(fig, figures_dir / "12_temperature_spatial_ablation.png"))
 
     # 13: Precipitation spatial ablation (crop sizes, Dev 2023 vs Eval 2024)
-    fig, ax = plt.subplots(figsize=(8.6, 4.4))
+    fig, ax = plt.subplots(figsize=(8.6, 4.5))
     pa = payload["spatial_ablation_rain"]
     x_p = np.arange(len(pa))
     ax.plot(x_p, [r["dev_ap"] for r in pa], "o-", label="Dev 2023 AP (Selection)", color="#188038", linewidth=2)
     ax.plot(x_p, [r["eval_ap"] for r in pa], "s--", label="Eval 2024 AP (Frozen)", color="#9334e6", linewidth=2)
     for i, r in enumerate(pa):
-        ax.text(i, r["eval_ap"] + 0.005, f"{r['eval_ap']:.3f}", ha="center", fontsize=7.5, color="#681da8")
+        ax.text(i, r["eval_ap"] + 0.004, f"{r['eval_ap']:.3f}", ha="center", fontsize=7.5, color="#681da8")
+    ax.margins(y=0.18)
     ax.set_xticks(x_p)
     ax.set_xticklabels([r["crop_label"] for r in pa], fontsize=8.5)
     ax.set_ylabel("Precipitation 24h Average Precision (AP)")
@@ -519,29 +521,29 @@ def generate_task12_figures(payload: dict[str, Any], figures_dir: Path) -> list[
     generated.append(_save(fig, figures_dir / "22_probability_calibration.png"))
 
     # 23: Learned first-layer convolution kernels
-    fig, axes = plt.subplots(2, 4, figsize=(10.5, 4.8))
+    fig, axes = plt.subplots(2, 4, figsize=(13.2, 5.6), gridspec_kw={"wspace": 0.48, "hspace": 0.38})
     kernels = payload["explainability"]["learned_kernels"]
     for idx, ax in enumerate(axes.ravel()):
         if idx < len(kernels):
             _imshow_geo(ax, kernels[idx]["weights"], cmap="RdBu_r", title=kernels[idx]["title"], annotate=True, fmt=".2f")
         else:
             ax.axis("off")
-    fig.suptitle("Sample Learned First-Layer 3×3 Convolution Kernels (Selected Spatial CNN)", fontsize=10.5, y=1.01)
+    fig.suptitle("Sample Learned First-Layer 3×3 Convolution Kernels (Selected Spatial CNN)", fontsize=10.5, y=0.98)
     generated.append(_save(fig, figures_dir / "23_learned_convolution_kernels.png"))
 
     # 24: Intermediate feature maps
-    fig, axes = plt.subplots(2, 3, figsize=(10.5, 5.4))
+    fig, axes = plt.subplots(2, 3, figsize=(12.0, 6.0), gridspec_kw={"wspace": 0.35, "hspace": 0.35})
     fmaps = payload["explainability"]["feature_maps"]
     for idx, ax in enumerate(axes.ravel()):
         if idx < len(fmaps):
             _imshow_geo(ax, fmaps[idx]["map"], cmap="viridis", title=fmaps[idx]["title"])
         else:
             ax.axis("off")
-    fig.suptitle("Intermediate Spatial Feature Maps on Sample 2024 Atmospheric Snapshot", fontsize=10.5, y=1.01)
+    fig.suptitle("Intermediate Spatial Feature Maps on Sample 2024 Atmospheric Snapshot", fontsize=10.5, y=0.98)
     generated.append(_save(fig, figures_dir / "24_intermediate_feature_maps.png"))
 
     # 25: Input-gradient spatial saliency maps
-    fig, axes = plt.subplots(1, 2, figsize=(10.2, 4.4))
+    fig, axes = plt.subplots(1, 2, figsize=(12.6, 4.7), gridspec_kw={"wspace": 0.44})
     sal = payload["explainability"]["saliency_maps"]
     _imshow_geo(
         axes[0],
@@ -564,7 +566,7 @@ def generate_task12_figures(payload: dict[str, Any], figures_dir: Path) -> list[
     generated.append(_save(fig, figures_dir / "25_spatial_saliency_maps.png"))
 
     # 26: Spatial occlusion sensitivity (cell-wise & ring ablation)
-    fig, axes = plt.subplots(1, 2, figsize=(10.6, 4.4))
+    fig, axes = plt.subplots(1, 2, figsize=(12.8, 4.7), gridspec_kw={"wspace": 0.44})
     occ = payload["explainability"]["occlusion"]
     _imshow_geo(
         axes[0],
@@ -696,7 +698,7 @@ def generate_task12_figures(payload: dict[str, Any], figures_dir: Path) -> list[
     generated.append(_save(fig, figures_dir / "31_paired_metric_uncertainty.png"))
 
     # 32: Training and inference computational cost
-    fig, axes = plt.subplots(1, 2, figsize=(10.5, 4.2))
+    fig, axes = plt.subplots(1, 2, figsize=(11.0, 4.4), sharey=True, gridspec_kw={"wspace": 0.10})
     rt = payload["runtime_rows"]
     r_lbls = [r["model"] for r in rt]
     yr = np.arange(len(r_lbls))
@@ -709,9 +711,7 @@ def generate_task12_figures(payload: dict[str, Any], figures_dir: Path) -> list[
     axes[0].grid(axis="x", alpha=0.3)
 
     axes[1].barh(yr, [r["infer_ms_per_1k"] for r in rt], color="#34a853")
-    axes[1].set_yticks(yr)
-    axes[1].set_yticklabels(r_lbls, fontsize=8)
-    axes[1].invert_yaxis()
+    axes[1].tick_params(axis="y", left=False, labelleft=False)
     axes[1].set_xlabel("Inference Time (ms per 1,000 samples)")
     axes[1].set_title("Measured Inference Cost (no_grad)")
     axes[1].grid(axis="x", alpha=0.3)
