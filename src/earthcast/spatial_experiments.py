@@ -716,8 +716,8 @@ def _load_task12_datasets(
 
     # Exact timestamp alignment matching the canonical Task 02/05 splits
     tr_df, _ = load_trusted_aligned_targets(split="train", include_tabular=False, require_canonical_paths=True)
-    dv_df, _ = load_trusted_aligned_targets(split="dev_2023", include_tabular=False, require_canonical_paths=True)
-    ev_df, _ = load_trusted_aligned_targets(split="eval_2024", include_tabular=False, require_canonical_paths=True)
+    dv_df, _ = load_trusted_aligned_targets(split="dev", include_tabular=False, require_canonical_paths=True)
+    ev_df, _ = load_trusted_aligned_targets(split="eval", include_tabular=False, require_canonical_paths=True)
     ts_map = {t: idx for idx, t in enumerate(ts_zarr)}
 
     def _gather_split(origins: pd.DatetimeIndex, df_orig: pd.DataFrame) -> np.ndarray:
