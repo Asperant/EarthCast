@@ -8,15 +8,16 @@ import numpy as np
 
 
 def compute_fans(shape: tuple[int, ...]) -> tuple[int, int]:
-    """Compute ``(fan_in, fan_out)`` for 1D, 2D, or ND parameter shapes."""
+    """Compute ``(fan_in, fan_out)`` for 1D, 2D (in, out), or ND (out, in, *kernel) shapes."""
     if not shape or any(int(d) < 1 for d in shape):
         raise ValueError(f"Parameter shape dimensions must all be >= 1; got {shape!r}.")
     if len(shape) == 1:
         return int(shape[0]), int(shape[0])
     if len(shape) == 2:
         return int(shape[0]), int(shape[1])
+    # Convolutional weight convention: (out_channels, in_channels, *kernel_spatial_dims)
     receptive = int(np.prod(shape[2:]))
-    return int(shape[0]) * receptive, int(shape[1]) * receptive
+    return int(shape[1]) * receptive, int(shape[0]) * receptive
 
 
 def _resolve_rng(seed: int | None, rng: np.random.Generator | None) -> np.random.Generator:
