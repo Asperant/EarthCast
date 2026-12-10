@@ -52,6 +52,17 @@ from earthcast.models.spatial_cnn import (
     extract_spatial_crop,
     sync_custom_cnn_to_torch,
 )
+from earthcast.classification_data import (
+    DEFAULT_CLASSIFICATION_SPLIT_MANIFEST,
+    DEFAULT_CLASSIFICATION_TRAIN_PATH,
+    DEFAULT_CLASSIFICATION_VAL_PATH,
+)
+from earthcast.experiments import (
+    DEFAULT_MANIFEST_PATH,
+    DEFAULT_SPLIT_MANIFEST_PATH,
+    DEFAULT_TRAIN_PATH,
+    DEFAULT_VAL_PATH,
+)
 from earthcast.neural_experiments import _load_guarded_datasets, _sanitize_json, _write_json
 from earthcast.nn import (
     BatchNorm2d,
@@ -620,13 +631,13 @@ def _load_task12_datasets(
 ) -> dict[str, Any]:
     """Load strictly guarded 2015–2024 regional weather + 2015–2024 historical tabular splits."""
     tab = _load_guarded_datasets(
-        reg_train_path=Path("data/processed/regression/train_24h.parquet"),
-        reg_val_path=Path("data/processed/regression/validation_24h.parquet"),
-        reg_split_manifest_path=Path("data/processed/regression/split_manifest.json"),
-        cls_train_path=Path("data/processed/classification/train_24h.parquet"),
-        cls_val_path=Path("data/processed/classification/validation_24h.parquet"),
-        cls_split_manifest_path=Path("data/processed/classification/split_manifest.json"),
-        feature_manifest_path=Path("reports/features/feature_manifest.json"),
+        reg_train_path=DEFAULT_TRAIN_PATH,
+        reg_val_path=DEFAULT_VAL_PATH,
+        reg_split_manifest_path=DEFAULT_SPLIT_MANIFEST_PATH,
+        cls_train_path=DEFAULT_CLASSIFICATION_TRAIN_PATH,
+        cls_val_path=DEFAULT_CLASSIFICATION_VAL_PATH,
+        cls_split_manifest_path=DEFAULT_CLASSIFICATION_SPLIT_MANIFEST,
+        feature_manifest_path=DEFAULT_MANIFEST_PATH,
         quick=quick,
         synthetic_only=synthetic_only,
         seed=seed,
