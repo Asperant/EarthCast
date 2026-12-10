@@ -23,6 +23,13 @@ from earthcast.models.hybrid_cnn import (
     HybridCNNRegressor,
     TorchHybridCNNMLPNet,
 )
+from earthcast.models.hybrid_recurrent import (
+    HybridRecurrentClassifier,
+    HybridRecurrentMLPNet,
+    HybridRecurrentRegressor,
+    TorchHybridRecurrentMLPNet,
+    sync_custom_hybrid_recurrent_to_torch,
+)
 from earthcast.models.iterative_regression import (
     IterativeLinearRegression,
     compute_gradient_lipschitz_constant,
@@ -43,6 +50,17 @@ from earthcast.models.logistic_regression import (
 from earthcast.models.naive_bayes import GaussianNaiveBayes
 from earthcast.models.pca import NumPyPCA, covariance_eigendecomposition_pca
 from earthcast.models.random_forest import RandomForestClassifier, RandomForestRegressor
+from earthcast.models.recurrent import (
+    GRUClassifier,
+    GRURegressor,
+    LSTMClassifier,
+    LSTMRegressor,
+    RNNClassifier,
+    RNNRegressor,
+    RecurrentEncoderNet,
+    TorchRecurrentNet,
+    sync_custom_recurrent_to_torch,
+)
 from earthcast.models.regularized_regression import LassoRegression, RidgeRegression
 from earthcast.models.spatial_cnn import (
     SpatialCNNClassifier,
@@ -67,6 +85,8 @@ __all__ = [
     "DBSCAN",
     "DecisionTreeClassifier",
     "DecisionTreeRegressor",
+    "GRUClassifier",
+    "GRURegressor",
     "GaussianNaiveBayes",
     "GradientBoostingClassifier",
     "GradientBoostingRegressor",
@@ -74,9 +94,14 @@ __all__ = [
     "HybridCNNClassifier",
     "HybridCNNMLPNet",
     "HybridCNNRegressor",
+    "HybridRecurrentClassifier",
+    "HybridRecurrentMLPNet",
+    "HybridRecurrentRegressor",
     "IterativeLinearRegression",
     "KMeans",
     "KNNClassifier",
+    "LSTMClassifier",
+    "LSTMRegressor",
     "LassoRegression",
     "LinearSVM",
     "LogisticRegression",
@@ -85,14 +110,19 @@ __all__ = [
     "NumPyPCA",
     "PersistenceModel",
     "PrecipitationPersistenceBaseline",
+    "RNNClassifier",
+    "RNNRegressor",
     "RandomForestClassifier",
     "RandomForestRegressor",
+    "RecurrentEncoderNet",
     "RidgeRegression",
     "SpatialCNNClassifier",
     "SpatialCNNNet",
     "SpatialCNNRegressor",
     "StaticFeatureScaler",
     "TorchHybridCNNMLPNet",
+    "TorchHybridRecurrentMLPNet",
+    "TorchRecurrentNet",
     "TorchSpatialCNNNet",
     "TorchSpatialResBlock",
     "compute_gradient_lipschitz_constant",
@@ -108,4 +138,6 @@ __all__ = [
     "inspect_design_matrix_conditioning",
     "stable_sigmoid",
     "sync_custom_cnn_to_torch",
+    "sync_custom_hybrid_recurrent_to_torch",
+    "sync_custom_recurrent_to_torch",
 ]
