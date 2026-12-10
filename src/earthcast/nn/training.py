@@ -155,6 +155,7 @@ def build_adamw_weight_decays(model: Module, weight_decay: float) -> list[float]
     ``weight_decay`` for multi-dimensional linear/projection weight matrices.
     """
     from earthcast.nn.normalization import BatchNorm1d, LayerNorm
+    from earthcast.nn.spatial import BatchNorm2d, GroupNorm
 
     wd = float(weight_decay)
     if not np.isfinite(wd) or wd < 0.0:
@@ -162,7 +163,7 @@ def build_adamw_weight_decays(model: Module, weight_decay: float) -> list[float]
 
     no_decay_ids: set[int] = set()
     for mod in model.modules():
-        if isinstance(mod, (BatchNorm1d, LayerNorm)):
+        if isinstance(mod, (BatchNorm1d, BatchNorm2d, GroupNorm, LayerNorm)):
             for p in mod.parameters(recurse=False):
                 no_decay_ids.add(id(p))
 
@@ -259,23 +260,69 @@ def compute_activation_diagnostics(
     return out
 
 
+def _validate_x_input(
+    X: Any,
+    *,
+    split_name: str,
+    expected_features: int | None = None,
+) -> tuple[Any, int]:
+    """Validate 2D/ND NumPy array or dict of aligned multi-input arrays for NN training/inference."""
+    if isinstance(X, dict):
+        if not X:
+            raise ValueError(f"{split_name} dict input cannot be empty.")
+        cleaned: dict[str, np.ndarray] = {}
+        n_rows: int | None = None
+        for key, val in X.items():
+            arr = np.asarray(val, dtype=np.float64)
+            if arr.ndim < 2 or arr.shape[0] == 0 or any(int(d) == 0 for d in arr.shape):
+                raise ValueError(
+                    f"{split_name} input[{key!r}] must be non-empty >=2D array; got shape {arr.shape}."
+                )
+            if not np.isfinite(arr).all():
+                raise ValueError(f"{split_name} input[{key!r}] contains NaN or infinite values.")
+            if n_rows is None:
+                n_rows = int(arr.shape[0])
+            elif int(arr.shape[0]) != n_rows:
+                raise ValueError(
+                    f"{split_name} multi-input batch size mismatch: {key!r} has {arr.shape[0]} != {n_rows}."
+                )
+            cleaned[str(key)] = arr
+        assert n_rows is not None
+        return cleaned, n_rows
+
+    X_arr = np.asarray(X, dtype=np.float64)
+    if X_arr.ndim < 2 or X_arr.shape[0] == 0 or any(int(d) == 0 for d in X_arr.shape):
+        raise ValueError(f"{split_name} X must be a non-empty >=2D array; got shape {X_arr.shape}.")
+    if expected_features is not None and X_arr.shape[1] != expected_features:
+        raise ValueError(
+            f"{split_name} X feature count {X_arr.shape[1]} != expected {expected_features}."
+        )
+    if not np.isfinite(X_arr).all():
+        raise ValueError(f"{split_name} X contains NaN or infinite values.")
+    return X_arr, int(X_arr.shape[0])
+
+
+def _slice_x_to_tensor(X: Any, idx: Any) -> Any:
+    if isinstance(X, dict):
+        return {k: Tensor(v[idx], requires_grad=False) for k, v in X.items()}
+    return Tensor(X[idx], requires_grad=False)
+
+
 def predict_batched(
     model: Module,
-    X: np.ndarray,
+    X: Any,
     *,
     batch_size: int = 2048,
 ) -> np.ndarray:
     """Run memory-bounded inference under ``eval()`` and ``no_grad()`` without retaining graphs."""
-    X_arr = np.asarray(X, dtype=np.float64)
-    if X_arr.ndim != 2 or X_arr.shape[0] == 0:
-        raise ValueError(f"Expected non-empty 2D input matrix; got shape {X_arr.shape}.")
+    X_clean, n_samples = _validate_x_input(X, split_name="predict")
     was_training = model.training
     model.eval()
     chunks: list[np.ndarray] = []
     try:
         with no_grad():
-            for start in range(0, X_arr.shape[0], batch_size):
-                xb = Tensor(X_arr[start : start + batch_size], requires_grad=False)
+            for start in range(0, n_samples, batch_size):
+                xb = _slice_x_to_tensor(X_clean, slice(start, start + batch_size))
                 out = model(xb)
                 chunks.append(out.numpy())
     finally:
@@ -354,45 +401,39 @@ class Trainer:
 
     @staticmethod
     def _validate_dataset_arrays(
-        X: np.ndarray,
+        X: Any,
         y: np.ndarray,
         *,
         sample_weights: np.ndarray | None,
         split_name: str,
         expected_features: int | None = None,
-    ) -> tuple[np.ndarray, np.ndarray, np.ndarray | None]:
-        X_arr = np.asarray(X, dtype=np.float64)
+    ) -> tuple[Any, np.ndarray, np.ndarray | None]:
+        X_clean, n_rows = _validate_x_input(
+            X, split_name=split_name, expected_features=expected_features
+        )
         y_arr = np.asarray(y, dtype=np.float64)
-        if X_arr.ndim != 2 or X_arr.shape[0] == 0 or X_arr.shape[1] == 0:
-            raise ValueError(f"{split_name} X must be a non-empty 2D matrix; got shape {X_arr.shape}.")
-        if expected_features is not None and X_arr.shape[1] != expected_features:
+        if y_arr.ndim < 1 or y_arr.shape[0] != n_rows:
             raise ValueError(
-                f"{split_name} X feature count {X_arr.shape[1]} != expected {expected_features}."
+                f"{split_name} X ({n_rows}) and y ({y_arr.shape}) sample counts must match."
             )
-        if y_arr.ndim < 1 or y_arr.shape[0] != X_arr.shape[0]:
-            raise ValueError(
-                f"{split_name} X ({X_arr.shape[0]}) and y ({y_arr.shape}) sample counts must match."
-            )
-        if not np.isfinite(X_arr).all():
-            raise ValueError(f"{split_name} X contains NaN or infinite values.")
         if not np.isfinite(y_arr).all():
             raise ValueError(f"{split_name} y contains NaN or infinite values.")
         sw_arr: np.ndarray | None = None
         if sample_weights is not None:
             sw_arr = np.asarray(sample_weights, dtype=np.float64)
-            if sw_arr.ndim != 1 or sw_arr.shape[0] != X_arr.shape[0]:
+            if sw_arr.ndim != 1 or sw_arr.shape[0] != n_rows:
                 raise ValueError(
-                    f"{split_name} sample_weights must be 1D with length {X_arr.shape[0]}; got {sw_arr.shape}."
+                    f"{split_name} sample_weights must be 1D with length {n_rows}; got {sw_arr.shape}."
                 )
             if not np.isfinite(sw_arr).all() or np.any(sw_arr < 0.0) or float(np.sum(sw_arr)) <= 0.0:
                 raise ValueError(
                     f"{split_name} sample_weights must be finite, non-negative, and have positive sum."
                 )
-        return X_arr, y_arr, sw_arr
+        return X_clean, y_arr, sw_arr
 
     def evaluate_dataset(
         self,
-        X: np.ndarray,
+        X: Any,
         y: np.ndarray,
         *,
         sample_weights: np.ndarray | None = None,
@@ -402,10 +443,10 @@ class Trainer:
         if isinstance(eval_batch_size, bool) or int(eval_batch_size) < 1:
             raise ValueError(f"eval_batch_size must be an integer >= 1; got {eval_batch_size!r}.")
         ebs = int(eval_batch_size)
-        X_arr, y_arr, sw_arr = self._validate_dataset_arrays(
+        X_clean, y_arr, sw_arr = self._validate_dataset_arrays(
             X, y, sample_weights=sample_weights, split_name="eval"
         )
-        n = X_arr.shape[0]
+        n = int(y_arr.shape[0])
         was_training = self.model.training
         self.model.eval()
         total_weighted_loss = 0.0
@@ -415,7 +456,7 @@ class Trainer:
             with no_grad():
                 for start in range(0, n, ebs):
                     end = min(start + ebs, n)
-                    xb = Tensor(X_arr[start:end], requires_grad=False)
+                    xb = _slice_x_to_tensor(X_clean, slice(start, end))
                     yb = y_arr[start:end]
                     sw_b = sw_arr[start:end] if sw_arr is not None else None
                     out = self.model(xb)
@@ -440,10 +481,10 @@ class Trainer:
 
     def fit(
         self,
-        X_train: np.ndarray,
+        X_train: Any,
         y_train: np.ndarray,
         *,
-        X_dev: np.ndarray | None = None,
+        X_dev: Any | None = None,
         y_dev: np.ndarray | None = None,
         eval_metric_fn: Callable[[np.ndarray, np.ndarray], float] | None = None,
         sample_weights: np.ndarray | None = None,
@@ -457,20 +498,29 @@ class Trainer:
         X_tr, y_tr, sw_tr = self._validate_dataset_arrays(
             X_train, y_train, sample_weights=sample_weights, split_name="train"
         )
-        n_samples = X_tr.shape[0]
+        n_samples = int(y_tr.shape[0])
         if (X_dev is None) != (y_dev is None):
             raise ValueError("X_dev and y_dev must both be provided together or both omitted.")
-        X_dv: np.ndarray | None = None
+        X_dv: Any | None = None
         y_dv: np.ndarray | None = None
         sw_dv: np.ndarray | None = None
         if X_dev is not None and y_dev is not None:
+            exp_feats = None if isinstance(X_tr, dict) else int(X_tr.shape[1])
             X_dv, y_dv, sw_dv = self._validate_dataset_arrays(
                 X_dev,
                 y_dev,
                 sample_weights=dev_sample_weights,
                 split_name="dev",
-                expected_features=X_tr.shape[1],
+                expected_features=exp_feats,
             )
+            if isinstance(X_tr, dict):
+                if not isinstance(X_dv, dict) or set(X_tr.keys()) != set(X_dv.keys()):
+                    raise ValueError("dev dict input keys must match train dict input keys.")
+                for k in X_tr:
+                    if X_tr[k].shape[1:] != X_dv[k].shape[1:]:
+                        raise ValueError(f"dev input[{k!r}] shape {X_dv[k].shape[1:]} != train {X_tr[k].shape[1:]}.")
+            elif X_dv.shape[1:] != X_tr.shape[1:]:
+                raise ValueError(f"dev X shape {X_dv.shape[1:]} != train X shape {X_tr.shape[1:]}.")
         elif dev_sample_weights is not None:
             raise ValueError("dev_sample_weights requires X_dev and y_dev.")
 
@@ -545,7 +595,7 @@ class Trainer:
 
                 for idx in batches:
                     self.model.zero_grad()
-                    xb = Tensor(X_tr[idx], requires_grad=False)
+                    xb = _slice_x_to_tensor(X_tr, idx)
                     yb = y_tr[idx]
                     sw_b = sw_tr[idx] if sw_tr is not None else None
                     preds = self.model(xb)

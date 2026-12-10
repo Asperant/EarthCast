@@ -19,6 +19,7 @@ from earthcast.nn.checkpoint import (
     save_training_checkpoint,
 )
 from earthcast.nn.clipping import clip_grad_norm, clip_grad_value, compute_stable_global_norm
+from earthcast.nn.convolution import Conv2d
 from earthcast.nn.dropout import Dropout
 from earthcast.nn.initialization import (
     INITIALIZATION_METHODS,
@@ -35,6 +36,7 @@ from earthcast.nn.layers import Linear
 from earthcast.nn.module import Module
 from earthcast.nn.normalization import BatchNorm1d, LayerNorm
 from earthcast.nn.parameter import Parameter
+from earthcast.nn.pooling import AvgPool2d, Flatten, GlobalAveragePool2d, MaxPool2d
 from earthcast.nn.residual import ResidualBlock
 from earthcast.nn.schedulers import (
     CosineAnnealingLR,
@@ -47,6 +49,7 @@ from earthcast.nn.schedulers import (
     make_scheduler,
 )
 from earthcast.nn.sequential import Sequential
+from earthcast.nn.spatial import BatchNorm2d, GroupNorm, SpatialAggregator, SpatialResidualBlock
 from earthcast.nn.training import (
     Trainer,
     build_adamw_weight_decays,
@@ -60,11 +63,17 @@ from earthcast.nn.training import (
 )
 
 __all__ = [
+    "AvgPool2d",
     "BatchNorm1d",
+    "BatchNorm2d",
+    "Conv2d",
     "CosineAnnealingLR",
     "Dropout",
     "ExponentialLR",
+    "Flatten",
     "GELU",
+    "GlobalAveragePool2d",
+    "GroupNorm",
     "INITIALIZATION_METHODS",
     "Identity",
     "LRScheduler",
@@ -72,6 +81,7 @@ __all__ = [
     "LeakyReLU",
     "Linear",
     "LinearWarmupLR",
+    "MaxPool2d",
     "Module",
     "Parameter",
     "ReLU",
@@ -81,6 +91,8 @@ __all__ = [
     "SiLU",
     "Sigmoid",
     "Softplus",
+    "SpatialAggregator",
+    "SpatialResidualBlock",
     "StepLR",
     "Tanh",
     "Trainer",
