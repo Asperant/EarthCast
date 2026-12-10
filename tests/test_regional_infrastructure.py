@@ -856,3 +856,117 @@ def test_cnn_readiness_verification_complete_vs_partial(tmp_path: Path) -> None:
         target_paths=tp,
     )
     assert not_ready_rep["cnn_ready"] is False
+
+
+def test_task11_1_review_fixes_normalizer_coordinates_nondefault_grid_and_preflight(tmp_path: Path) -> None:
+    import zarr
+    from earthcast.regional.dataset import build_regional_dataset
+    from earthcast.regional.storage import compute_zarr_full_content_fingerprint, verify_zarr_stored_coordinates
+    from earthcast.regional.validation import run_regional_experiment_preflight
+
+    tp = _write_synthetic_target_parquets(tmp_path)
+    # 1. Non-default odd-sized rectangular grid (5x7 instead of default 9x9)
+    g_custom = RegionalGridConfig(grid_height=5, grid_width=7)
+    ts_all = pd.date_range("2022-12-29 00:00", "2024-01-03 23:00", freq="1h", tz="UTC")
+    rng = np.random.default_rng(77)
+    n_t = len(ts_all)
+    arr = rng.normal(loc=15.0, scale=2.5, size=(n_t, 11, 5, 7)).astype(np.float32)
+    arr[:, 2] = np.clip(65.0 + rng.uniform(-5, 5, size=(n_t, 5, 7)), 5, 99)
+    arr[:, 3] = np.abs(rng.normal(0.0, 0.5, size=(n_t, 5, 7)))
+    arr[:, 4] = 995.0 + rng.normal(0.0, 2.0, size=(n_t, 5, 7))
+    arr[:, 5] = 1012.0 + rng.normal(0.0, 2.0, size=(n_t, 5, 7))
+    arr[:, 6] = np.abs(rng.normal(8.0, 1.5, size=(n_t, 5, 7)))
+    angles = rng.uniform(0, 2 * np.pi, size=(n_t, 5, 7))
+    arr[:, 7] = np.sin(angles)
+    arr[:, 8] = np.cos(angles)
+    arr[:, 9] = np.clip(40.0 + rng.normal(0, 10, size=(n_t, 5, 7)), 0, 100)
+    arr[:, 10] = np.maximum(0.0, 250.0 * rng.uniform(0, 1, size=(n_t, 5, 7)))
+    elev = np.linspace(0.0, 300.0, 35).reshape(5, 7)
+
+    store_p = tmp_path / "custom_5x7.zarr"
+    rep = build_regional_zarr_store_from_arrays(
+        store_path=store_p,
+        tensor=arr,
+        timestamps_utc=ts_all,
+        grid=g_custom,
+        elevation_hw=elev,
+        is_complete=True,
+        time_chunk=168,
+    )
+    assert rep["fingerprint_version"] == "full_content_v2"
+    norm = RegionalChannelNormalizer().fit_from_zarr(store_p)
+    norm_path = tmp_path / "norm.json"
+    norm.save(norm_path)
+
+    # build_regional_dataset automatically reads grid (5, 7) from store attrs and validates normalizer
+    ds_tr_sp = build_regional_dataset(
+        store_path=store_p,
+        split="train",
+        lookback_hours=1,
+        mode="spatial",
+        normalizer=norm,
+        require_canonical_paths=False,
+        target_paths=tp,
+    )
+    x0, _ = ds_tr_sp[0]
+    assert x0.shape == (11, 5, 7)
+
+    # 2. Normalizer fingerprint mismatch & stale partial normalizer rejection
+    bad_norm = RegionalChannelNormalizer.from_dict({**norm.to_dict(), "dataset_fingerprint": "deadbeef" * 8})
+    with pytest.raises(ValueError, match="fingerprint mismatch"):
+        build_regional_dataset(
+            store_path=store_p,
+            split="train",
+            lookback_hours=1,
+            mode="spatial",
+            normalizer=bad_norm,
+            require_canonical_paths=False,
+            target_paths=tp,
+        )
+    # Explicit synthetic override allows testing when intentionally configured
+    ds_override = build_regional_dataset(
+        store_path=store_p,
+        split="train",
+        lookback_hours=1,
+        mode="spatial",
+        normalizer=bad_norm,
+        require_canonical_paths=False,
+        allow_synthetic_normalizer_mismatch=True,
+        target_paths=tp,
+    )
+    assert ds_override[0][0].shape == (11, 5, 7)
+
+    # Stale partial normalizer rejected when require_canonical_normalizer_period=True
+    with pytest.raises(ValueError, match="does not match full canonical 2015-2022 period|sample count"):
+        build_regional_dataset(
+            store_path=store_p,
+            split="train",
+            lookback_hours=1,
+            mode="spatial",
+            normalizer=norm,
+            require_canonical_paths=False,
+            require_canonical_normalizer_period=True,
+            target_paths=tp,
+        )
+
+    # 3. Preflight check succeeds cleanly before corruption
+    pref_rep = run_regional_experiment_preflight(
+        store_path=store_p,
+        normalizer_path=norm_path,
+        reports_dir=tmp_path / "pref_reports",
+        require_canonical_paths=False,
+        require_readiness_report=False,
+        target_paths=tp,
+    )
+    assert pref_rep["preflight_passed"] is True
+    assert (tmp_path / "pref_reports" / "regional-preflight-report.json").exists()
+
+    # 4. Stored coordinate corruption changes fingerprint and is caught by coordinate & store validation
+    fp_orig = rep["full_content_fingerprint_sha256"]
+    root = zarr.open_group(str(store_p), mode="r+")
+    root["latitude"][0] = 90.0
+    assert compute_zarr_full_content_fingerprint(store_p) != fp_orig
+    with pytest.raises(ValueError, match="descending|mismatch"):
+        verify_zarr_stored_coordinates(store_p, grid=g_custom)
+    with pytest.raises(ValueError, match="descending|mismatch"):
+        validate_regional_store(store_p, grid=g_custom)

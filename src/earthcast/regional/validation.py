@@ -15,7 +15,12 @@ from earthcast.regional.config import (
     validate_permitted_timestamps,
 )
 from earthcast.regional.grid import RegionalGridConfig
-from earthcast.regional.storage import compute_zarr_full_content_fingerprint, open_regional_xarray
+from earthcast.regional.storage import (
+    compute_zarr_full_content_fingerprint,
+    open_regional_xarray,
+    open_regional_zarr_arrays,
+    verify_zarr_stored_coordinates,
+)
 
 
 def validate_regional_store(
@@ -45,14 +50,12 @@ def validate_regional_store(
                 f"gaps={missing_hours}, len={len(ts_utc)} vs expected={expected_steps}"
             )
 
-        # 2. Spatial & schema QA
+        # 2. Spatial & schema QA (verify stored 1D coordinate arrays and static_features meshes)
         channels = tuple(str(c) for c in ds["channel"].values)
         if channels != CANONICAL_DYNAMIC_CHANNELS:
             raise ValueError(f"Channel order mismatch: {channels} != {CANONICAL_DYNAMIC_CHANNELS}")
 
-        obs_lats = np.asarray(ds["latitude"].values, dtype=np.float64)
-        obs_lons = np.asarray(ds["longitude"].values, dtype=np.float64)
-        coord_check = g.verify_coordinates(obs_lats, obs_lons, atol=0.15)
+        coord_check = verify_zarr_stored_coordinates(store_path, grid=g, atol=1e-5, allow_partial=allow_partial)
 
         weather_da = ds["weather"]
         if tuple(weather_da.dims) != ("time", "channel", "latitude", "longitude"):
@@ -198,3 +201,104 @@ def validate_regional_store(
         return report
     finally:
         ds.close()
+
+
+def run_regional_experiment_preflight(
+    *,
+    store_path: Path,
+    normalizer_path: Path,
+    readiness_report_path: Path = Path("reports/data/task11/cnn-readiness-report.json"),
+    reports_dir: Path | None = None,
+    expected_store_fingerprint: str | None = None,
+    require_canonical_paths: bool = True,
+    require_readiness_report: bool = True,
+    target_paths: dict[str, Path] | None = None,
+) -> dict[str, Any]:
+    """Perform once-per-experiment fail-closed verification of complete regional store, targets, and normalizer."""
+    from earthcast.regional.normalization import RegionalChannelNormalizer
+    from earthcast.regional.windows import build_target_alignment_summary
+
+    qa = validate_regional_store(store_path, reports_dir=None, allow_partial=False)
+    if not bool(qa.get("dataset_complete_for_planned_span", False)):
+        raise ValueError(f"Regional store '{store_path}' is not marked complete for planned span.")
+
+    actual_fp = str(qa["full_content_fingerprint_sha256"])
+    if expected_store_fingerprint is not None and actual_fp != expected_store_fingerprint:
+        raise ValueError(
+            f"Regional store fingerprint {actual_fp} != expected {expected_store_fingerprint}"
+        )
+
+    weather_arr, static_arr, ts_utc, attrs = open_regional_zarr_arrays(store_path, allow_partial=False)
+    grid = RegionalGridConfig.from_dict(json.loads(attrs["grid_config_json"]))
+    if static_arr is None:
+        raise ValueError(f"Regional store '{store_path}' is missing static_features.")
+
+    norm = RegionalChannelNormalizer.load(normalizer_path)
+    norm_check = norm.validate_against_store(
+        store_fingerprint=actual_fp,
+        grid_n_cells=grid.n_cells,
+        allow_fingerprint_mismatch=False,
+        require_canonical_train_period=require_canonical_paths,
+    )
+
+    tp = dict(target_paths or {})
+    align_tp = {
+        k: v
+        for k, v in tp.items()
+        if k in {"reg_train_path", "reg_val_path", "cls_train_path", "cls_val_path"}
+    }
+    align = build_target_alignment_summary(
+        ts_utc,
+        require_canonical_paths=require_canonical_paths,
+        require_full_coverage=True,
+        **align_tp,
+    )
+    if not bool(align.get("full_coverage_verified", False)):
+        raise ValueError("Regional target alignment does not have full split coverage.")
+
+    readiness_verified = False
+    readiness_fp: str | None = None
+    if require_readiness_report:
+        if not readiness_report_path.exists():
+            raise FileNotFoundError(f"Task 11 readiness report not found: {readiness_report_path}")
+        r_data = json.loads(readiness_report_path.read_text(encoding="utf-8"))
+        if not bool(r_data.get("cnn_ready", False)):
+            raise ValueError(f"Task 11 readiness report indicates cnn_ready=False: {readiness_report_path}")
+        if bool(r_data.get("holdout_2025_accessed", False)):
+            raise PermissionError("Task 11 readiness report indicates 2025 holdout access!")
+        readiness_fp = r_data.get("dataset_fingerprint_sha256")
+        if readiness_fp != actual_fp:
+            raise ValueError(
+                f"Task 11 readiness fingerprint {readiness_fp} != store fingerprint {actual_fp}"
+            )
+        readiness_verified = True
+
+    preflight = {
+        "preflight_passed": True,
+        "holdout_2025_accessed": False,
+        "store_path": str(store_path),
+        "fingerprint_version": attrs.get("fingerprint_version"),
+        "full_content_fingerprint_sha256": actual_fp,
+        "previous_v1_fingerprint_provenance": attrs.get("previous_v1_fingerprint_provenance"),
+        "weather_shape": [int(x) for x in weather_arr.shape],
+        "static_shape": [int(x) for x in static_arr.shape],
+        "grid_config": grid.to_dict(),
+        "temporal_qa": qa["temporal_qa"],
+        "spatial_qa": qa["spatial_qa"],
+        "normalizer_path": str(normalizer_path),
+        "normalizer_compatibility": norm_check,
+        "target_alignment": {
+            "full_coverage_verified": align["full_coverage_verified"],
+            "canonical_paths_and_sha256_verified": align["canonical_paths_and_sha256_verified"],
+            "split_counts": {k: v["n_origins"] for k, v in align["splits"].items()},
+        },
+        "readiness_report_path": str(readiness_report_path) if require_readiness_report else None,
+        "readiness_verified": readiness_verified,
+    }
+    if reports_dir is not None:
+        reports_dir.mkdir(parents=True, exist_ok=True)
+        (reports_dir / "regional-preflight-report.json").write_text(
+            json.dumps(preflight, indent=2),
+            encoding="utf-8",
+        )
+    return preflight

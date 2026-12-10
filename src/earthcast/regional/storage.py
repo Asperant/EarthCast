@@ -33,6 +33,12 @@ from earthcast.regional.download import (
 from earthcast.regional.grid import RegionalGridConfig
 
 STATIC_FEATURE_CHANNELS: tuple[str, ...] = ("latitude", "longitude", "elevation_m")
+FINGERPRINT_VERSION = "full_content_v2"
+LEGACY_TASK11_1_FINGERPRINT_V1 = "6b4a7ea668f57bb68aec0ea0a64339d28019b22bdc36817cf6a7540ab84082fd"
+FINGERPRINT_UPGRADE_REASON = (
+    "full_content_v2 hashes actual stored Zarr latitude/longitude coordinate arrays rather than "
+    "reconstructing them from grid metadata, ensuring stored coordinate corruption alters the digest."
+)
 
 
 def _compute_dir_size_bytes(path: Path) -> int:
@@ -53,7 +59,7 @@ def _canonical_fingerprint_header(
     grid: RegionalGridConfig,
 ) -> bytes:
     header = {
-        "fingerprint_version": "full_content_v1",
+        "fingerprint_version": FINGERPRINT_VERSION,
         "dtype": "float32",
         "byte_order": "little_endian",
         "weather_shape": [int(x) for x in shape],
@@ -79,6 +85,8 @@ def compute_full_content_fingerprint(
     static_array: np.ndarray,
     timestamps_utc: pd.DatetimeIndex,
     grid: RegionalGridConfig,
+    latitudes: np.ndarray | None = None,
+    longitudes: np.ndarray | None = None,
     provider_name: str = "open_meteo_era5",
     channel_names: tuple[str, ...] = CANONICAL_DYNAMIC_CHANNELS,
     static_channel_names: tuple[str, ...] = STATIC_FEATURE_CHANNELS,
@@ -86,14 +94,16 @@ def compute_full_content_fingerprint(
 ) -> str:
     """Compute a deterministic streaming SHA-256 fingerprint across 100% of dataset bytes.
 
-    Hashes canonical metadata, coordinate axes, all timestamps, all static features,
-    and every dynamic observation streamed slice-by-slice without copying full arrays.
+    Hashes canonical metadata, actual stored coordinate axes, all timestamps, all static
+    features, and every dynamic observation streamed slice-by-slice without full copies.
     """
     n_time = int(weather_source.shape[0])
     static_f32 = np.ascontiguousarray(static_array, dtype="<f4")
     time_i64 = np.ascontiguousarray(timestamps_utc.tz_convert("UTC").asi8, dtype="<i8")
-    lats_f64 = np.ascontiguousarray(grid.latitudes, dtype="<f8")
-    lons_f64 = np.ascontiguousarray(grid.longitudes, dtype="<f8")
+    lats_src = grid.latitudes if latitudes is None else latitudes
+    lons_src = grid.longitudes if longitudes is None else longitudes
+    lats_f64 = np.ascontiguousarray(lats_src, dtype="<f8")
+    lons_f64 = np.ascontiguousarray(lons_src, dtype="<f8")
 
     h = hashlib.sha256()
     h.update(
@@ -119,8 +129,41 @@ def compute_full_content_fingerprint(
     return h.hexdigest()
 
 
+def verify_zarr_stored_coordinates(
+    store_path: Path,
+    *,
+    grid: RegionalGridConfig | None = None,
+    atol: float = 1e-5,
+    allow_partial: bool = True,
+) -> dict[str, Any]:
+    """Verify actual Zarr stored latitude/longitude arrays and static coordinate meshes against grid metadata."""
+    _, static_arr, _, attrs = open_regional_zarr_arrays(store_path, allow_partial=allow_partial)
+    g = grid or RegionalGridConfig.from_dict(json.loads(attrs["grid_config_json"]))
+    ds = xr.open_zarr(store_path, consolidated=True)
+    try:
+        actual_lats = np.asarray(ds["latitude"].values, dtype=np.float64)
+        actual_lons = np.asarray(ds["longitude"].values, dtype=np.float64)
+    finally:
+        ds.close()
+
+    coord_report = g.verify_coordinates(actual_lats, actual_lons, atol=atol)
+    if static_arr is not None:
+        st_np = np.asarray(static_arr[:], dtype=np.float64)
+        exp_lat2d, exp_lon2d = g.coordinate_mesh()
+        if st_np.shape[0] < 2 or st_np.shape[1:] != (g.grid_height, g.grid_width):
+            raise ValueError(f"Unexpected static_features shape {st_np.shape} for grid {(g.grid_height, g.grid_width)}")
+        max_st_lat_err = float(np.max(np.abs(st_np[0] - exp_lat2d)))
+        max_st_lon_err = float(np.max(np.abs(st_np[1] - exp_lon2d)))
+        if max_st_lat_err > 1e-4 or max_st_lon_err > 1e-4:
+            raise ValueError(
+                f"Static feature coordinate mesh mismatch: lat_err={max_st_lat_err:.6g}, lon_err={max_st_lon_err:.6g}"
+            )
+        coord_report["static_coord_max_err_deg"] = float(max(max_st_lat_err, max_st_lon_err))
+    return coord_report
+
+
 def compute_zarr_full_content_fingerprint(store_path: Path, *, chunk_hours: int = 168) -> str:
-    """Recompute streaming full-content SHA-256 fingerprint directly from a saved Zarr store."""
+    """Recompute streaming full-content SHA-256 fingerprint directly from saved Zarr data and coordinate arrays."""
     weather_arr, static_arr, ts_utc, attrs = open_regional_zarr_arrays(store_path, allow_partial=True)
     if static_arr is None:
         raise ValueError(f"Regional Zarr store missing static_features: {store_path}")
@@ -129,6 +172,8 @@ def compute_zarr_full_content_fingerprint(store_path: Path, *, chunk_hours: int 
     try:
         ch_names = tuple(str(c) for c in ds["channel"].values)
         st_names = tuple(str(c) for c in ds["static_channel"].values)
+        actual_lats = np.asarray(ds["latitude"].values, dtype=np.float64)
+        actual_lons = np.asarray(ds["longitude"].values, dtype=np.float64)
     finally:
         ds.close()
     return compute_full_content_fingerprint(
@@ -136,6 +181,8 @@ def compute_zarr_full_content_fingerprint(store_path: Path, *, chunk_hours: int 
         static_array=np.asarray(static_arr[:], dtype=np.float32),
         timestamps_utc=ts_utc,
         grid=grid,
+        latitudes=actual_lats,
+        longitudes=actual_lons,
         provider_name=str(attrs.get("provider", "open_meteo_era5")),
         channel_names=ch_names,
         static_channel_names=st_names,
@@ -266,7 +313,9 @@ def build_regional_zarr_store_from_arrays(
             "dtype": "float32",
             "dataset_complete_for_planned_span": bool(is_complete),
             "fingerprint_type": "full_content_streaming_sha256",
+            "fingerprint_version": FINGERPRINT_VERSION,
             "full_content_fingerprint_sha256": expected_fp,
+            "previous_v1_fingerprint_provenance": LEGACY_TASK11_1_FINGERPRINT_V1,
         },
     )
 
@@ -291,7 +340,8 @@ def build_regional_zarr_store_from_arrays(
         ds.to_zarr(tmp_store, mode="w", consolidated=True, encoding=encoding, zarr_format=2)
         write_sec = time.perf_counter() - t0
 
-        # 2. Validate & verify full-content fingerprint directly from disk BEFORE replacing any existing store
+        # 2. Validate stored coordinates & full-content fingerprint directly from disk BEFORE publishing
+        verify_zarr_stored_coordinates(tmp_store, grid=grid, atol=1e-5, allow_partial=True)
         recomputed_fp = compute_zarr_full_content_fingerprint(tmp_store, chunk_hours=time_chunk)
         if recomputed_fp != expected_fp:
             raise ValueError(
@@ -339,12 +389,10 @@ def build_regional_zarr_store_from_arrays(
         "compression_ratio": float(uncompressed_bytes / max(1, disk_bytes)),
         "write_seconds": float(write_sec),
         "fingerprint_type": "full_content_streaming_sha256",
+        "fingerprint_version": FINGERPRINT_VERSION,
         "full_content_fingerprint_sha256": expected_fp,
-        "legacy_sampled_fingerprint_note": (
-            "Task 11.1 full-content streaming SHA-256 covers 100% of dynamic weather values, static features, "
-            "timestamps, coordinates, shapes, and ordering; distinct from and not equivalent to Task 11's "
-            "first/last-24h sampled digest."
-        ),
+        "previous_v1_fingerprint_provenance": LEGACY_TASK11_1_FINGERPRINT_V1,
+        "fingerprint_upgrade_reason": FINGERPRINT_UPGRADE_REASON,
         "dataset_complete_for_planned_span": bool(is_complete),
         "quantization_f64_to_f32": quant,
         "first_timestamp_utc": timestamps_utc[0].isoformat(),
