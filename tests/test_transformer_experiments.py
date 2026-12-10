@@ -132,3 +132,86 @@ def test_frozen_selection_invariant_to_eval_labels_and_rejects_corruption(tmp_pa
     with pytest.raises(PermissionError, match="escapes permitted artifact directory"):
         run_transformer_experiments(reports_dir=rep_a, artifacts_dir=art_a, eval_only=True, quick=True, synthetic_only=True, seed=7)
     man_file.write_text(orig_man, encoding="utf-8")
+
+
+def test_completed_run_index_strict_resume_and_runtime_provenance(tmp_path: Path) -> None:
+    from earthcast.benchmark_registry import (
+        COMPLETED_RUN_INDEX_FILENAME,
+        save_completed_run_entry,
+        verify_completed_run_entry,
+    )
+
+    art_dir = tmp_path / "artifacts"
+    rng = np.random.default_rng(11)
+    hourly = rng.normal(0.0, 1.0, size=(200, 11)).astype(np.float32)
+    f_names = [f"f{i}" for i in range(11)]
+    tr_pos = np.arange(30, 130, dtype=np.int64)
+    dv_pos = np.arange(130, 170, dtype=np.int64)
+    y_tr = rng.normal(0.0, 1.0, size=len(tr_pos)).astype(np.float64)
+    y_dv = rng.normal(0.0, 1.0, size=len(dv_pos)).astype(np.float64)
+    spec = te.TransformerCandidateSpec(
+        "tiny_tr_test", "TinyTrans", "regression", "Transformer", "transformer", "center_11", 6,
+        d_model=16, num_heads=2, num_layers=1, d_ff=32, batch_size=32, max_epochs=2, patience=2, residual_target=False,
+    )
+    base_meta = {
+        "dataset_fingerprint": "syn_fp",
+        "normalization_identity": "norm_fp",
+        "normalizer_config_fingerprint": "norm_fp",
+        "training_scope": "2015-2022_n100",
+        "target_fingerprints": {"reg": "t1"},
+        "origin_fingerprints": {"tr": "o1"},
+        "train_sample_identity": "n100_a",
+        "dev_sample_identity": "n40_b",
+        "temporal_cache_fingerprint": "cache_fp",
+        "git_commit": "commit_a",
+        "training_source_sha256": "src_sha_a",
+    }
+    ckpt_dir = art_dir / spec.candidate_id
+    out1 = te._train_or_resume_torch_candidate(
+        spec, hourly_arr=hourly, feature_names=f_names, tr_pos=tr_pos, dv_pos=dv_pos,
+        y_tr=y_tr, y_dev=y_dv, seed=42, ckpt_dir=ckpt_dir, base_metadata=base_meta, resume=False,
+    )
+    assert out1["resumed_from_checkpoint"] is False
+    assert out1["original_fit_sec"] > 0.0
+    assert out1["training_completed"] is True
+    assert out1["original_training_source_commit"] == "commit_a"
+
+    # Identical resume identity reuses checkpoint and preserves exact original_fit_sec
+    out2 = te._train_or_resume_torch_candidate(
+        spec, hourly_arr=hourly, feature_names=f_names, tr_pos=tr_pos, dv_pos=dv_pos,
+        y_tr=y_tr, y_dev=y_dv, seed=42, ckpt_dir=ckpt_dir, base_metadata=base_meta, resume=True,
+    )
+    assert out2["resumed_from_checkpoint"] is True
+    assert out2["original_fit_sec"] == pytest.approx(out1["original_fit_sec"])
+    assert out2["resume_load_sec"] > 0.0
+
+    # Source commit or dataset change must NOT silently reuse checkpoint under old identity
+    changed_meta = {**base_meta, "git_commit": "commit_b", "training_source_sha256": "src_sha_b"}
+    out3 = te._train_or_resume_torch_candidate(
+        spec, hourly_arr=hourly, feature_names=f_names, tr_pos=tr_pos, dv_pos=dv_pos,
+        y_tr=y_tr, y_dev=y_dv, seed=42, ckpt_dir=ckpt_dir, base_metadata=changed_meta, resume=True,
+    )
+    assert out3["resumed_from_checkpoint"] is False
+    assert out3["original_training_source_commit"] == "commit_b"
+
+    # Unrecoverable fit_sec stored cleanly as None (never 0.0) in verified migration entry
+    idx_path = art_dir / COMPLETED_RUN_INDEX_FILENAME
+    idx_data = json.loads(idx_path.read_text(encoding="utf-8"))
+    entry = dict(idx_data["entries"][spec.candidate_id])
+    entry["original_fit_sec"] = None
+    entry["original_fit_sec_unavailable_reason"] = "historical_log_omitted_per_candidate_fit_sec"
+    save_completed_run_entry(idx_path, spec.candidate_id, entry)
+    out4 = te._train_or_resume_torch_candidate(
+        spec, hourly_arr=hourly, feature_names=f_names, tr_pos=tr_pos, dv_pos=dv_pos,
+        y_tr=y_tr, y_dev=y_dv, seed=42, ckpt_dir=ckpt_dir, base_metadata=changed_meta, resume=True,
+    )
+    assert out4["resumed_from_checkpoint"] is True
+    assert out4["original_fit_sec"] is None
+    assert out4["fit_sec"] is None
+    assert out4["original_fit_sec_unavailable_reason"] == "historical_log_omitted_per_candidate_fit_sec"
+
+    # Verify fail-closed rejection on zero original_fit_sec or source mismatch directly
+    bad_entry = dict(entry, original_fit_sec=0.0, original_fit_sec_unavailable_reason=None)
+    save_completed_run_entry(idx_path, spec.candidate_id, bad_entry)
+    with pytest.raises(ValueError, match="zero/non-positive original_fit_sec"):
+        verify_completed_run_entry(idx_path, spec.candidate_id, ckpt_dir, {**entry}, require_source_match=False)

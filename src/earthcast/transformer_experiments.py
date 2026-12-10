@@ -32,6 +32,7 @@ from earthcast.autodiff import (
     softmax,
 )
 from earthcast.benchmark_registry import (
+    COMPLETED_RUN_INDEX_FILENAME,
     apply_serialized_calibrator_bundle,
     compute_artifact_checksums,
     compute_source_provenance,
@@ -39,9 +40,11 @@ from earthcast.benchmark_registry import (
     load_verified_lightgbm_artifact,
     load_verified_torch_artifact,
     resolve_permitted_artifact_path,
+    save_completed_run_entry,
     save_verified_lightgbm_artifact,
     save_verified_torch_artifact,
     serialize_calibrator_bundle,
+    verify_completed_run_entry,
 )
 from earthcast.classification_metrics import (
     average_precision_score,
@@ -754,51 +757,122 @@ def _train_or_resume_torch_candidate(
     f_dim = int(hourly_arr.shape[1])
     tab_dim = int(x_tab_tr.shape[1]) if x_tab_tr is not None else None
     spec_dict = {**asdict(spec), "f_dim": f_dim, "tab_dim": tab_dim}
+    architecture = f"{spec.arch_kind}_L{spec.lookback}_H{spec.num_heads}_D{spec.d_model}"
+    target_definition = "target_temperature_24h" if spec.task == "regression" else "target_rain_24h"
+    target_transformation = (
+        "legacy_residual_standardized"
+        if (spec.task == "regression" and spec.residual_target)
+        else ("standardized" if spec.task == "regression" else f"bce_{spec.pos_weight_mode}")
+    )
+    training_algorithm = f"torch_cpu_float32_{spec.arch_kind}"
+    optimizer_config = {
+        "optimizer": "AdamW",
+        "lr": float(spec.lr),
+        "weight_decay": float(spec.weight_decay),
+        "scheduler": "CosineAnnealingLR",
+        "T_max": int(max(1, spec.max_epochs)),
+        "max_epochs": int(spec.max_epochs),
+        "patience": int(spec.patience),
+        "batch_size": int(spec.batch_size),
+        "loss": "MSELoss" if spec.task == "regression" else f"BCEWithLogitsLoss_{spec.pos_weight_mode}",
+    }
+    current_commit = str(base_metadata.get("git_commit", "unknown"))
+    expected_identity = {
+        "candidate_id": spec.candidate_id,
+        "spec_dict": spec_dict,
+        "training_algorithm": training_algorithm,
+        "architecture": architecture,
+        "seed": int(seed),
+        "dataset_fingerprint": base_metadata.get("dataset_fingerprint"),
+        "target_fingerprints": base_metadata.get("target_fingerprints"),
+        "origin_fingerprints": base_metadata.get("origin_fingerprints"),
+        "train_sample_identity": base_metadata.get("train_sample_identity"),
+        "dev_sample_identity": base_metadata.get("dev_sample_identity"),
+        "feature_ordering": list(feature_names),
+        "normalizer_config_fingerprint": base_metadata.get("normalizer_config_fingerprint"),
+        "temporal_cache_fingerprint": base_metadata.get("temporal_cache_fingerprint"),
+        "target_transformation": target_transformation,
+        "optimizer_config": optimizer_config,
+        "original_training_source_commit": current_commit,
+        "training_source_sha256": base_metadata.get("training_source_sha256"),
+    }
+    index_path = ckpt_dir.parent / COMPLETED_RUN_INDEX_FILENAME
+    candidate_key = ckpt_dir.name
     meta_path = ckpt_dir / "metadata.json"
     weights_path = ckpt_dir / "model_state.pt"
-    if resume and meta_path.exists() and weights_path.exists():
+    if resume and index_path.exists() and meta_path.exists() and weights_path.exists():
+        t_res0 = time.perf_counter()
         try:
-            existing_meta = json.loads(meta_path.read_text(encoding="utf-8"))
-            if (
-                existing_meta.get("spec_dict") == _sanitize_json(spec_dict)
-                and int(existing_meta.get("seed", -1)) == int(seed)
-                and existing_meta.get("dataset_fingerprint") == base_metadata.get("dataset_fingerprint")
-                and list(existing_meta.get("feature_ordering", [])) == feature_names
-            ):
-                mdl_r = _build_torch_model_from_spec(spec, f_dim, tab_dim=tab_dim)
-                verified_m = load_verified_torch_artifact(
-                    mdl_r,
-                    ckpt_dir,
-                    expected_sha256=existing_meta["weights_sha256"],
-                    expected_architecture=existing_meta["architecture"],
-                    expected_feature_ordering=feature_names,
-                    expected_target_definition=existing_meta["target_definition"],
-                    expected_dataset_fingerprint=existing_meta["dataset_fingerprint"],
+            idx_entry = verify_completed_run_entry(
+                index_path,
+                candidate_key,
+                ckpt_dir,
+                expected_identity,
+                require_source_match=True,
+                artifact_file="model_state.pt",
+            )
+        except (FileNotFoundError, KeyError):
+            idx_entry = None
+        except ValueError as exc:
+            # Fail closed on disk weight/metadata corruption; only retrain when recorded identity legitimately changed.
+            msg = str(exc)
+            if "checksum mismatch" in msg or "corruption" in msg.lower():
+                raise
+            idx_entry = None
+        if idx_entry is not None:
+            mdl_r = _build_torch_model_from_spec(spec, f_dim, tab_dim=tab_dim)
+            load_kwargs: dict[str, Any] = {
+                "expected_sha256": idx_entry["weights_sha256"],
+                "expected_metadata_sha256": idx_entry["metadata_sha256"],
+                "expected_architecture": architecture,
+                "expected_feature_ordering": feature_names,
+                "expected_target_definition": target_definition,
+                "expected_dataset_fingerprint": base_metadata.get("dataset_fingerprint"),
+                "permitted_artifacts_root": ckpt_dir.parent,
+            }
+            if not idx_entry.get("migration_verified"):
+                load_kwargs.update(
+                    {
+                        "expected_target_transformation": target_transformation,
+                        "expected_normalization_identity": base_metadata.get("normalization_identity"),
+                        "expected_training_scope": base_metadata.get("training_scope"),
+                        "expected_model_config": _sanitize_json(spec_dict),
+                    }
                 )
-                t_mean = float(verified_m["t_mean"])
-                t_scale = float(verified_m["t_scale"])
-                dev_out, infer_ms = _predict_torch_model(
-                    mdl_r, spec, hourly_arr=hourly_arr, pos=dv_pos, x_tab=x_tab_dev, t_mean=t_mean, t_scale=t_scale, base=base_dev
-                )
-                return {
-                    "model": mdl_r,
-                    "t_mean": t_mean,
-                    "t_scale": t_scale,
-                    "best_epoch": int(verified_m["best_epoch"]),
-                    "dev_metric": float(verified_m["dev_metric"]),
-                    "dev_pred": dev_out,
-                    "threshold_2023": verified_m["threshold_2023"],
-                    "n_params": int(sum(p.numel() for p in mdl_r.parameters())),
-                    "fit_sec": float(verified_m.get("fit_sec", 0.0)),
-                    "infer_ms_per_1k": infer_ms,
-                    "history": verified_m.get("history", []),
-                    "ckpt_dir": str(ckpt_dir),
-                    "weights_sha256": verified_m["weights_sha256"],
-                    "metadata_sha256": _sha256_file(meta_path),
-                    "spec_dict": spec_dict,
-                }
-        except Exception:
-            pass
+            verified_m = load_verified_torch_artifact(mdl_r, ckpt_dir, **load_kwargs)
+            t_mean = float(verified_m["t_mean"])
+            t_scale = float(verified_m["t_scale"])
+            dev_out, infer_ms = _predict_torch_model(
+                mdl_r, spec, hourly_arr=hourly_arr, pos=dv_pos, x_tab=x_tab_dev, t_mean=t_mean, t_scale=t_scale, base=base_dev
+            )
+            resume_load_sec = float(time.perf_counter() - t_res0)
+            orig_fit = idx_entry.get("original_fit_sec")
+            orig_fit_val = float(orig_fit) if orig_fit is not None else None
+            return {
+                "model": mdl_r,
+                "t_mean": t_mean,
+                "t_scale": t_scale,
+                "best_epoch": int(verified_m["best_epoch"]),
+                "dev_metric": float(verified_m["dev_metric"]),
+                "dev_pred": dev_out,
+                "threshold_2023": verified_m["threshold_2023"],
+                "n_params": int(sum(p.numel() for p in mdl_r.parameters())),
+                "fit_sec": orig_fit_val,
+                "original_fit_sec": orig_fit_val,
+                "original_fit_sec_unavailable_reason": idx_entry.get("original_fit_sec_unavailable_reason"),
+                "resume_load_sec": resume_load_sec,
+                "current_execution_sec": resume_load_sec,
+                "training_completed": True,
+                "resumed_from_checkpoint": True,
+                "original_training_source_commit": str(idx_entry["original_training_source_commit"]),
+                "current_evaluation_source_commit": current_commit,
+                "infer_ms_per_1k": infer_ms,
+                "history": verified_m.get("history", []),
+                "ckpt_dir": str(ckpt_dir),
+                "weights_sha256": idx_entry["weights_sha256"],
+                "metadata_sha256": idx_entry["metadata_sha256"],
+                "spec_dict": spec_dict,
+            }
 
     torch.manual_seed(seed)
     t0 = time.perf_counter()
@@ -893,27 +967,57 @@ def _train_or_resume_torch_candidate(
         model, spec, hourly_arr=hourly_arr, pos=dv_pos, x_tab=x_tab_dev, t_mean=t_mean, t_scale=t_scale, base=base_dev
     )
     thr_2023 = float(_select_best_threshold_dev(y_dev.astype(np.int64), dev_out)) if spec.task == "classification" else None
-    fit_sec = time.perf_counter() - t0
+    fit_sec = float(time.perf_counter() - t0)
     meta_save = {
         **base_metadata,
         "candidate_id": spec.candidate_id,
         "task": spec.task,
-        "architecture": f"{spec.arch_kind}_L{spec.lookback}_H{spec.num_heads}_D{spec.d_model}",
-        "target_definition": "target_temperature_24h" if spec.task == "regression" else "target_rain_24h",
-        "target_transformation": "legacy_residual_standardized" if (spec.task == "regression" and spec.residual_target) else ("standardized" if spec.task == "regression" else f"bce_{spec.pos_weight_mode}"),
+        "training_algorithm": training_algorithm,
+        "architecture": architecture,
+        "target_definition": target_definition,
+        "target_transformation": target_transformation,
+        "optimizer_config": optimizer_config,
         "t_mean": t_mean,
         "t_scale": t_scale,
         "best_epoch": best_ep,
         "dev_metric": best_met,
         "threshold_2023": thr_2023,
         "seed": seed,
-        "feature_ordering": feature_names,
+        "feature_ordering": list(feature_names),
         "spec_dict": _sanitize_json(spec_dict),
         "model_config": _sanitize_json(spec_dict),
         "history": history,
+        "training_completed": True,
+        "original_training_source_commit": current_commit,
     }
     w_sha = save_verified_torch_artifact(model, ckpt_dir, metadata=meta_save)
     m_sha = _sha256_file(ckpt_dir / "metadata.json")
+    _write_json(
+        ckpt_dir / "runtime_provenance.json",
+        {
+            "candidate_id": spec.candidate_id,
+            "seed": int(seed),
+            "original_fit_sec": fit_sec,
+            "original_fit_sec_unavailable_reason": None,
+            "training_completed": True,
+            "resumed_from_checkpoint": False,
+            "original_training_source_commit": current_commit,
+            "weights_sha256": w_sha,
+            "metadata_sha256": m_sha,
+        },
+    )
+    save_completed_run_entry(
+        index_path,
+        candidate_key,
+        {
+            **expected_identity,
+            "weights_sha256": w_sha,
+            "metadata_sha256": m_sha,
+            "training_completed": True,
+            "original_fit_sec": fit_sec,
+            "original_fit_sec_unavailable_reason": None,
+        },
+    )
     return {
         "model": model,
         "t_mean": t_mean,
@@ -924,6 +1028,14 @@ def _train_or_resume_torch_candidate(
         "threshold_2023": thr_2023,
         "n_params": int(sum(p.numel() for p in model.parameters())),
         "fit_sec": fit_sec,
+        "original_fit_sec": fit_sec,
+        "original_fit_sec_unavailable_reason": None,
+        "resume_load_sec": 0.0,
+        "current_execution_sec": fit_sec,
+        "training_completed": True,
+        "resumed_from_checkpoint": False,
+        "original_training_source_commit": current_commit,
+        "current_evaluation_source_commit": current_commit,
         "infer_ms_per_1k": infer_ms,
         "history": history,
         "ckpt_dir": str(ckpt_dir),
@@ -1311,10 +1423,28 @@ def run_transformer_experiments(
     def _get_hourly_and_names(rep_name: str) -> tuple[np.ndarray, list[str]]:
         return _select_rep_matrix(ds, rep_name, cal_arr=cal_hourly)
 
+    y_reg_tr, y_reg_dv, y_reg_ev = ds["y_reg_tr"], ds["y_reg_dev"], ds["y_reg_eval"]
+    y_cls_tr, y_cls_dv, y_cls_ev = ds["y_cls_tr"], ds["y_cls_dev"], ds["y_cls_eval"]
     norm_state = ds["normalizer_state"]
     norm_range = norm_state.get("train_range_utc", {})
     norm_cfg_fp = hashlib.sha256(json.dumps(norm_state, sort_keys=True, allow_nan=False).encode("utf-8")).hexdigest()
     tr_pos, dv_pos, ev_pos = ds["train_pos"], ds["dev_pos"], ds["eval_pos"]
+    target_fps = {
+        "reg_train_sha256": hashlib.sha256(np.ascontiguousarray(y_reg_tr, dtype=np.float64).tobytes()).hexdigest(),
+        "reg_dev_sha256": hashlib.sha256(np.ascontiguousarray(y_reg_dv, dtype=np.float64).tobytes()).hexdigest(),
+        "cls_train_sha256": hashlib.sha256(np.ascontiguousarray(y_cls_tr, dtype=np.int64).tobytes()).hexdigest(),
+        "cls_dev_sha256": hashlib.sha256(np.ascontiguousarray(y_cls_dv, dtype=np.int64).tobytes()).hexdigest(),
+    }
+    origin_fps = {
+        "train_pos_sha256": hashlib.sha256(np.ascontiguousarray(tr_pos, dtype=np.int64).tobytes()).hexdigest(),
+        "dev_pos_sha256": hashlib.sha256(np.ascontiguousarray(dv_pos, dtype=np.int64).tobytes()).hexdigest(),
+    }
+    temporal_cache_fp = str(
+        ds["temporal"].get("cache_npz_sha256")
+        or hashlib.sha256(
+            np.ascontiguousarray(ds["temporal"]["center_plus_summary_37"], dtype=np.float32).tobytes()
+        ).hexdigest()
+    )
     base_meta = {
         "dataset_fingerprint": ds["dataset_fingerprint"],
         "normalization_identity": norm_cfg_fp,
@@ -1324,15 +1454,19 @@ def run_transformer_experiments(
             "data_source": ds["data_source"],
             "holdout_2025_accessed": False,
         },
+        "target_fingerprints": target_fps,
+        "origin_fingerprints": origin_fps,
+        "train_sample_identity": f"n{len(tr_pos)}_{origin_fps['train_pos_sha256'][:16]}",
+        "dev_sample_identity": f"n{len(dv_pos)}_{origin_fps['dev_pos_sha256'][:16]}",
+        "temporal_cache_fingerprint": temporal_cache_fp,
         "normalizer_period": f"{norm_range.get('start')}..{norm_range.get('end')}",
         "effective_sample_count": norm_state.get("effective_sample_count"),
         "normalizer_config_fingerprint": norm_cfg_fp,
         "git_commit": prov["commit"],
+        "training_source_sha256": prov["source_code_sha256"],
     }
 
     specs = _build_task14_experiment_matrix(quick=quick)
-    y_reg_tr, y_reg_dv, y_reg_ev = ds["y_reg_tr"], ds["y_reg_dev"], ds["y_reg_eval"]
-    y_cls_tr, y_cls_dv, y_cls_ev = ds["y_cls_tr"], ds["y_cls_dev"], ds["y_cls_eval"]
 
     # Record temporal feature summary
     temp_summary_rows = [
@@ -1399,7 +1533,15 @@ def run_transformer_experiments(
                     "best_epoch": out["best_epoch"],
                     "dev_2023_metric": out["dev_metric"],
                     "threshold_2023": out["threshold_2023"],
-                    "fit_sec": out["fit_sec"],
+                    "fit_sec": out["original_fit_sec"],
+                    "original_fit_sec": out["original_fit_sec"],
+                    "original_fit_sec_unavailable_reason": out["original_fit_sec_unavailable_reason"],
+                    "resume_load_sec": out["resume_load_sec"],
+                    "current_execution_sec": out["current_execution_sec"],
+                    "training_completed": out["training_completed"],
+                    "resumed_from_checkpoint": out["resumed_from_checkpoint"],
+                    "original_training_source_commit": out["original_training_source_commit"],
+                    "current_evaluation_source_commit": out["current_evaluation_source_commit"],
                 }
             )
             for hrow in out["history"]:
@@ -1573,7 +1715,15 @@ def run_transformer_experiments(
                     "threshold_2023": trained_cache[s.candidate_id]["threshold_2023"],
                     "t_mean": trained_cache[s.candidate_id]["t_mean"],
                     "t_scale": trained_cache[s.candidate_id]["t_scale"],
-                    "fit_sec": trained_cache[s.candidate_id]["fit_sec"],
+                    "fit_sec": trained_cache[s.candidate_id]["original_fit_sec"],
+                    "original_fit_sec": trained_cache[s.candidate_id]["original_fit_sec"],
+                    "original_fit_sec_unavailable_reason": trained_cache[s.candidate_id]["original_fit_sec_unavailable_reason"],
+                    "resume_load_sec": trained_cache[s.candidate_id]["resume_load_sec"],
+                    "current_execution_sec": trained_cache[s.candidate_id]["current_execution_sec"],
+                    "training_completed": trained_cache[s.candidate_id]["training_completed"],
+                    "resumed_from_checkpoint": trained_cache[s.candidate_id]["resumed_from_checkpoint"],
+                    "original_training_source_commit": trained_cache[s.candidate_id]["original_training_source_commit"],
+                    "current_evaluation_source_commit": trained_cache[s.candidate_id]["current_evaluation_source_commit"],
                     "infer_ms_per_1k_dev": trained_cache[s.candidate_id]["infer_ms_per_1k"],
                 }
                 for s in specs
@@ -1663,6 +1813,8 @@ def run_transformer_experiments(
         dev_preds[cid] = dv_p
         eval_preds[cid] = ev_p
         eval_infer_ms[cid] = ev_ms
+        orig_fit = cinfo.get("original_fit_sec", cinfo.get("fit_sec"))
+        orig_fit_val = float(orig_fit) if (orig_fit is not None and np.isfinite(float(orig_fit)) and float(orig_fit) > 0.0) else None
         runtime_rows.append(
             {
                 "candidate_id": cid,
@@ -1670,7 +1822,15 @@ def run_transformer_experiments(
                 "task": s.task,
                 "backend": "torch_cpu_float32",
                 "n_params": int(cinfo["n_params"]),
-                "fit_sec": float(cinfo["fit_sec"]),
+                "fit_sec": orig_fit_val,
+                "original_fit_sec": orig_fit_val,
+                "original_fit_sec_unavailable_reason": cinfo.get("original_fit_sec_unavailable_reason"),
+                "resume_load_sec": float(cinfo.get("resume_load_sec", 0.0)),
+                "current_execution_sec": float(cinfo.get("current_execution_sec", ev_ms * len(ev_pos) / 1000.0)),
+                "training_completed": bool(cinfo.get("training_completed", True)),
+                "resumed_from_checkpoint": bool(cinfo.get("resumed_from_checkpoint", False)),
+                "original_training_source_commit": cinfo.get("original_training_source_commit"),
+                "current_evaluation_source_commit": prov["commit"],
                 "infer_ms_per_1k": float(ev_ms),
             }
         )
@@ -1986,6 +2146,7 @@ def run_transformer_experiments(
     x_c_ev = slice_causal_sequences(h37, ev_pos[: min(128, len(ev_pos))], 12, dtype=np.float64)
     p_cust_ev = cust_loaded.predict(x_c_ev, baseline=ds["temp_now_eval"][: len(x_c_ev)])
     cust_ev_rmse = float(root_mean_squared_error(y_reg_ev[: len(x_c_ev)], p_cust_ev))
+    cust_fit = float(cust_meta["fit_sec"]) if cust_meta.get("fit_sec") is not None else None
     runtime_rows.insert(
         0,
         {
@@ -1994,7 +2155,15 @@ def run_transformer_experiments(
             "task": "regression",
             "backend": "custom_numpy_float64_subset",
             "n_params": int(cust_loaded.network_.parameter_count()),
-            "fit_sec": float(cust_meta["fit_sec"]),
+            "fit_sec": cust_fit,
+            "original_fit_sec": cust_fit,
+            "original_fit_sec_unavailable_reason": None if cust_fit is not None else "missing_custom_fit_sec",
+            "resume_load_sec": 0.0,
+            "current_execution_sec": cust_fit,
+            "training_completed": True,
+            "resumed_from_checkpoint": False,
+            "original_training_source_commit": cust_meta.get("original_training_source_commit", prov["commit"]),
+            "current_evaluation_source_commit": prov["commit"],
             "infer_ms_per_1k": float(cust_meta["infer_ms_per_1k"]),
             "tracemalloc_peak_mb": float(cust_meta["tracemalloc_peak_mb"]),
         },

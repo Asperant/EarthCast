@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import subprocess
 from pathlib import Path
 from typing import Any
@@ -51,7 +52,9 @@ def _sanitize_json(obj: Any) -> Any:
 
 def _write_json(path: Path, payload: Any) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(_sanitize_json(payload), indent=2, allow_nan=False) + "\n", encoding="utf-8")
+    tmp_path = path.with_name(f".{path.name}.tmp.{os.getpid()}")
+    tmp_path.write_text(json.dumps(_sanitize_json(payload), indent=2, allow_nan=False) + "\n", encoding="utf-8")
+    os.replace(tmp_path, path)
 
 
 # ---------------------------------------------------------------------------
@@ -185,6 +188,102 @@ def compute_artifact_checksums(ckpt_dir: Path, *, artifact_file: str = "model_st
         "weights_sha256": _sha256_file(w_path),
         "metadata_sha256": _sha256_file(m_path),
     }
+
+
+COMPLETED_RUN_INDEX_FILENAME = "completed-run-index.json"
+
+MANDATORY_RESUME_IDENTITY_FIELDS: tuple[str, ...] = (
+    "candidate_id",
+    "spec_dict",
+    "training_algorithm",
+    "architecture",
+    "seed",
+    "dataset_fingerprint",
+    "target_fingerprints",
+    "origin_fingerprints",
+    "train_sample_identity",
+    "dev_sample_identity",
+    "feature_ordering",
+    "normalizer_config_fingerprint",
+    "temporal_cache_fingerprint",
+    "target_transformation",
+    "optimizer_config",
+)
+
+
+def save_completed_run_entry(
+    index_path: Path,
+    candidate_key: str,
+    entry: dict[str, Any],
+) -> None:
+    """Atomically record a verified completed training entry in the trusted run index."""
+    if index_path.exists():
+        data = json.loads(index_path.read_text(encoding="utf-8"))
+        entries = dict(data.get("entries", {}))
+    else:
+        entries = {}
+    entries[str(candidate_key)] = _sanitize_json(entry)
+    _write_json(index_path, {"index_version": "completed_run_v1", "entries": entries})
+
+
+def verify_completed_run_entry(
+    index_path: Path,
+    candidate_key: str,
+    ckpt_dir: Path,
+    expected_identity: dict[str, Any],
+    *,
+    require_source_match: bool = True,
+    artifact_file: str = "model_state.pt",
+) -> dict[str, Any]:
+    """Verify completed checkpoint against trusted run index, full identity contract, and disk SHA-256s."""
+    if not index_path.exists():
+        raise FileNotFoundError(f"Trusted completed-run index not found at {index_path}")
+    data = json.loads(index_path.read_text(encoding="utf-8"))
+    entries = data.get("entries", {})
+    if str(candidate_key) not in entries:
+        raise KeyError(f"Candidate '{candidate_key}' absent from completed-run index {index_path}")
+    entry = entries[str(candidate_key)]
+    if entry.get("training_completed") is not True:
+        raise ValueError(f"Candidate '{candidate_key}' is not marked training_completed=True in {index_path}")
+
+    for key in MANDATORY_RESUME_IDENTITY_FIELDS:
+        if key not in expected_identity:
+            raise ValueError(f"Expected resume identity missing field '{key}'.")
+        if key not in entry:
+            raise ValueError(f"Recorded resume entry missing mandatory field '{key}' for '{candidate_key}'.")
+        if _sanitize_json(entry[key]) != _sanitize_json(expected_identity[key]):
+            raise ValueError(
+                f"Resume identity mismatch on '{key}' for '{candidate_key}': recorded={entry[key]!r} != current={expected_identity[key]!r}"
+            )
+
+    if require_source_match and not (entry.get("migration_verified") is True and bool(entry.get("migration_reason"))):
+        for src_key in ("original_training_source_commit", "training_source_sha256"):
+            if entry.get(src_key) != expected_identity.get(src_key):
+                raise ValueError(
+                    f"Resume source mismatch on '{src_key}' for '{candidate_key}': "
+                    f"recorded={entry.get(src_key)!r} != current={expected_identity.get(src_key)!r}"
+                )
+
+    actual_hashes = compute_artifact_checksums(ckpt_dir, artifact_file=artifact_file)
+    if entry.get("weights_sha256") != actual_hashes["weights_sha256"]:
+        raise ValueError(
+            f"Resume artifact weights checksum mismatch for '{candidate_key}': "
+            f"actual={actual_hashes['weights_sha256']} != index={entry.get('weights_sha256')}"
+        )
+    if entry.get("metadata_sha256") != actual_hashes["metadata_sha256"]:
+        raise ValueError(
+            f"Resume artifact metadata checksum mismatch for '{candidate_key}': "
+            f"actual={actual_hashes['metadata_sha256']} != index={entry.get('metadata_sha256')}"
+        )
+
+    orig_fit = entry.get("original_fit_sec")
+    if orig_fit is None:
+        if not entry.get("original_fit_sec_unavailable_reason"):
+            raise ValueError(f"Missing original_fit_sec without unavailable reason for '{candidate_key}'.")
+    elif float(orig_fit) <= 0.0:
+        raise ValueError(f"Invalid zero/non-positive original_fit_sec={orig_fit} in completed-run index for '{candidate_key}'.")
+
+    return dict(entry)
 
 
 def save_verified_torch_artifact(
