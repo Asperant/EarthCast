@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from typing import Any, Iterator
 
@@ -12,7 +13,7 @@ from torch.utils.data import DataLoader, Dataset
 from earthcast.regional.config import PRIMARY_FORECAST_HORIZON_HOURS
 from earthcast.regional.grid import RegionalGridConfig
 from earthcast.regional.normalization import RegionalChannelNormalizer
-from earthcast.regional.storage import open_regional_zarr_arrays
+from earthcast.regional.storage import open_regional_zarr_arrays, verify_zarr_stored_coordinates
 from earthcast.regional.windows import SpatiotemporalWindowIndex, load_trusted_aligned_targets
 
 
@@ -29,6 +30,7 @@ class RegionalWeatherDataset:
         normalizer: RegionalChannelNormalizer | None = None,
         include_static: bool = False,
         allow_partial: bool = False,
+        allow_synthetic_normalizer_mismatch: bool = False,
     ) -> None:
         if store_path is None and weather_array is None:
             raise ValueError("Provide either store_path or weather_array")
@@ -37,6 +39,7 @@ class RegionalWeatherDataset:
         self.normalizer = normalizer
         self.include_static = bool(include_static)
         self.allow_partial = bool(allow_partial)
+        self.allow_synthetic_normalizer_mismatch = bool(allow_synthetic_normalizer_mismatch)
 
         self._in_memory_weather = weather_array
         self._in_memory_static = static_array
@@ -56,10 +59,18 @@ class RegionalWeatherDataset:
             return self._in_memory_weather, st
         if self._zarr_weather is None:
             assert self.store_path is not None
-            w_arr, s_arr, _, _ = open_regional_zarr_arrays(
+            w_arr, s_arr, _, attrs = open_regional_zarr_arrays(
                 self.store_path,
                 allow_partial=self.allow_partial,
             )
+            if self.normalizer is not None:
+                grid = RegionalGridConfig.from_dict(json.loads(attrs["grid_config_json"]))
+                self.normalizer.validate_against_store(
+                    store_fingerprint=attrs.get("full_content_fingerprint_sha256"),
+                    grid_n_cells=grid.n_cells,
+                    allow_fingerprint_mismatch=self.allow_synthetic_normalizer_mismatch,
+                    require_canonical_train_period=False,
+                )
             self._zarr_weather = w_arr
             self._zarr_static = np.asarray(s_arr[:], dtype=np.float32) if s_arr is not None else None
         st = self._zarr_static if self.include_static else None
@@ -211,13 +222,34 @@ def build_regional_dataset(
     include_tabular: bool = False,
     require_canonical_paths: bool = True,
     allow_partial: bool = False,
+    allow_synthetic_normalizer_mismatch: bool = False,
+    require_canonical_normalizer_period: bool | None = None,
+    target_paths: dict[str, Path] | None = None,
 ) -> RegionalWeatherDataset:
     """Construct an aligned, lazy RegionalWeatherDataset directly from a regional Zarr store."""
-    _, _, ts_utc, _ = open_regional_zarr_arrays(store_path, allow_partial=allow_partial)
+    _, _, ts_utc, attrs = open_regional_zarr_arrays(store_path, allow_partial=allow_partial)
+    grid = RegionalGridConfig.from_dict(json.loads(attrs["grid_config_json"]))
+    verify_zarr_stored_coordinates(store_path, grid=grid, atol=1e-5, allow_partial=allow_partial)
+
+    if normalizer is not None:
+        req_canon_norm = (
+            bool(require_canonical_paths)
+            if require_canonical_normalizer_period is None
+            else bool(require_canonical_normalizer_period)
+        )
+        normalizer.validate_against_store(
+            store_fingerprint=attrs.get("full_content_fingerprint_sha256"),
+            grid_n_cells=grid.n_cells,
+            allow_fingerprint_mismatch=allow_synthetic_normalizer_mismatch,
+            require_canonical_train_period=req_canon_norm,
+        )
+
+    tp = dict(target_paths or {})
     targets_df, tab_cols = load_trusted_aligned_targets(
         split=split,
         include_tabular=include_tabular or (mode == "hybrid"),
         require_canonical_paths=require_canonical_paths,
+        **tp,
     )
     win_idx = SpatiotemporalWindowIndex.build(
         store_timestamps_utc=ts_utc,
@@ -225,7 +257,7 @@ def build_regional_dataset(
         split=split,
         lookback_hours=lookback_hours,
         horizon_hours=PRIMARY_FORECAST_HORIZON_HOURS,
-        grid=RegionalGridConfig(),
+        grid=grid,
         mode=mode,
         target_mode=target_mode,
         tabular_cols=tab_cols if (include_tabular or mode == "hybrid") else None,
@@ -236,4 +268,5 @@ def build_regional_dataset(
         normalizer=normalizer,
         include_static=include_static,
         allow_partial=allow_partial,
+        allow_synthetic_normalizer_mismatch=allow_synthetic_normalizer_mismatch,
     )

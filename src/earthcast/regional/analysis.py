@@ -356,13 +356,13 @@ def benchmark_regional_loader(
 ) -> pd.DataFrame:
     """Measure real batch-loading throughput, cold vs warm reads, and lazy memory usage."""
     reports_dir.mkdir(parents=True, exist_ok=True)
-    weather_arr, _, ts_utc, _ = open_regional_zarr_arrays(store_path, allow_partial=allow_partial)
+    weather_arr, _, ts_utc, attrs = open_regional_zarr_arrays(store_path, allow_partial=allow_partial)
     targets_df, _ = load_trusted_aligned_targets(split="train", include_tabular=False, require_canonical_paths=require_canonical_paths)
     ts_avail = set(ts_utc.tz_convert("UTC")[168:])
     t_orig = pd.DatetimeIndex(targets_df["forecast_origin"]).tz_convert("UTC")
     targets_df = targets_df.loc[[t in ts_avail for t in t_orig]].reset_index(drop=True)
     norm = RegionalChannelNormalizer().fit_from_zarr(store_path, allow_partial=allow_partial)
-    grid = RegionalGridConfig()
+    grid = RegionalGridConfig.from_dict(json.loads(attrs["grid_config_json"]))
 
     configs: list[tuple[str, int, tuple[int, ...], bool]] = [
         ("spatial", 1, (1, 16, 32, 64, 128), False),

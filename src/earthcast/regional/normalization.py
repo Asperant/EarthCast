@@ -173,7 +173,12 @@ class RegionalChannelNormalizer:
                     sum_x2 += np.sum(blk ** 2, axis=0)
                     total_count += int(blk.shape[0])
 
-        storage_fp = attrs.get("full_content_fingerprint_sha256") or compute_zarr_full_content_fingerprint(store_path)
+        storage_fp = compute_zarr_full_content_fingerprint(store_path)
+        stored_attr_fp = attrs.get("full_content_fingerprint_sha256")
+        if stored_attr_fp is not None and stored_attr_fp != storage_fp:
+            raise ValueError(
+                f"Zarr store fingerprint mismatch during normalizer fit: {storage_fp} != {stored_attr_fp}"
+            )
 
         return self._finalize_stats(
             sum_x=sum_x,
@@ -225,6 +230,78 @@ class RegionalChannelNormalizer:
         self.train_end_utc_ = train_end_utc
         self.dataset_fingerprint_ = dataset_fingerprint
         return self
+
+    def validate_against_store(
+        self,
+        *,
+        store_fingerprint: str | None = None,
+        store_channels: tuple[str, ...] | None = None,
+        grid_n_cells: int | None = None,
+        allow_fingerprint_mismatch: bool = False,
+        require_canonical_train_period: bool = True,
+        expected_train_hours: int = 70128,
+    ) -> dict[str, Any]:
+        """Verify normalizer statistics, channel ordering, train coverage, and store fingerprint compatibility."""
+        if self.mean_ is None or self.std_ is None:
+            raise RuntimeError("RegionalChannelNormalizer must be fitted before validation.")
+        if tuple(self.channel_names) != CANONICAL_DYNAMIC_CHANNELS and store_channels is None:
+            raise ValueError(f"Unexpected normalizer channel_names: {self.channel_names}")
+        if store_channels is not None and tuple(self.channel_names) != tuple(store_channels):
+            raise ValueError(
+                f"Normalizer channel order {tuple(self.channel_names)} != store channels {tuple(store_channels)}"
+            )
+        mean_arr = np.asarray(self.mean_, dtype=np.float64)
+        std_arr = np.asarray(self.std_, dtype=np.float64)
+        if mean_arr.shape != std_arr.shape or mean_arr.shape[0] != len(self.channel_names):
+            raise ValueError(f"Normalizer stat shapes mismatch: mean={mean_arr.shape}, std={std_arr.shape}")
+        if not (np.all(np.isfinite(mean_arr)) and np.all(np.isfinite(std_arr))):
+            raise ValueError("Normalizer contains NaN or infinite mean/std statistics.")
+        if bool(np.any(std_arr <= 0.0)):
+            raise ValueError("Normalizer std scales must all be strictly positive.")
+
+        if not self.train_start_utc_ or not self.train_end_utc_:
+            raise ValueError("Normalizer is missing train_start_utc / train_end_utc provenance.")
+        ts_s = pd.Timestamp(self.train_start_utc_)
+        ts_e = pd.Timestamp(self.train_end_utc_)
+        ts_s = ts_s.tz_localize("UTC") if ts_s.tzinfo is None else ts_s.tz_convert("UTC")
+        ts_e = ts_e.tz_localize("UTC") if ts_e.tzinfo is None else ts_e.tz_convert("UTC")
+        if ts_e >= pd.Timestamp("2023-01-01 00:00:00", tz="UTC"):
+            raise PermissionError(f"Normalizer training range includes dev/eval/holdout data: {self.train_end_utc_}")
+
+        if require_canonical_train_period:
+            exp_start = PARTITION_RANGES_UTC["train"][0]
+            exp_end = PARTITION_RANGES_UTC["train"][1]
+            if ts_s != exp_start or ts_e != exp_end:
+                raise ValueError(
+                    f"Normalizer training period ({ts_s.isoformat()}..{ts_e.isoformat()}) "
+                    f"does not match full canonical 2015-2022 period ({exp_start.isoformat()}..{exp_end.isoformat()})"
+                )
+            exp_samples = int(expected_train_hours * (grid_n_cells if grid_n_cells is not None else 81))
+            if self.spatial_mode == "global" and int(self.effective_sample_count_) != exp_samples:
+                raise ValueError(
+                    f"Stale or incomplete normalizer sample count {self.effective_sample_count_} != expected {exp_samples}"
+                )
+        elif int(self.effective_sample_count_) < 1:
+            raise ValueError(f"Normalizer effective_sample_count must be >= 1, got {self.effective_sample_count_}")
+
+        if not allow_fingerprint_mismatch and store_fingerprint is not None:
+            if not self.dataset_fingerprint_:
+                raise ValueError("Normalizer missing dataset_fingerprint; cannot verify Zarr compatibility.")
+            if self.dataset_fingerprint_ != store_fingerprint:
+                raise ValueError(
+                    f"Normalizer dataset fingerprint mismatch: normalizer={self.dataset_fingerprint_} != store={store_fingerprint}"
+                )
+
+        return {
+            "compatible": True,
+            "dataset_fingerprint": self.dataset_fingerprint_,
+            "effective_sample_count": int(self.effective_sample_count_),
+            "train_start_utc": ts_s.isoformat(),
+            "train_end_utc": ts_e.isoformat(),
+            "spatial_mode": self.spatial_mode,
+            "precip_log1p": bool(self.precip_log1p),
+            "normalize_directional_channels": bool(self.normalize_directional_channels),
+        }
 
     def _reshape_stats_for(self, arr: np.ndarray, channel_axis: int) -> tuple[np.ndarray, np.ndarray]:
         if self.mean_ is None or self.std_ is None:
