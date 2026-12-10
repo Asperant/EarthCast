@@ -55,6 +55,7 @@ earthcast-analyze-regional = "earthcast.regional.cli:analyze_main"
 earthcast-benchmark-regional-loader = "earthcast.regional.cli:benchmark_loader_main"
 earthcast-train-cnn = "earthcast.spatial_experiments:main"
 earthcast-train-recurrent = "earthcast.recurrent_experiments:main"
+earthcast-train-transformer = "earthcast.transformer_experiments:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
