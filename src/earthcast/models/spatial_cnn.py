@@ -123,7 +123,7 @@ def extract_spatial_crop(X: np.ndarray, crop_size: int) -> np.ndarray:
 
 
 def compute_receptive_field(
-    layer_specs: Sequence[dict[str, Any]],
+    layer_specs: Sequence[dict[str, Any] | tuple[int, int, int]],
     *,
     input_height: int = 9,
     input_width: int = 9,
@@ -134,7 +134,12 @@ def compute_receptive_field(
     cur_h, cur_w = int(input_height), int(input_width)
     trace: list[dict[str, Any]] = []
 
-    for idx, spec in enumerate(layer_specs):
+    for idx, raw_spec in enumerate(layer_specs):
+        if isinstance(raw_spec, tuple):
+            k_v, s_v, d_v = int(raw_spec[0]), int(raw_spec[1]), int(raw_spec[2])
+            spec: dict[str, Any] = {"kernel_size": k_v, "stride": s_v, "dilation": d_v, "padding": (d_v * (k_v - 1)) // 2}
+        else:
+            spec = raw_spec
         k = spec.get("kernel_size", 3)
         k_h, k_w = (int(k), int(k)) if isinstance(k, int) else (int(k[0]), int(k[1]))
         s = spec.get("stride", 1)
@@ -170,6 +175,7 @@ def compute_receptive_field(
 
     return {
         "input_shape": [int(input_height), int(input_width)],
+        "receptive_field": int(rf_h),
         "final_receptive_field": [rf_h, rf_w],
         "final_jump": [jump_h, jump_w],
         "final_spatial_shape": [cur_h, cur_w],
