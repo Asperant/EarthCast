@@ -1086,10 +1086,10 @@ def _predict_torch_model(
 
 
 def _build_experiment_matrix(quick: bool) -> list[CandidateSpec]:
-    ep_base = 8 if quick else 24
-    ep_hyb = 6 if quick else 20
-    pat = 4 if quick else 6
-    bs = 128 if quick else 256
+    ep_base = 8 if quick else 16
+    ep_hyb = 6 if quick else 14
+    pat = 4 if quick else 5
+    bs = 128 if quick else 512
     specs: list[CandidateSpec] = [
         # --- Temperature Regression ---
         CandidateSpec("reg_center_mlp_1x1", "regression", "CenterMLP", "center_mlp", 1, False, "flatten", (), 1, "relu", False, 64, 0.1, 2e-3, 1e-4, bs, ep_base, pat, "1x1 Snapshot (11ch)"),
