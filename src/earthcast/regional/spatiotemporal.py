@@ -246,6 +246,8 @@ def build_or_load_spatiotemporal_hourly_cache(
     expected_static_scaler_state: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Load verified hourly normalized `(N, 11, 9, 9)` & static `(3, 9, 9)` arrays, forbidding rebuilds when eval_only=True."""
+    if eval_only and not (cache_dir / "metadata.json").exists():
+        raise RuntimeError(f"eval_only=True requires a pre-built spatiotemporal cache at {cache_dir}; rebuilding during evaluation is forbidden.")
     w_zarr, s_zarr, ts_zarr, attrs = open_regional_zarr_arrays(zarr_path, allow_partial=False)
     store_fp = str(attrs["full_content_fingerprint_sha256"])
     grid = RegionalGridConfig.from_dict(json.loads(attrs["grid_config_json"]))

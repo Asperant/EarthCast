@@ -26,7 +26,6 @@ from earthcast.models.spatiotemporal import (
 )
 from earthcast.nn import Linear, Module, build_mlp_backbone, make_activation
 from earthcast.nn.normalization import LayerNorm
-from earthcast.unsupervised_experiments import _select_best_threshold_dev
 
 
 # ---------------------------------------------------------------------------
@@ -442,6 +441,7 @@ def fit_frozen_classification_ensemble(
     y_dev: np.ndarray,
 ) -> dict[str, Any]:
     """Fit probability/logit blend weights and 2023 F1 decision thresholds strictly on 2023 dev."""
+    from earthcast.unsupervised_experiments import _select_best_threshold_dev
     names = list(dev_probs_by_model.keys())
     if len(names) < 2:
         raise ValueError("Ensemble requires >= 2 member probability vectors.")
