@@ -1312,6 +1312,7 @@ def run_transformer_experiments(
         return _select_rep_matrix(ds, rep_name, cal_arr=cal_hourly)
 
     norm_state = ds["normalizer_state"]
+    norm_range = norm_state.get("train_range_utc", {})
     norm_cfg_fp = hashlib.sha256(json.dumps(norm_state, sort_keys=True, allow_nan=False).encode("utf-8")).hexdigest()
     tr_pos, dv_pos, ev_pos = ds["train_pos"], ds["dev_pos"], ds["eval_pos"]
     base_meta = {
@@ -1323,7 +1324,8 @@ def run_transformer_experiments(
             "data_source": ds["data_source"],
             "holdout_2025_accessed": False,
         },
-        "normalizer_period": f"{norm_state.get('train_start')}..{norm_state.get('train_end')}",
+        "normalizer_period": f"{norm_range.get('start')}..{norm_range.get('end')}",
+        "effective_sample_count": norm_state.get("effective_sample_count"),
         "normalizer_config_fingerprint": norm_cfg_fp,
         "git_commit": prov["commit"],
     }
