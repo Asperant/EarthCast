@@ -1,49 +1,49 @@
-candidate_id,model,task,backend,n_params,fit_sec,infer_ms_per_1k,tracemalloc_peak_mb
-custom_np_tr_subset,Custom NP Trans (n=512),regression,custom_numpy_float64_subset,4017,1.0899538609955925,113.12077731417958,23.04451847076416
-reg_matched_flatseq_24h_37ch,FlatSeqMLP 24h,regression,torch_cpu_float32,122497,0.0,2.884161529345459,
-reg_matched_gru_24h_37ch,GRU(last) 24h,regression,torch_cpu_float32,7969,0.0,13.530957306239257,
-reg_matched_tr_24h_37ch,Trans(S) 24h,regression,torch_cpu_float32,12065,0.0,21.60613949775545,
-reg_tr_24h_center11,Trans(S) Ctr11,regression,torch_cpu_float32,11233,0.0,20.628948175012386,
-reg_tr_24h_37ch_direct,Trans(S) Direct,regression,torch_cpu_float32,12065,0.0,23.481589611436316,
-reg_tr_6h_37ch,Trans 6h,regression,torch_cpu_float32,12065,0.0,6.802603081464087,
-reg_tr_12h_37ch,Trans 12h,regression,torch_cpu_float32,12065,0.0,11.408152739138908,
-reg_tr_48h_37ch,Trans 48h,regression,torch_cpu_float32,12065,0.0,64.0665614149814,
-reg_tr_72h_37ch,Trans 72h,regression,torch_cpu_float32,12065,0.0,112.12469623333745,
-reg_tr_168h_37ch,Trans 168h,regression,torch_cpu_float32,12065,0.0,443.8712979461833,
-reg_tr_24h_pe_none,Trans No-PE,regression,torch_cpu_float32,12065,0.0,22.654952740864978,
-reg_tr_24h_pe_learned,Trans Learn-PE,regression,torch_cpu_float32,20257,0.0,22.083187215194982,
-reg_tr_24h_h1,Trans H=1,regression,torch_cpu_float32,12065,0.0,21.262128882790005,
-reg_tr_24h_h2,Trans H=2,regression,torch_cpu_float32,12065,0.0,19.99492774032839,
-reg_tr_24h_med_h4_d2,Trans(M) L=2 H=4,regression,torch_cpu_float32,73921,0.0,80.07824280825241,
-reg_tr_24h_med_h8_d2,Trans(M) L=2 H=8,regression,torch_cpu_float32,73921,0.0,95.0951393823656,
-reg_tr_24h_postnorm_d2,Trans PostNorm L=2,regression,torch_cpu_float32,20609,0.0,44.8723073054576,
-reg_tr_24h_causal,Trans Causal,regression,torch_cpu_float32,12065,0.0,32.252877967346556,
-reg_tr_24h_attn_pool,Trans AttnPool,regression,torch_cpu_float32,11009,0.0,23.062460274131517,
-reg_tr_24h_cal41,Trans +Cal(41ch),regression,torch_cpu_float32,12193,0.0,19.99764349316906,
-reg_gru_mean_24h_37ch,GRU(mean) 24h,regression,torch_cpu_float32,7969,0.0,17.064980935365426,
-reg_gru_last_mean_24h_37ch,GRU(last+mean),regression,torch_cpu_float32,9057,0.0,15.966365297314855,
-reg_gru_attn_pool_24h_37ch,GRU+AttnPool,regression,torch_cpu_float32,8001,0.0,18.180657534519334,
-reg_hybrid_tr_19f,HybridTrans+19F,regression,torch_cpu_float32,17505,0.0,24.129828994923066,
-reg_hybrid_tr_87f,HybridTrans+87F,regression,torch_cpu_float32,21857,0.0,27.80563299062813,
-reg_hybrid_tr_140f,HybridTrans+140F,regression,torch_cpu_float32,25249,0.0,24.632860730137978,
-cls_matched_flatseq_24h_37ch,FlatSeqMLP 24h,classification,torch_cpu_float32,122497,0.0,3.3776488593810337,
-cls_matched_gru_24h_37ch,GRU(last) 24h,classification,torch_cpu_float32,7969,0.0,15.408546232512608,
-cls_matched_tr_24h_37ch,Trans(S) 24h,classification,torch_cpu_float32,12065,0.0,25.255549885784426,
-cls_tr_24h_balanced,Trans Balanced,classification,torch_cpu_float32,12065,0.0,21.429030365150073,
-cls_tr_24h_posw2,Trans PosW=2,classification,torch_cpu_float32,12065,0.0,21.528455822611097,
-cls_tr_24h_center11,Trans(S) Ctr11,classification,torch_cpu_float32,11233,0.0,22.270021804719505,
-cls_tr_6h_37ch,Trans 6h,classification,torch_cpu_float32,12065,0.0,7.728289041485314,
-cls_tr_12h_37ch,Trans 12h,classification,torch_cpu_float32,12065,0.0,12.201015866993073,
-cls_tr_48h_37ch,Trans 48h,classification,torch_cpu_float32,12065,0.0,58.20292134637164,
-cls_tr_72h_37ch,Trans 72h,classification,torch_cpu_float32,12065,0.0,114.71633470427727,
-cls_tr_168h_37ch,Trans 168h,classification,torch_cpu_float32,12065,0.0,452.92056518303576,
-cls_tr_24h_med_h4_d2,Trans(M) L=2 H=4,classification,torch_cpu_float32,73921,0.0,86.99953721414403,
-cls_tr_24h_attn_pool,Trans AttnPool,classification,torch_cpu_float32,11009,0.0,35.353946461252974,
-cls_tr_24h_causal,Trans Causal,classification,torch_cpu_float32,12065,0.0,30.833721234246273,
-cls_tr_24h_cal41,Trans +Cal(41ch),classification,torch_cpu_float32,12193,0.0,24.312835272901786,
-cls_gru_mean_24h_37ch,GRU(mean) 24h,classification,torch_cpu_float32,7969,0.0,14.25538379009271,
-cls_gru_last_mean_24h_37ch,GRU(last+mean),classification,torch_cpu_float32,9057,0.0,15.606886529699649,
-cls_gru_attn_pool_24h_37ch,GRU+AttnPool,classification,torch_cpu_float32,8001,0.0,17.406806163303767,
-cls_hybrid_tr_19f,HybridTrans+19F,classification,torch_cpu_float32,17505,0.0,24.491026255684336,
-cls_hybrid_tr_87f,HybridTrans+87F,classification,torch_cpu_float32,21857,0.0,27.198290068828438,
-cls_hybrid_tr_140f,HybridTrans+140F,classification,torch_cpu_float32,25249,0.0,23.60637705542145,
+candidate_id,model,task,backend,n_params,fit_sec,infer_ms_per_1k,tracemalloc_peak_mb,original_fit_sec,original_fit_sec_unavailable_reason,training_completed,resumed_from_checkpoint,original_training_source_commit
+custom_np_tr_subset,Custom NP Trans (n=512),regression,custom_numpy_float64_subset,4017,1.0899538609955923,113.12077731417958,23.04451847076416,1.0899538609955923,,True,False,
+reg_matched_flatseq_24h_37ch,FlatSeqMLP 24h,regression,torch_cpu_float32,122497,,2.884161529345459,,,,True,True,bff15e9da3d48fae59835058031d53905098f5d9
+reg_matched_gru_24h_37ch,GRU(last) 24h,regression,torch_cpu_float32,7969,,13.530957306239255,,,,True,True,bff15e9da3d48fae59835058031d53905098f5d9
+reg_matched_tr_24h_37ch,Trans(S) 24h,regression,torch_cpu_float32,12065,,21.60613949775545,,,,True,True,bff15e9da3d48fae59835058031d53905098f5d9
+reg_tr_24h_center11,Trans(S) Ctr11,regression,torch_cpu_float32,11233,,20.628948175012383,,,,True,True,bff15e9da3d48fae59835058031d53905098f5d9
+reg_tr_24h_37ch_direct,Trans(S) Direct,regression,torch_cpu_float32,12065,,23.48158961143632,,,,True,True,bff15e9da3d48fae59835058031d53905098f5d9
+reg_tr_6h_37ch,Trans 6h,regression,torch_cpu_float32,12065,,6.802603081464087,,,,True,True,bff15e9da3d48fae59835058031d53905098f5d9
+reg_tr_12h_37ch,Trans 12h,regression,torch_cpu_float32,12065,,11.408152739138908,,,,True,True,bff15e9da3d48fae59835058031d53905098f5d9
+reg_tr_48h_37ch,Trans 48h,regression,torch_cpu_float32,12065,,64.0665614149814,,,,True,True,bff15e9da3d48fae59835058031d53905098f5d9
+reg_tr_72h_37ch,Trans 72h,regression,torch_cpu_float32,12065,,112.12469623333745,,,,True,True,bff15e9da3d48fae59835058031d53905098f5d9
+reg_tr_168h_37ch,Trans 168h,regression,torch_cpu_float32,12065,,443.8712979461833,,,,True,True,bff15e9da3d48fae59835058031d53905098f5d9
+reg_tr_24h_pe_none,Trans No-PE,regression,torch_cpu_float32,12065,,22.654952740864974,,,,True,True,bff15e9da3d48fae59835058031d53905098f5d9
+reg_tr_24h_pe_learned,Trans Learn-PE,regression,torch_cpu_float32,20257,,22.083187215194982,,,,True,True,bff15e9da3d48fae59835058031d53905098f5d9
+reg_tr_24h_h1,Trans H=1,regression,torch_cpu_float32,12065,,21.262128882790005,,,,True,True,bff15e9da3d48fae59835058031d53905098f5d9
+reg_tr_24h_h2,Trans H=2,regression,torch_cpu_float32,12065,,19.99492774032839,,,,True,True,bff15e9da3d48fae59835058031d53905098f5d9
+reg_tr_24h_med_h4_d2,Trans(M) L=2 H=4,regression,torch_cpu_float32,73921,,80.07824280825241,,,,True,True,bff15e9da3d48fae59835058031d53905098f5d9
+reg_tr_24h_med_h8_d2,Trans(M) L=2 H=8,regression,torch_cpu_float32,73921,,95.0951393823656,,,,True,True,bff15e9da3d48fae59835058031d53905098f5d9
+reg_tr_24h_postnorm_d2,Trans PostNorm L=2,regression,torch_cpu_float32,20609,,44.8723073054576,,,,True,True,bff15e9da3d48fae59835058031d53905098f5d9
+reg_tr_24h_causal,Trans Causal,regression,torch_cpu_float32,12065,,32.25287796734656,,,,True,True,bff15e9da3d48fae59835058031d53905098f5d9
+reg_tr_24h_attn_pool,Trans AttnPool,regression,torch_cpu_float32,11009,,23.06246027413152,,,,True,True,bff15e9da3d48fae59835058031d53905098f5d9
+reg_tr_24h_cal41,Trans +Cal(41ch),regression,torch_cpu_float32,12193,,19.99764349316906,,,,True,True,bff15e9da3d48fae59835058031d53905098f5d9
+reg_gru_mean_24h_37ch,GRU(mean) 24h,regression,torch_cpu_float32,7969,,17.064980935365426,,,,True,True,bff15e9da3d48fae59835058031d53905098f5d9
+reg_gru_last_mean_24h_37ch,GRU(last+mean),regression,torch_cpu_float32,9057,,15.966365297314857,,,,True,True,bff15e9da3d48fae59835058031d53905098f5d9
+reg_gru_attn_pool_24h_37ch,GRU+AttnPool,regression,torch_cpu_float32,8001,,18.180657534519334,,,,True,True,bff15e9da3d48fae59835058031d53905098f5d9
+reg_hybrid_tr_19f,HybridTrans+19F,regression,torch_cpu_float32,17505,,24.129828994923063,,,,True,True,bff15e9da3d48fae59835058031d53905098f5d9
+reg_hybrid_tr_87f,HybridTrans+87F,regression,torch_cpu_float32,21857,,27.80563299062813,,,,True,True,bff15e9da3d48fae59835058031d53905098f5d9
+reg_hybrid_tr_140f,HybridTrans+140F,regression,torch_cpu_float32,25249,,24.632860730137978,,,,True,True,bff15e9da3d48fae59835058031d53905098f5d9
+cls_matched_flatseq_24h_37ch,FlatSeqMLP 24h,classification,torch_cpu_float32,122497,,3.3776488593810337,,,,True,True,bff15e9da3d48fae59835058031d53905098f5d9
+cls_matched_gru_24h_37ch,GRU(last) 24h,classification,torch_cpu_float32,7969,,15.408546232512608,,,,True,True,bff15e9da3d48fae59835058031d53905098f5d9
+cls_matched_tr_24h_37ch,Trans(S) 24h,classification,torch_cpu_float32,12065,,25.255549885784426,,,,True,True,bff15e9da3d48fae59835058031d53905098f5d9
+cls_tr_24h_balanced,Trans Balanced,classification,torch_cpu_float32,12065,,21.429030365150076,,,,True,True,bff15e9da3d48fae59835058031d53905098f5d9
+cls_tr_24h_posw2,Trans PosW=2,classification,torch_cpu_float32,12065,,21.528455822611097,,,,True,True,bff15e9da3d48fae59835058031d53905098f5d9
+cls_tr_24h_center11,Trans(S) Ctr11,classification,torch_cpu_float32,11233,,22.270021804719505,,,,True,True,bff15e9da3d48fae59835058031d53905098f5d9
+cls_tr_6h_37ch,Trans 6h,classification,torch_cpu_float32,12065,,7.728289041485314,,,,True,True,bff15e9da3d48fae59835058031d53905098f5d9
+cls_tr_12h_37ch,Trans 12h,classification,torch_cpu_float32,12065,,12.201015866993073,,,,True,True,bff15e9da3d48fae59835058031d53905098f5d9
+cls_tr_48h_37ch,Trans 48h,classification,torch_cpu_float32,12065,,58.20292134637164,,,,True,True,bff15e9da3d48fae59835058031d53905098f5d9
+cls_tr_72h_37ch,Trans 72h,classification,torch_cpu_float32,12065,,114.71633470427729,,,,True,True,bff15e9da3d48fae59835058031d53905098f5d9
+cls_tr_168h_37ch,Trans 168h,classification,torch_cpu_float32,12065,,452.92056518303576,,,,True,True,bff15e9da3d48fae59835058031d53905098f5d9
+cls_tr_24h_med_h4_d2,Trans(M) L=2 H=4,classification,torch_cpu_float32,73921,,86.99953721414403,,,,True,True,bff15e9da3d48fae59835058031d53905098f5d9
+cls_tr_24h_attn_pool,Trans AttnPool,classification,torch_cpu_float32,11009,,35.353946461252974,,,,True,True,bff15e9da3d48fae59835058031d53905098f5d9
+cls_tr_24h_causal,Trans Causal,classification,torch_cpu_float32,12065,,30.833721234246276,,,,True,True,bff15e9da3d48fae59835058031d53905098f5d9
+cls_tr_24h_cal41,Trans +Cal(41ch),classification,torch_cpu_float32,12193,,24.312835272901783,,,,True,True,bff15e9da3d48fae59835058031d53905098f5d9
+cls_gru_mean_24h_37ch,GRU(mean) 24h,classification,torch_cpu_float32,7969,,14.25538379009271,,,,True,True,bff15e9da3d48fae59835058031d53905098f5d9
+cls_gru_last_mean_24h_37ch,GRU(last+mean),classification,torch_cpu_float32,9057,,15.606886529699649,,,,True,True,bff15e9da3d48fae59835058031d53905098f5d9
+cls_gru_attn_pool_24h_37ch,GRU+AttnPool,classification,torch_cpu_float32,8001,,17.406806163303767,,,,True,True,bff15e9da3d48fae59835058031d53905098f5d9
+cls_hybrid_tr_19f,HybridTrans+19F,classification,torch_cpu_float32,17505,,24.491026255684336,,,,True,True,bff15e9da3d48fae59835058031d53905098f5d9
+cls_hybrid_tr_87f,HybridTrans+87F,classification,torch_cpu_float32,21857,,27.19829006882844,,,,True,True,bff15e9da3d48fae59835058031d53905098f5d9
+cls_hybrid_tr_140f,HybridTrans+140F,classification,torch_cpu_float32,25249,,23.60637705542145,,,,True,True,bff15e9da3d48fae59835058031d53905098f5d9

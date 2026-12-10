@@ -1,0 +1,7 @@
+{
+  "audit_purpose": "Task 14 runtime provenance correction (Review Fix A) without retraining",
+  "reason": "historical_resume_metadata_omitted_fit_sec_before_review_fix_a",
+  "pytorch_candidates_with_unavailable_fit_sec": 47,
+  "custom_numpy_recovered_fit_sec": 1.0899538609955923,
+  "all_historical_metrics_preserved": true
+}
