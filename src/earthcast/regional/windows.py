@@ -11,15 +11,19 @@ import numpy as np
 import pandas as pd
 
 from earthcast.classification_data import (
+    DEFAULT_CLASSIFICATION_SPLIT_MANIFEST,
     DEFAULT_CLASSIFICATION_TRAIN_PATH,
     DEFAULT_CLASSIFICATION_VAL_PATH,
     validate_classification_paths_before_read,
 )
 from earthcast.experiments import (
     DEFAULT_MANIFEST_PATH,
+    DEFAULT_SPLIT_MANIFEST_PATH,
     DEFAULT_TRAIN_PATH,
     DEFAULT_VAL_PATH,
+    TRUSTED_REGRESSION_FINGERPRINTS,
     load_feature_manifest,
+    load_split_manifest,
     validate_input_paths_before_read,
 )
 from earthcast.regional.config import (
@@ -33,6 +37,25 @@ from earthcast.regional.normalization import RegionalChannelNormalizer
 
 VALID_WINDOW_MODES: tuple[str, ...] = ("spatial", "temporal", "spatiotemporal", "hybrid")
 VALID_TARGET_MODES: tuple[str, ...] = ("regression", "classification", "multitask")
+
+TRUSTED_CLASSIFICATION_FINGERPRINTS: dict[str, str] = {
+    "train": "f813873401c420ed2a9d7b458f38120c5d38744ced3f4467042bfbdfa6c186c7",
+    "validation": "62ef13e317fcb8990053b1c752fd0feaf1113d40db2f8b0090e79367112449dc",
+}
+EXPECTED_CANONICAL_SPLIT_ORIGINS: dict[str, int] = {
+    "train": 69936,
+    "dev": 8736,
+    "eval": 8760,
+}
+FORBIDDEN_TARGET_AND_TIMESTAMP_COLUMNS: frozenset[str] = frozenset(
+    {
+        "forecast_origin",
+        "target_timestamp",
+        "target_temperature_24h",
+        "target_rain_24h",
+        "target_precipitation_sum_24h",
+    }
+)
 
 
 def _extract_partition_split_bounds(split: str) -> tuple[pd.Timestamp, pd.Timestamp]:
@@ -48,25 +71,61 @@ def load_trusted_aligned_targets(
     reg_val_path: Path = DEFAULT_VAL_PATH,
     cls_train_path: Path = DEFAULT_CLASSIFICATION_TRAIN_PATH,
     cls_val_path: Path = DEFAULT_CLASSIFICATION_VAL_PATH,
+    reg_split_manifest_path: Path = DEFAULT_SPLIT_MANIFEST_PATH,
+    cls_split_manifest_path: Path = DEFAULT_CLASSIFICATION_SPLIT_MANIFEST,
     feature_manifest_path: Path = DEFAULT_MANIFEST_PATH,
+    expected_reg_train_sha256: str | None = None,
+    expected_reg_val_sha256: str | None = None,
+    expected_cls_train_sha256: str | None = None,
+    expected_cls_val_sha256: str | None = None,
     include_tabular: bool = False,
     require_canonical_paths: bool = True,
 ) -> tuple[pd.DataFrame, list[str]]:
     """Load guarded regression and classification benchmark targets joined on exact forecast_origin.
 
-    Never accesses 2025 holdout datasets and ensures target intervals stay inside the
-    requested partition boundary.
+    Validates canonical paths, split manifests, and SHA-256 fingerprints before reading any parquet,
+    enforces 2025 holdout exclusion on both forecast_origin and target_timestamp, verifies exact
+    24h target_timestamp horizon alignment, and ensures target columns never enter model features.
     """
     split_start, split_end = _extract_partition_split_bounds(split)
+
+    reg_manifest: dict[str, Any] | None = None
+    cls_manifest: dict[str, Any] | None = None
+    if require_canonical_paths:
+        if not Path(reg_split_manifest_path).exists():
+            raise FileNotFoundError(f"Canonical regression split manifest not found: {reg_split_manifest_path}")
+        if not Path(cls_split_manifest_path).exists():
+            raise FileNotFoundError(f"Canonical classification split manifest not found: {cls_split_manifest_path}")
+        reg_manifest = load_split_manifest(reg_split_manifest_path)
+        cls_manifest = json.loads(Path(cls_split_manifest_path).read_text(encoding="utf-8"))
+        exp_reg_train_sha = expected_reg_train_sha256 or TRUSTED_REGRESSION_FINGERPRINTS["train"]
+        exp_reg_val_sha = expected_reg_val_sha256 or TRUSTED_REGRESSION_FINGERPRINTS["validation"]
+        exp_cls_train_sha = expected_cls_train_sha256 or TRUSTED_CLASSIFICATION_FINGERPRINTS["train"]
+        exp_cls_val_sha = expected_cls_val_sha256 or TRUSTED_CLASSIFICATION_FINGERPRINTS["validation"]
+    else:
+        if Path(reg_split_manifest_path).exists():
+            reg_manifest = load_split_manifest(reg_split_manifest_path)
+        if Path(cls_split_manifest_path).exists():
+            cls_manifest = json.loads(Path(cls_split_manifest_path).read_text(encoding="utf-8"))
+        exp_reg_train_sha = expected_reg_train_sha256
+        exp_reg_val_sha = expected_reg_val_sha256
+        exp_cls_train_sha = expected_cls_train_sha256
+        exp_cls_val_sha = expected_cls_val_sha256
 
     validate_input_paths_before_read(
         reg_train_path,
         reg_val_path,
+        split_manifest=reg_manifest,
+        expected_train_sha256=exp_reg_train_sha,
+        expected_val_sha256=exp_reg_val_sha,
         require_canonical_paths=require_canonical_paths,
     )
     validate_classification_paths_before_read(
         cls_train_path,
         cls_val_path,
+        split_manifest=cls_manifest,
+        expected_train_sha256=exp_cls_train_sha,
+        expected_val_sha256=exp_cls_val_sha,
         require_canonical_paths=require_canonical_paths,
     )
 
@@ -74,31 +133,68 @@ def load_trusted_aligned_targets(
     if include_tabular:
         manifest = load_feature_manifest(feature_manifest_path)
         feature_cols = [item["feature_name"] for item in manifest["features"]]
+        forbidden = sorted(set(feature_cols) & FORBIDDEN_TARGET_AND_TIMESTAMP_COLUMNS)
+        if forbidden:
+            raise ValueError(f"Target/timestamp columns leaked into tabular feature list: {forbidden}")
 
     reg_path = reg_train_path if split == "train" else reg_val_path
     cls_path = cls_train_path if split == "train" else cls_val_path
 
-    reg_cols = ["forecast_origin", "target_temperature_24h", *feature_cols]
-    cls_cols = ["forecast_origin", "target_rain_24h", "target_precipitation_sum_24h"]
+    reg_cols = ["forecast_origin", "target_timestamp", "target_temperature_24h", *feature_cols]
+    cls_cols = ["forecast_origin", "target_timestamp", "target_rain_24h", "target_precipitation_sum_24h"]
 
     reg_df = pd.read_parquet(reg_path, columns=reg_cols)
     cls_df = pd.read_parquet(cls_path, columns=cls_cols)
 
     reg_df["forecast_origin"] = pd.to_datetime(reg_df["forecast_origin"], utc=True)
+    reg_df["target_timestamp"] = pd.to_datetime(reg_df["target_timestamp"], utc=True)
     cls_df["forecast_origin"] = pd.to_datetime(cls_df["forecast_origin"], utc=True)
+    cls_df["target_timestamp"] = pd.to_datetime(cls_df["target_timestamp"], utc=True)
 
-    # Strict holdout rejection
-    if bool((reg_df["forecast_origin"].dt.year >= 2025).any()) or bool((cls_df["forecast_origin"].dt.year >= 2025).any()):
-        raise PermissionError("Forbidden 2025+ forecast_origin detected in target parquet")
+    # Strict holdout rejection across both origin and target timestamps
+    for col_name, series_ts in (
+        ("reg.forecast_origin", reg_df["forecast_origin"]),
+        ("reg.target_timestamp", reg_df["target_timestamp"]),
+        ("cls.forecast_origin", cls_df["forecast_origin"]),
+        ("cls.target_timestamp", cls_df["target_timestamp"]),
+    ):
+        if bool((series_ts.dt.year >= 2025).any()):
+            raise PermissionError(f"Forbidden 2025+ timestamp detected in target parquet column {col_name}")
 
-    # Filter partition strictly by both origin AND target horizon (+24h)
+    # Enforce unique forecast origins before filtering and joining
+    if reg_df["forecast_origin"].duplicated().any():
+        raise ValueError("Duplicate forecast_origin detected in regression target parquet")
+    if cls_df["forecast_origin"].duplicated().any():
+        raise ValueError("Duplicate forecast_origin detected in classification target parquet")
+
+    # Verify explicit target_timestamp equals forecast_origin + 24h in both datasets
     horizon_delta = pd.Timedelta(hours=PRIMARY_FORECAST_HORIZON_HOURS)
-    reg_mask = (reg_df["forecast_origin"] >= split_start) & (reg_df["forecast_origin"] + horizon_delta <= split_end)
-    cls_mask = (cls_df["forecast_origin"] >= split_start) & (cls_df["forecast_origin"] + horizon_delta <= split_end)
+    if not bool((reg_df["target_timestamp"] == reg_df["forecast_origin"] + horizon_delta).all()):
+        raise ValueError("Regression target_timestamp does not match forecast_origin + 24h")
+    if not bool((cls_df["target_timestamp"] == cls_df["forecast_origin"] + horizon_delta).all()):
+        raise ValueError("Classification target_timestamp does not match forecast_origin + 24h")
+
+    # Filter partition strictly by both origin AND actual target_timestamp bounds
+    reg_mask = (
+        (reg_df["forecast_origin"] >= split_start)
+        & (reg_df["forecast_origin"] <= split_end)
+        & (reg_df["target_timestamp"] <= split_end)
+    )
+    cls_mask = (
+        (cls_df["forecast_origin"] >= split_start)
+        & (cls_df["forecast_origin"] <= split_end)
+        & (cls_df["target_timestamp"] <= split_end)
+    )
     reg_df = reg_df.loc[reg_mask].sort_values("forecast_origin").reset_index(drop=True)
     cls_df = cls_df.loc[cls_mask].sort_values("forecast_origin").reset_index(drop=True)
 
-    merged = reg_df.merge(cls_df, on="forecast_origin", how="inner", validate="one_to_one")
+    merged = reg_df.merge(
+        cls_df,
+        on="forecast_origin",
+        how="inner",
+        validate="one_to_one",
+        suffixes=("_reg", "_cls"),
+    )
     if len(merged) != len(reg_df) or len(merged) != len(cls_df):
         raise ValueError(
             f"Regression/classification origin alignment mismatch for {split}: "
@@ -106,6 +202,22 @@ def load_trusted_aligned_targets(
         )
     if merged.empty:
         raise ValueError(f"Empty target dataset after alignment for split={split!r}")
+    if not bool((merged["target_timestamp_reg"] == merged["target_timestamp_cls"]).all()):
+        raise ValueError(f"Joined target_timestamp mismatch between regression and classification for split={split!r}")
+    merged = merged.drop(columns=["target_timestamp_cls"]).rename(columns={"target_timestamp_reg": "target_timestamp"})
+
+    temp_vals = merged["target_temperature_24h"].to_numpy(dtype=np.float64)
+    precip_vals = merged["target_precipitation_sum_24h"].to_numpy(dtype=np.float64)
+    rain_vals = merged["target_rain_24h"].to_numpy(dtype=np.int64)
+    if not (np.all(np.isfinite(temp_vals)) and np.all(np.isfinite(precip_vals))):
+        raise ValueError(f"Non-finite target values detected in split={split!r}")
+    if bool(np.any(precip_vals < -1e-12)):
+        raise ValueError(f"Negative precipitation target totals detected in split={split!r}")
+    if not set(np.unique(rain_vals).tolist()).issubset({0, 1}):
+        raise ValueError(f"Non-binary target_rain_24h values detected in split={split!r}")
+    if not np.array_equal(rain_vals, (precip_vals >= 1.0).astype(np.int64)):
+        raise ValueError(f"Binary precipitation label inconsistency detected in split={split!r}")
+
     return merged, feature_cols
 
 
@@ -136,6 +248,15 @@ def build_target_alignment_summary(
             require_canonical_paths=require_canonical_paths,
         )
         origins = pd.DatetimeIndex(df["forecast_origin"]).tz_convert("UTC")
+        targets_ts = pd.DatetimeIndex(df["target_timestamp"]).tz_convert("UTC")
+        horizon_exact = bool((targets_ts == origins + pd.Timedelta(hours=PRIMARY_FORECAST_HORIZON_HOURS)).all())
+        if not horizon_exact:
+            raise ValueError(f"Target timestamp horizon mismatch in split={split!r}")
+        if require_canonical_paths and len(origins) != EXPECTED_CANONICAL_SPLIT_ORIGINS[split]:
+            raise ValueError(
+                f"Expected {EXPECTED_CANONICAL_SPLIT_ORIGINS[split]} canonical origins for split={split!r}, got {len(origins)}"
+            )
+
         matched_mask = np.array([t in ts_set for t in origins], dtype=bool)
         matched_count = int(np.sum(matched_mask))
         if require_full_coverage and matched_count != len(origins):
@@ -153,6 +274,9 @@ def build_target_alignment_summary(
             "n_origins": int(len(df)),
             "first_origin_utc": origins[0].isoformat(),
             "last_origin_utc": origins[-1].isoformat(),
+            "first_target_utc": targets_ts[0].isoformat(),
+            "last_target_utc": targets_ts[-1].isoformat(),
+            "target_timestamp_horizon_exact": horizon_exact,
             "matched_in_regional_store": matched_count,
             "missing_from_regional_store": int(len(origins) - matched_count),
             "temp_mean_degC": float(df_m["target_temperature_24h"].mean()) if matched_count else None,
@@ -164,6 +288,7 @@ def build_target_alignment_summary(
 
     report = {
         "target_source": "Canonical EarthCast Task 02/05 single-cell benchmark parquets (untouched)",
+        "canonical_paths_and_sha256_verified": bool(require_canonical_paths),
         "holdout_2025_accessed": False,
         "horizon_hours": PRIMARY_FORECAST_HORIZON_HOURS,
         "full_coverage_verified": all(v["missing_from_regional_store"] == 0 for v in splits_report.values()),
