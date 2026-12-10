@@ -487,3 +487,372 @@ def test_multiworker_zarr_dataloader_and_cli_roundtrip(tmp_path: Path) -> None:
     assert len(batches) == 2
     assert tuple(batches[0][0].shape) == (2, 12, 11, 3, 3)
 
+
+def test_full_content_fingerprint_detects_middle_corruption_and_is_stable(tmp_path: Path) -> None:
+    import zarr
+    from earthcast.regional.storage import (
+        compute_full_content_fingerprint,
+        compute_zarr_full_content_fingerprint,
+        open_regional_zarr_arrays,
+    )
+
+    g = RegionalGridConfig(grid_height=3, grid_width=3)
+    ts = pd.date_range("2022-01-01 00:00", periods=120, freq="1h", tz="UTC")
+    rng = np.random.default_rng(11)
+    arr = rng.normal(loc=12.0, scale=2.0, size=(120, 11, 3, 3)).astype(np.float32)
+    arr[:, 2] = 65.0
+    arr[:, 3] = 0.2
+    arr[:, 4] = 995.0
+    arr[:, 5] = 1012.0
+    arr[:, 6] = 8.0
+    arr[:, 7] = 0.0
+    arr[:, 8] = 1.0
+    arr[:, 9] = 40.0
+    arr[:, 10] = 100.0
+    elev = np.linspace(0.0, 200.0, 9).reshape(3, 3)
+
+    store_p = tmp_path / "fp_test.zarr"
+    rep = build_regional_zarr_store_from_arrays(
+        store_path=store_p,
+        tensor=arr,
+        timestamps_utc=ts,
+        grid=g,
+        elevation_hw=elev,
+        time_chunk=24,
+    )
+    fp1 = rep["full_content_fingerprint_sha256"]
+    fp2 = compute_zarr_full_content_fingerprint(store_p, chunk_hours=24)
+    fp_mem = compute_full_content_fingerprint(
+        weather_source=arr,
+        static_array=open_regional_zarr_arrays(store_p)[1][:],
+        timestamps_utc=ts,
+        grid=g,
+        chunk_hours=24,
+    )
+    assert fp1 == fp2 == fp_mem
+
+    # Mutate ONE single value strictly in the middle of the dataset (t=60, NOT in first/last 24h)
+    root = zarr.open_group(str(store_p), mode="r+")
+    root["weather"][60, 0, 1, 1] = float(root["weather"][60, 0, 1, 1]) + 1.5
+    fp_corrupted = compute_zarr_full_content_fingerprint(store_p, chunk_hours=24)
+    assert fp_corrupted != fp1
+    with pytest.raises(ValueError, match="fingerprint mismatch"):
+        validate_regional_store(store_p, grid=g)
+
+
+def test_resume_manifest_compatibility_corrupted_raw_and_prebuild_checks(tmp_path: Path) -> None:
+    import gzip
+
+    g = RegionalGridConfig(grid_height=3, grid_width=3)
+    raw_dir = tmp_path / "raw"
+
+    def _handler(request: httpx.Request) -> httpx.Response:
+        q = request.url.params
+        s_d = date.fromisoformat(q["start_date"])
+        e_d = date.fromisoformat(q["end_date"])
+        return httpx.Response(200, json=_make_mock_open_meteo_payload(g, s_d, e_d))
+
+    prov = OpenMeteoRegionalProvider(transport=httpx.MockTransport(_handler), min_request_interval_sec=0.0)
+    download_regional_partitions(
+        raw_dir=raw_dir,
+        grid=g,
+        start_date=date(2018, 1, 1),
+        end_date=date(2018, 1, 4),
+        granularity="single",
+        provider=prov,
+    )
+
+    # 1. Incompatible grid / date config rejected against existing manifest
+    with pytest.raises(ValueError, match="grid"):
+        download_regional_partitions(
+            raw_dir=raw_dir,
+            grid=RegionalGridConfig(grid_height=5, grid_width=5),
+            start_date=date(2018, 1, 1),
+            end_date=date(2018, 1, 4),
+            granularity="single",
+            provider=prov,
+        )
+
+    # 2. Incorrect date range inside payload vs requested dates rejected cleanly
+    wrong_payload = _make_mock_open_meteo_payload(g, date(2018, 2, 1), date(2018, 2, 2))
+    with pytest.raises(ValueError, match="Partition start timestamp"):
+        open_meteo_payload_to_tensor(
+            wrong_payload,
+            g,
+            expected_start_date=date(2018, 1, 1),
+            expected_end_date=date(2018, 1, 2),
+        )
+
+    # 3. Corrupted raw partition checksum rejected on resume and pre-build
+    raw_file = raw_dir / "era5_3x3_2018-01-01_2018-01-04.json.gz"
+    raw_file.write_bytes(gzip.compress(b"[]"))
+    with pytest.raises(ValueError, match="SHA-256|Checksum mismatch"):
+        download_regional_partitions(
+            raw_dir=raw_dir,
+            grid=g,
+            start_date=date(2018, 1, 1),
+            end_date=date(2018, 1, 4),
+            granularity="single",
+            provider=prov,
+        )
+    with pytest.raises(ValueError, match="SHA-256|Checksum mismatch"):
+        build_regional_zarr_from_manifest(
+            raw_manifest_path=raw_dir / "download-manifest.json",
+            store_path=tmp_path / "out.zarr",
+            reports_dir=tmp_path / "rep",
+            allow_partial=False,
+        )
+
+    # 4. Path outside permitted raw_dir rejected before read
+    m_path = raw_dir / "download-manifest.json"
+    m_data = json.loads(m_path.read_text(encoding="utf-8"))
+    outside = tmp_path / "outside.json.gz"
+    outside.write_bytes(b"abc")
+    first_pid = next(iter(m_data["partitions"]))
+    m_data["partitions"][first_pid]["file_path"] = str(outside)
+    m_path.write_text(json.dumps(m_data), encoding="utf-8")
+    with pytest.raises(ValueError, match="escapes permitted raw directory"):
+        build_regional_zarr_from_manifest(
+            raw_manifest_path=m_path,
+            store_path=tmp_path / "out2.zarr",
+            reports_dir=tmp_path / "rep2",
+            allow_partial=False,
+        )
+
+
+def test_safe_zarr_replacement_preserves_existing_store_and_partial_policy(tmp_path: Path) -> None:
+    from earthcast.regional.storage import compute_zarr_full_content_fingerprint, open_regional_zarr_arrays
+
+    g = RegionalGridConfig(grid_height=3, grid_width=3)
+    ts = pd.date_range("2022-12-30 00:00", periods=48, freq="1h", tz="UTC")
+    rng = np.random.default_rng(19)
+    arr1 = rng.normal(loc=14.0, scale=2.0, size=(48, 11, 3, 3)).astype(np.float32)
+    store_p = tmp_path / "safe_store.zarr"
+    rep1 = build_regional_zarr_store_from_arrays(
+        store_path=store_p,
+        tensor=arr1,
+        timestamps_utc=ts,
+        grid=g,
+        is_complete=True,
+        time_chunk=24,
+    )
+    fp_original = rep1["full_content_fingerprint_sha256"]
+
+    # Failed replacement via pre_publish_validator must restore/preserve previous store completely
+    arr2 = arr1 + 5.0
+
+    def _boom(_tmp_store: Path) -> None:
+        raise RuntimeError("Simulated validation failure before publish")
+
+    with pytest.raises(RuntimeError, match="Simulated validation failure"):
+        build_regional_zarr_store_from_arrays(
+            store_path=store_p,
+            tensor=arr2,
+            timestamps_utc=ts,
+            grid=g,
+            is_complete=True,
+            time_chunk=24,
+            pre_publish_validator=_boom,
+        )
+    assert compute_zarr_full_content_fingerprint(store_p) == fp_original
+    assert not any(tmp_path.glob("*.tmp.*"))
+    assert not any(tmp_path.glob("*.bak.*"))
+
+    # Partial store rejected by default across storage, validation, normalizer, and dataset; allowed with allow_partial=True
+    partial_p = tmp_path / "partial.zarr"
+    build_regional_zarr_store_from_arrays(
+        store_path=partial_p,
+        tensor=arr1,
+        timestamps_utc=ts,
+        grid=g,
+        is_complete=False,
+        time_chunk=24,
+    )
+    with pytest.raises(ValueError, match="partial"):
+        open_regional_xarray(partial_p)
+    with pytest.raises(ValueError, match="partial"):
+        open_regional_zarr_arrays(partial_p)
+    with pytest.raises(ValueError, match="partial"):
+        validate_regional_store(partial_p, grid=g)
+    with pytest.raises(ValueError, match="partial"):
+        RegionalChannelNormalizer().fit_from_zarr(partial_p)
+
+    # Opt-in allow_partial=True succeeds cleanly
+    ds_part = open_regional_xarray(partial_p, allow_partial=True)
+    assert ds_part.sizes["time"] == 48
+    ds_part.close()
+
+
+def _write_synthetic_target_parquets(base: Path) -> dict[str, Path]:
+    """Create canonical-schema synthetic train/val regression & classification parquets (zero 2025 access)."""
+    tr_origins = pd.date_range("2022-12-30 00:00", periods=6, freq="1h", tz="UTC")
+    val_origins = pd.to_datetime(
+        [
+            "2023-01-02 00:00",
+            "2023-01-02 01:00",
+            "2023-01-02 02:00",
+            "2023-01-02 03:00",
+            "2024-01-02 00:00",
+            "2024-01-02 01:00",
+            "2024-01-02 02:00",
+            "2024-01-02 03:00",
+        ],
+        utc=True,
+    )
+
+    def _make_reg(origins: pd.DatetimeIndex) -> pd.DataFrame:
+        return pd.DataFrame(
+            {
+                "forecast_origin": origins,
+                "target_timestamp": origins + pd.Timedelta(hours=24),
+                "target_temperature_24h": np.linspace(12.0, 18.0, len(origins), dtype=np.float32),
+                "temperature_2m": np.linspace(10.0, 15.0, len(origins), dtype=np.float32),
+                "relative_humidity_2m": np.full(len(origins), 60.0, dtype=np.float32),
+            }
+        )
+
+    def _make_cls(origins: pd.DatetimeIndex) -> pd.DataFrame:
+        p_sum = np.array([0.0 if i % 2 == 0 else 2.5 for i in range(len(origins))], dtype=np.float32)
+        return pd.DataFrame(
+            {
+                "forecast_origin": origins,
+                "target_timestamp": origins + pd.Timedelta(hours=24),
+                "target_precipitation_sum_24h": p_sum,
+                "target_rain_24h": (p_sum >= 1.0).astype(np.int64),
+            }
+        )
+
+    reg_tr = base / "train_24h.parquet"
+    reg_val = base / "validation_24h.parquet"
+    cls_tr = base / "classification_train_24h.parquet"
+    cls_val = base / "classification_validation_24h.parquet"
+    _make_reg(tr_origins).to_parquet(reg_tr, index=False)
+    _make_reg(val_origins).to_parquet(reg_val, index=False)
+    _make_cls(tr_origins).to_parquet(cls_tr, index=False)
+    _make_cls(val_origins).to_parquet(cls_val, index=False)
+
+    f_manifest = base / "feature-manifest.json"
+    f_manifest.write_text(
+        json.dumps(
+            {
+                "target": {"name": "target_temperature_24h"},
+                "features": [{"feature_name": "temperature_2m"}, {"feature_name": "relative_humidity_2m"}],
+            }
+        ),
+        encoding="utf-8",
+    )
+    return {
+        "reg_train_path": reg_tr,
+        "reg_val_path": reg_val,
+        "cls_train_path": cls_tr,
+        "cls_val_path": cls_val,
+        "feature_manifest_path": f_manifest,
+    }
+
+
+def test_trusted_target_alignment_validation_and_holdout_guards(tmp_path: Path) -> None:
+    from earthcast.regional.windows import load_trusted_aligned_targets
+
+    paths = _write_synthetic_target_parquets(tmp_path)
+    df, cols = load_trusted_aligned_targets(split="train", include_tabular=True, require_canonical_paths=False, **paths)
+    assert len(df) == 6
+    assert cols == ["temperature_2m", "relative_humidity_2m"]
+
+    # Wrong SHA-256 rejected before reading
+    with pytest.raises(ValueError, match="SHA-256 mismatch"):
+        load_trusted_aligned_targets(
+            split="train",
+            require_canonical_paths=False,
+            expected_reg_train_sha256="0" * 64,
+            **paths,
+        )
+
+    # Canonical path requirement rejects synthetic non-canonical path
+    with pytest.raises(ValueError, match="canonical"):
+        load_trusted_aligned_targets(split="train", require_canonical_paths=True, **paths)
+
+    # Horizon mismatch (+12h instead of +24h) rejected
+    bad_ts_df = pd.read_parquet(paths["reg_train_path"])
+    bad_ts_df["target_timestamp"] = pd.to_datetime(bad_ts_df["forecast_origin"], utc=True) + pd.Timedelta(hours=12)
+    bad_ts_df.to_parquet(paths["reg_train_path"], index=False)
+    with pytest.raises(ValueError, match="forecast_origin \\+ 24h"):
+        load_trusted_aligned_targets(split="train", require_canonical_paths=False, **paths)
+
+    # Restore good reg_tr and verify binary label inconsistency rejected
+    paths = _write_synthetic_target_parquets(tmp_path)
+    bad_cls = pd.read_parquet(paths["cls_train_path"])
+    bad_cls.loc[0, "target_precipitation_sum_24h"] = 5.0
+    bad_cls.loc[0, "target_rain_24h"] = 0
+    bad_cls.to_parquet(paths["cls_train_path"], index=False)
+    with pytest.raises(ValueError, match="Binary precipitation label inconsistency"):
+        load_trusted_aligned_targets(split="train", require_canonical_paths=False, **paths)
+
+    # Holdout 2025 filename rejected before read
+    holdout_p = tmp_path / "test_2025.parquet"
+    with pytest.raises(ValueError, match="holdout|test|2025"):
+        load_trusted_aligned_targets(
+            split="train",
+            require_canonical_paths=False,
+            reg_train_path=holdout_p,
+            reg_val_path=paths["reg_val_path"],
+            cls_train_path=paths["cls_train_path"],
+            cls_val_path=paths["cls_val_path"],
+        )
+
+
+def test_cnn_readiness_verification_complete_vs_partial(tmp_path: Path) -> None:
+    from earthcast.regional.analysis import verify_cnn_readiness
+
+    tp = _write_synthetic_target_parquets(tmp_path)
+    g = RegionalGridConfig(grid_height=3, grid_width=3)
+    ts_all = pd.date_range("2022-12-29 00:00", "2024-01-03 00:00", freq="1h", tz="UTC")
+    rng = np.random.default_rng(99)
+    arr = rng.normal(loc=15.0, scale=2.0, size=(len(ts_all), 11, 3, 3)).astype(np.float32)
+    elev = np.linspace(0.0, 200.0, 9).reshape(3, 3)
+
+    complete_store = tmp_path / "complete_cnn.zarr"
+    build_regional_zarr_store_from_arrays(
+        store_path=complete_store,
+        tensor=arr,
+        timestamps_utc=ts_all,
+        grid=g,
+        elevation_hw=elev,
+        is_complete=True,
+        time_chunk=168,
+    )
+    rep_dir = tmp_path / "reports"
+    ready_rep = verify_cnn_readiness(
+        store_path=complete_store,
+        reports_dir=rep_dir,
+        require_canonical_paths=False,
+        allow_partial=False,
+        batch_size=2,
+        lookback_hours=12,
+        target_paths=tp,
+    )
+    assert ready_rep["cnn_ready"] is True
+    assert ready_rep["checks_count"] == 30  # 3 splits x 5 modes x 2 target modes
+    assert ready_rep["dev_eval_chronological_order_enforced"] is True
+    assert (rep_dir / "cnn-readiness-report.json").exists()
+
+    # Partial store MUST fail cnn_ready even with allow_partial=True
+    partial_store = tmp_path / "partial_cnn.zarr"
+    build_regional_zarr_store_from_arrays(
+        store_path=partial_store,
+        tensor=arr,
+        timestamps_utc=ts_all,
+        grid=g,
+        elevation_hw=elev,
+        is_complete=False,
+        time_chunk=168,
+    )
+    not_ready_rep = verify_cnn_readiness(
+        store_path=partial_store,
+        reports_dir=rep_dir,
+        require_canonical_paths=False,
+        allow_partial=True,
+        batch_size=2,
+        lookback_hours=12,
+        target_paths=tp,
+    )
+    assert not_ready_rep["cnn_ready"] is False
