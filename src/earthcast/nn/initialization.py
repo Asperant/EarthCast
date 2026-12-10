@@ -108,6 +108,36 @@ def he_normal_init(
     return gen.normal(loc=0.0, scale=std, size=shape).astype(np.float64)
 
 
+def orthogonal_init(
+    shape: tuple[int, ...],
+    *,
+    gain: float = 1.0,
+    seed: int | None = 42,
+    rng: np.random.Generator | None = None,
+) -> np.ndarray:
+    """Orthogonal matrix initialization via QR decomposition (matching Saxe et al. / torch.nn.init.orthogonal_)."""
+    compute_fans(shape)
+    if len(shape) < 2:
+        raise ValueError(f"orthogonal_init requires at least 2 dimensions; got {shape!r}.")
+    g = float(gain)
+    if not np.isfinite(g) or g <= 0.0:
+        raise ValueError(f"gain must be positive and finite; got {gain!r}.")
+    rows = int(shape[0])
+    cols = int(np.prod(shape[1:]))
+    gen = _resolve_rng(seed, rng)
+    flattened = gen.normal(loc=0.0, scale=1.0, size=(rows, cols)).astype(np.float64)
+    if rows < cols:
+        flattened = flattened.T
+    q, r = np.linalg.qr(flattened)
+    d = np.diag(r)
+    ph = np.sign(d)
+    ph[ph == 0.0] = 1.0
+    q = q * ph
+    if rows < cols:
+        q = q.T
+    return (g * q.reshape(shape)).astype(np.float64)
+
+
 INITIALIZATION_METHODS = {
     "zeros": zeros_init,
     "normal": normal_init,
@@ -115,6 +145,7 @@ INITIALIZATION_METHODS = {
     "xavier_normal": xavier_normal_init,
     "he_uniform": he_uniform_init,
     "he_normal": he_normal_init,
+    "orthogonal": orthogonal_init,
 }
 
 
@@ -137,6 +168,6 @@ def initialize_weights(
         return zeros_init(shape)
     if key == "normal":
         return normal_init(shape, std=std, seed=seed, rng=rng)
-    if key in ("xavier_uniform", "xavier_normal"):
+    if key in ("xavier_uniform", "xavier_normal", "orthogonal"):
         return INITIALIZATION_METHODS[key](shape, gain=gain, seed=seed, rng=rng)
     return INITIALIZATION_METHODS[key](shape, seed=seed, rng=rng)

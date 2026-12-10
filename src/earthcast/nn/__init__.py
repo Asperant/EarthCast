@@ -28,6 +28,7 @@ from earthcast.nn.initialization import (
     he_uniform_init,
     initialize_weights,
     normal_init,
+    orthogonal_init,
     xavier_normal_init,
     xavier_uniform_init,
     zeros_init,
@@ -37,6 +38,7 @@ from earthcast.nn.module import Module
 from earthcast.nn.normalization import BatchNorm1d, LayerNorm
 from earthcast.nn.parameter import Parameter
 from earthcast.nn.pooling import AvgPool2d, Flatten, GlobalAveragePool2d, MaxPool2d
+from earthcast.nn.recurrent import GRU, LSTM, RNN, GRUCell, LSTMCell, RNNCell, manual_rnn_bptt_reference
 from earthcast.nn.residual import ResidualBlock
 from earthcast.nn.schedulers import (
     CosineAnnealingLR,
@@ -72,11 +74,15 @@ __all__ = [
     "ExponentialLR",
     "Flatten",
     "GELU",
+    "GRU",
+    "GRUCell",
     "GlobalAveragePool2d",
     "GroupNorm",
     "INITIALIZATION_METHODS",
     "Identity",
     "LRScheduler",
+    "LSTM",
+    "LSTMCell",
     "LayerNorm",
     "LeakyReLU",
     "Linear",
@@ -84,6 +90,8 @@ __all__ = [
     "MaxPool2d",
     "Module",
     "Parameter",
+    "RNN",
+    "RNNCell",
     "ReLU",
     "ReduceLROnPlateau",
     "ResidualBlock",
@@ -115,8 +123,10 @@ __all__ = [
     "load_training_checkpoint",
     "make_activation",
     "make_scheduler",
+    "manual_rnn_bptt_reference",
     "no_grad",
     "normal_init",
+    "orthogonal_init",
     "predict_batched",
     "save_inference_checkpoint",
     "save_training_checkpoint",
