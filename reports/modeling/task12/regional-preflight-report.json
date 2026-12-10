@@ -1,0 +1,106 @@
+{
+  "preflight_passed": true,
+  "holdout_2025_accessed": false,
+  "store_path": "data/regional/era5_9x9_2015_2024.zarr",
+  "fingerprint_version": "full_content_v2",
+  "full_content_fingerprint_sha256": "a637b786e80373447606714cec4f6e1a4bc60299007db643b35ededf202a2923",
+  "previous_v1_fingerprint_provenance": "6b4a7ea668f57bb68aec0ea0a64339d28019b22bdc36817cf6a7540ab84082fd",
+  "weather_shape": [
+    87672,
+    11,
+    9,
+    9
+  ],
+  "static_shape": [
+    3,
+    9,
+    9
+  ],
+  "grid_config": {
+    "center_lat": 37.0,
+    "center_lon": 30.75,
+    "grid_height": 9,
+    "grid_width": 9,
+    "lat_spacing_deg": 0.25,
+    "lon_spacing_deg": 0.25,
+    "center_row": 4,
+    "center_col": 4,
+    "n_cells": 81,
+    "latitudes": [
+      38.0,
+      37.75,
+      37.5,
+      37.25,
+      37.0,
+      36.75,
+      36.5,
+      36.25,
+      36.0
+    ],
+    "longitudes": [
+      29.75,
+      30.0,
+      30.25,
+      30.5,
+      30.75,
+      31.0,
+      31.25,
+      31.5,
+      31.75
+    ],
+    "orientation": {
+      "latitude": "descending_north_to_south",
+      "longitude": "ascending_west_to_east"
+    },
+    "physical_spacing_km": {
+      "dy_km": 27.79877005838291,
+      "dx_km_center": 22.2010785256805
+    }
+  },
+  "temporal_qa": {
+    "n_timesteps": 87672,
+    "expected_hourly_steps": 87672,
+    "first_timestamp_utc": "2015-01-01T00:00:00+00:00",
+    "last_timestamp_utc": "2024-12-31T23:00:00+00:00",
+    "has_duplicates": false,
+    "is_monotonic_increasing": true,
+    "missing_hourly_gaps": 0
+  },
+  "spatial_qa": {
+    "grid_height": 9,
+    "grid_width": 9,
+    "n_cells": 81,
+    "unique_pairs": 81,
+    "center_row": 4,
+    "center_col": 4,
+    "center_observed_lat": 37.0,
+    "center_observed_lon": 30.75,
+    "max_lat_diff_deg": 0.0,
+    "max_lon_diff_deg": 0.0,
+    "center_lat_diff_deg": 0.0,
+    "center_lon_diff_deg": 0.0,
+    "static_coord_max_err_deg": 0.0
+  },
+  "normalizer_path": "reports/data/task11/normalization-stats.json",
+  "normalizer_compatibility": {
+    "compatible": true,
+    "dataset_fingerprint": "a637b786e80373447606714cec4f6e1a4bc60299007db643b35ededf202a2923",
+    "effective_sample_count": 5680368,
+    "train_start_utc": "2015-01-01T00:00:00+00:00",
+    "train_end_utc": "2022-12-31T23:00:00+00:00",
+    "spatial_mode": "global",
+    "precip_log1p": false,
+    "normalize_directional_channels": false
+  },
+  "target_alignment": {
+    "full_coverage_verified": true,
+    "canonical_paths_and_sha256_verified": true,
+    "split_counts": {
+      "train": 69936,
+      "dev": 8736,
+      "eval": 8760
+    }
+  },
+  "readiness_report_path": "reports/data/task11/cnn-readiness-report.json",
+  "readiness_verified": true
+}

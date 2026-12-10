@@ -1,0 +1,5 @@
+task,variant,dev_metric,eval_metric
+regression,11ch Dynamic Only,1.6703693281135725,1.7736604328252572
+regression,14ch Dynamic+Static,1.6835203729345,1.793915616584047
+classification,11ch Dynamic Only,0.8701537017969618,0.861014309628622
+classification,14ch Dynamic+Static,0.8738846430520814,0.8634891890016926

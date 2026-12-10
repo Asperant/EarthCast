@@ -1,0 +1,48 @@
+{
+  "hand_calculated_max_abs_diff": 0.0,
+  "gradcheck_passed": true,
+  "gradcheck_max_abs_error": 5.1945172607759105e-09,
+  "cases": [
+    {
+      "case": "basic_3x3_s1_p1",
+      "max_abs_fwd_vs_naive": 1.1102230246251565e-15,
+      "max_abs_fwd_vs_torch": 0.0,
+      "max_abs_grad_x_vs_naive": 2.6645352591003757e-15,
+      "max_abs_grad_x_vs_torch": 0.0,
+      "max_abs_grad_w_vs_naive": 2.6645352591003757e-15,
+      "max_abs_grad_w_vs_torch": 3.552713678800501e-15,
+      "max_abs_grad_b_vs_torch": 1.7763568394002505e-15
+    },
+    {
+      "case": "nonsq_k2x3_s2_p0",
+      "max_abs_fwd_vs_naive": 4.440892098500626e-16,
+      "max_abs_fwd_vs_torch": 0.0,
+      "max_abs_grad_x_vs_naive": 4.440892098500626e-16,
+      "max_abs_grad_x_vs_torch": 0.0,
+      "max_abs_grad_w_vs_naive": 1.7763568394002505e-15,
+      "max_abs_grad_w_vs_torch": 1.7763568394002505e-15,
+      "max_abs_grad_b_vs_torch": 0.0
+    },
+    {
+      "case": "dilated_d2_p2_nobias",
+      "max_abs_fwd_vs_naive": 8.881784197001252e-16,
+      "max_abs_fwd_vs_torch": 0.0,
+      "max_abs_grad_x_vs_naive": 1.3322676295501878e-15,
+      "max_abs_grad_x_vs_torch": 0.0,
+      "max_abs_grad_w_vs_naive": 3.552713678800501e-15,
+      "max_abs_grad_w_vs_torch": 7.105427357601002e-15,
+      "max_abs_grad_b_vs_torch": 0.0
+    },
+    {
+      "case": "asym_stride_1_2",
+      "max_abs_fwd_vs_naive": 4.440892098500626e-16,
+      "max_abs_fwd_vs_torch": 4.440892098500626e-16,
+      "max_abs_grad_x_vs_naive": 2.220446049250313e-16,
+      "max_abs_grad_x_vs_torch": 0.0,
+      "max_abs_grad_w_vs_naive": 3.552713678800501e-15,
+      "max_abs_grad_w_vs_torch": 5.329070518200751e-15,
+      "max_abs_grad_b_vs_torch": 4.440892098500626e-16
+    }
+  ],
+  "all_cases_passed": true
+}

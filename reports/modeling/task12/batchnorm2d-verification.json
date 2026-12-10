@@ -1,0 +1,11 @@
+{
+  "train_fwd_diff": 2.220446049250313e-15,
+  "train_grad_x_diff": 8.881784197001252e-16,
+  "train_grad_gamma_diff": 7.105427357601002e-15,
+  "train_grad_beta_diff": 3.552713678800501e-15,
+  "running_mean_diff": 1.6653345369377348e-16,
+  "running_var_diff": 2.220446049250313e-16,
+  "eval_single_sample_diff": 4.440892098500626e-16,
+  "groupnorm_fwd_diff": 8.881784197001252e-16,
+  "all_passed": true
+}

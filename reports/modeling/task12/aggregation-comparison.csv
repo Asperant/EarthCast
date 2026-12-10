@@ -1,0 +1,9 @@
+task,aggregation,eval_rmse,eval_ap
+regression,GAP,1.7883512265263635,
+regression,Center,1.8163423165188066,
+regression,Flatten,1.7938356111947045,
+regression,Center+GAP,1.7736604328252572,
+classification,GAP,,0.86573884740338
+classification,Center,,0.8572697543814642
+classification,Flatten,,0.8489417338213382
+classification,Center+GAP,,0.861014309628622

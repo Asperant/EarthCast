@@ -1,0 +1,48 @@
+{
+  "classification": [
+    {
+      "model": "Center-Only MLP",
+      "accuracy": 0.55
+    },
+    {
+      "model": "Flattened MLP",
+      "accuracy": 1.0
+    },
+    {
+      "model": "Custom Spatial CNN",
+      "accuracy": 1.0
+    },
+    {
+      "model": "PyTorch Spatial CNN",
+      "accuracy": 1.0
+    }
+  ],
+  "regression_field": [
+    {
+      "model": "Center-Only MLP",
+      "rmse": 0.736695004049262
+    },
+    {
+      "model": "Flattened MLP",
+      "rmse": 0.9718119517595463
+    },
+    {
+      "model": "Custom Spatial CNN",
+      "rmse": 0.21423210779668034
+    }
+  ],
+  "neighbor_target": [
+    {
+      "model": "Center-Only MLP",
+      "rmse": 0.3343191776790459
+    },
+    {
+      "model": "Flattened MLP",
+      "rmse": 0.10953752277271454
+    },
+    {
+      "model": "Custom Spatial CNN",
+      "rmse": 0.10322681327121107
+    }
+  ]
+}

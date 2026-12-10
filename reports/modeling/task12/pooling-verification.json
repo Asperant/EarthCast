@@ -1,0 +1,9 @@
+{
+  "maxpool_fwd_diff": 0.0,
+  "maxpool_grad_diff": 0.0,
+  "avgpool_fwd_diff": 1.1102230246251565e-16,
+  "avgpool_grad_diff": 5.551115123125783e-17,
+  "gap_fwd_diff": 5.551115123125783e-17,
+  "gap_grad_diff": 0.0,
+  "all_passed": true
+}

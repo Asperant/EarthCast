@@ -1,0 +1,52 @@
+{
+  "regimes": [
+    {
+      "regime_id": 0,
+      "short_name": "Temperate Clea",
+      "n_origins": 2581,
+      "positive_origins": 250,
+      "spatial_cnn_temp_rmse": 1.8046024832010434,
+      "hybrid_cnn_temp_rmse": 1.784483730815253,
+      "tab_mlp_temp_rmse": 1.8664254300458736,
+      "spatial_cnn_rain_ap": 0.5512790187920155,
+      "hybrid_cnn_rain_ap": 0.5534716610104681,
+      "tab_mlp_rain_ap": 0.5254966560524745
+    },
+    {
+      "regime_id": 1,
+      "short_name": "Cool Crisp Dry",
+      "n_origins": 1992,
+      "positive_origins": 411,
+      "spatial_cnn_temp_rmse": 1.7822758035549513,
+      "hybrid_cnn_temp_rmse": 1.7472486031779275,
+      "tab_mlp_temp_rmse": 1.7120861921088255,
+      "spatial_cnn_rain_ap": 0.8280759326174336,
+      "hybrid_cnn_rain_ap": 0.8352122902736113,
+      "tab_mlp_rain_ap": 0.6768949111183469
+    },
+    {
+      "regime_id": 2,
+      "short_name": "Hot Dry Clear ",
+      "n_origins": 3053,
+      "positive_origins": 204,
+      "spatial_cnn_temp_rmse": 1.7108041433043943,
+      "hybrid_cnn_temp_rmse": 1.7995218203008667,
+      "tab_mlp_temp_rmse": 1.885505710528081,
+      "spatial_cnn_rain_ap": 0.4132073461348644,
+      "hybrid_cnn_rain_ap": 0.3835181483826598,
+      "tab_mlp_rain_ap": 0.26372150885952955
+    },
+    {
+      "regime_id": 3,
+      "short_name": "Cool-Humid Cyc",
+      "n_origins": 1134,
+      "positive_origins": 876,
+      "spatial_cnn_temp_rmse": 1.9964245021412763,
+      "hybrid_cnn_temp_rmse": 1.9913273005006946,
+      "tab_mlp_temp_rmse": 2.0886139272988413,
+      "spatial_cnn_rain_ap": 0.9851307283170564,
+      "hybrid_cnn_rain_ap": 0.983349686045226,
+      "tab_mlp_rain_ap": 0.9776467903255595
+    }
+  ]
+}

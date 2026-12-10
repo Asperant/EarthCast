@@ -1,0 +1,70 @@
+{
+  "component_checks": [
+    {
+      "component": "Conv2d Fwd",
+      "max_abs_diff": 4.440892098500626e-16
+    },
+    {
+      "component": "Conv2d Grad X",
+      "max_abs_diff": 0.0
+    },
+    {
+      "component": "Conv2d Grad W",
+      "max_abs_diff": 7.105427357601002e-15
+    },
+    {
+      "component": "MaxPool2d",
+      "max_abs_diff": 0.0
+    },
+    {
+      "component": "AvgPool2d",
+      "max_abs_diff": 1.1102230246251565e-16
+    },
+    {
+      "component": "BatchNorm2d",
+      "max_abs_diff": 2.220446049250313e-15
+    },
+    {
+      "component": "Concatenate",
+      "max_abs_diff": 1.269194971342813e-09
+    },
+    {
+      "component": "ResCNN 5-Step Eval",
+      "max_abs_diff": 8.881784197001252e-16
+    }
+  ],
+  "trajectory_losses": [
+    {
+      "step": 1,
+      "custom_loss": 2.7439125687008286,
+      "torch_loss": 2.7439125687008277,
+      "abs_diff": 8.881784197001252e-16
+    },
+    {
+      "step": 2,
+      "custom_loss": 1.07021829783046,
+      "torch_loss": 1.070218297830461,
+      "abs_diff": 1.1102230246251565e-15
+    },
+    {
+      "step": 3,
+      "custom_loss": 0.39733015864804,
+      "torch_loss": 0.3973301586480395,
+      "abs_diff": 4.996003610813204e-16
+    },
+    {
+      "step": 4,
+      "custom_loss": 0.302649979640214,
+      "torch_loss": 0.3026499796402137,
+      "abs_diff": 3.3306690738754696e-16
+    },
+    {
+      "step": 5,
+      "custom_loss": 0.24884604707618302,
+      "torch_loss": 0.2488460470761831,
+      "abs_diff": 8.326672684688674e-17
+    }
+  ],
+  "final_eval_max_abs_diff": 8.881784197001252e-16,
+  "all_passed": true
+}

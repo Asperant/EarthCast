@@ -1,0 +1,72 @@
+{
+  "strata": [
+    {
+      "stratum": "All-Year",
+      "total_origins": 8760,
+      "positive_origins": 1741,
+      "spatial_cnn_recall": 0.7645031591039633,
+      "spatial_cnn_fpr": 0.05242912095740134,
+      "spatial_cnn_fnr": 0.23549684089603673,
+      "hybrid_cnn_recall": 0.7432510051694429,
+      "hybrid_cnn_fpr": 0.0443083060264995,
+      "hybrid_cnn_fnr": 0.25674899483055713,
+      "t10_mlp_recall": 0.6892590465249856,
+      "t10_mlp_fpr": 0.05784299757800256,
+      "t10_mlp_fnr": 0.3107409534750144,
+      "lgb_recall": 0.7633543940264216,
+      "lgb_fpr": 0.09004131642684143,
+      "lgb_fnr": 0.23664560597357842
+    },
+    {
+      "stratum": "R2 All-Year",
+      "total_origins": 3053,
+      "positive_origins": 204,
+      "spatial_cnn_recall": 0.27450980392156865,
+      "spatial_cnn_fpr": 0.01404001404001404,
+      "spatial_cnn_fnr": 0.7254901960784313,
+      "hybrid_cnn_recall": 0.19607843137254902,
+      "hybrid_cnn_fpr": 0.013338013338013339,
+      "hybrid_cnn_fnr": 0.803921568627451,
+      "t10_mlp_recall": 0.14215686274509803,
+      "t10_mlp_fpr": 0.011934011934011933,
+      "t10_mlp_fnr": 0.857843137254902,
+      "lgb_recall": 0.1568627450980392,
+      "lgb_fpr": 0.01368901368901369,
+      "lgb_fnr": 0.8431372549019608
+    },
+    {
+      "stratum": "JJA Summer",
+      "total_origins": 2208,
+      "positive_origins": 107,
+      "spatial_cnn_recall": 0.12149532710280374,
+      "spatial_cnn_fpr": 0.0033317467872441696,
+      "spatial_cnn_fnr": 0.8785046728971962,
+      "hybrid_cnn_recall": 0.102803738317757,
+      "hybrid_cnn_fpr": 0.002379819133745835,
+      "hybrid_cnn_fnr": 0.897196261682243,
+      "t10_mlp_recall": 0.21495327102803738,
+      "t10_mlp_fpr": 0.007139457401237506,
+      "t10_mlp_fnr": 0.7850467289719626,
+      "lgb_recall": 0.205607476635514,
+      "lgb_fpr": 0.007615421227986673,
+      "lgb_fnr": 0.794392523364486
+    },
+    {
+      "stratum": "R2 \u2229 JJA",
+      "total_origins": 2167,
+      "positive_origins": 107,
+      "spatial_cnn_recall": 0.12149532710280374,
+      "spatial_cnn_fpr": 0.0033980582524271844,
+      "spatial_cnn_fnr": 0.8785046728971962,
+      "hybrid_cnn_recall": 0.102803738317757,
+      "hybrid_cnn_fpr": 0.0024271844660194173,
+      "hybrid_cnn_fnr": 0.897196261682243,
+      "t10_mlp_recall": 0.21495327102803738,
+      "t10_mlp_fpr": 0.007281553398058253,
+      "t10_mlp_fnr": 0.7850467289719626,
+      "lgb_recall": 0.205607476635514,
+      "lgb_fpr": 0.007766990291262136,
+      "lgb_fnr": 0.794392523364486
+    }
+  ]
+}

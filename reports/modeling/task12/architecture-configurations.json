@@ -1,0 +1,707 @@
+{
+  "candidates": [
+    {
+      "candidate_id": "reg_center_mlp_1x1",
+      "task": "regression",
+      "model_family": "CenterMLP",
+      "architecture": "center_mlp",
+      "crop_size": 1,
+      "use_static": false,
+      "aggregation": "flatten",
+      "conv_channels": [],
+      "kernel_size": 1,
+      "tabular_rep": null,
+      "residual_target": false,
+      "pos_weight_mode": "unweighted"
+    },
+    {
+      "candidate_id": "reg_flat_mlp_9x9",
+      "task": "regression",
+      "model_family": "FlattenedMLP",
+      "architecture": "center_mlp",
+      "crop_size": 9,
+      "use_static": false,
+      "aggregation": "flatten",
+      "conv_channels": [],
+      "kernel_size": 1,
+      "tabular_rep": null,
+      "residual_target": false,
+      "pos_weight_mode": "unweighted"
+    },
+    {
+      "candidate_id": "reg_summary_mlp_9x9",
+      "task": "regression",
+      "model_family": "SummaryMLP",
+      "architecture": "center_mlp",
+      "crop_size": 9,
+      "use_static": false,
+      "aggregation": "flatten",
+      "conv_channels": [],
+      "kernel_size": 1,
+      "tabular_rep": null,
+      "residual_target": false,
+      "pos_weight_mode": "unweighted"
+    },
+    {
+      "candidate_id": "reg_lgbm_flat_9x9",
+      "task": "regression",
+      "model_family": "TreeSnapshot",
+      "architecture": "lgbm_flat",
+      "crop_size": 9,
+      "use_static": false,
+      "aggregation": "flatten",
+      "conv_channels": [],
+      "kernel_size": 1,
+      "tabular_rep": null,
+      "residual_target": false,
+      "pos_weight_mode": "unweighted"
+    },
+    {
+      "candidate_id": "reg_cnn_crop_1x1",
+      "task": "regression",
+      "model_family": "SpatialCNN",
+      "architecture": "norm_cnn",
+      "crop_size": 1,
+      "use_static": false,
+      "aggregation": "center",
+      "conv_channels": [
+        16,
+        32
+      ],
+      "kernel_size": 1,
+      "tabular_rep": null,
+      "residual_target": false,
+      "pos_weight_mode": "unweighted"
+    },
+    {
+      "candidate_id": "reg_cnn_crop_3x3",
+      "task": "regression",
+      "model_family": "SpatialCNN",
+      "architecture": "norm_cnn",
+      "crop_size": 3,
+      "use_static": false,
+      "aggregation": "center_gap",
+      "conv_channels": [
+        16,
+        32
+      ],
+      "kernel_size": 3,
+      "tabular_rep": null,
+      "residual_target": false,
+      "pos_weight_mode": "unweighted"
+    },
+    {
+      "candidate_id": "reg_cnn_crop_5x5",
+      "task": "regression",
+      "model_family": "SpatialCNN",
+      "architecture": "norm_cnn",
+      "crop_size": 5,
+      "use_static": false,
+      "aggregation": "center_gap",
+      "conv_channels": [
+        16,
+        32
+      ],
+      "kernel_size": 3,
+      "tabular_rep": null,
+      "residual_target": false,
+      "pos_weight_mode": "unweighted"
+    },
+    {
+      "candidate_id": "reg_cnn_crop_7x7",
+      "task": "regression",
+      "model_family": "SpatialCNN",
+      "architecture": "norm_cnn",
+      "crop_size": 7,
+      "use_static": false,
+      "aggregation": "center_gap",
+      "conv_channels": [
+        16,
+        32
+      ],
+      "kernel_size": 3,
+      "tabular_rep": null,
+      "residual_target": false,
+      "pos_weight_mode": "unweighted"
+    },
+    {
+      "candidate_id": "reg_cnn_9x9_center_gap",
+      "task": "regression",
+      "model_family": "SpatialCNN",
+      "architecture": "norm_cnn",
+      "crop_size": 9,
+      "use_static": false,
+      "aggregation": "center_gap",
+      "conv_channels": [
+        16,
+        32
+      ],
+      "kernel_size": 3,
+      "tabular_rep": null,
+      "residual_target": false,
+      "pos_weight_mode": "unweighted"
+    },
+    {
+      "candidate_id": "reg_cnn_agg_gap",
+      "task": "regression",
+      "model_family": "SpatialCNN",
+      "architecture": "norm_cnn",
+      "crop_size": 9,
+      "use_static": false,
+      "aggregation": "gap",
+      "conv_channels": [
+        16,
+        32
+      ],
+      "kernel_size": 3,
+      "tabular_rep": null,
+      "residual_target": false,
+      "pos_weight_mode": "unweighted"
+    },
+    {
+      "candidate_id": "reg_cnn_agg_center",
+      "task": "regression",
+      "model_family": "SpatialCNN",
+      "architecture": "norm_cnn",
+      "crop_size": 9,
+      "use_static": false,
+      "aggregation": "center",
+      "conv_channels": [
+        16,
+        32
+      ],
+      "kernel_size": 3,
+      "tabular_rep": null,
+      "residual_target": false,
+      "pos_weight_mode": "unweighted"
+    },
+    {
+      "candidate_id": "reg_cnn_agg_flatten",
+      "task": "regression",
+      "model_family": "SpatialCNN",
+      "architecture": "norm_cnn",
+      "crop_size": 9,
+      "use_static": false,
+      "aggregation": "flatten",
+      "conv_channels": [
+        16,
+        32
+      ],
+      "kernel_size": 3,
+      "tabular_rep": null,
+      "residual_target": false,
+      "pos_weight_mode": "unweighted"
+    },
+    {
+      "candidate_id": "reg_cnn_9x9_static14",
+      "task": "regression",
+      "model_family": "SpatialCNN",
+      "architecture": "norm_cnn",
+      "crop_size": 9,
+      "use_static": true,
+      "aggregation": "center_gap",
+      "conv_channels": [
+        16,
+        32
+      ],
+      "kernel_size": 3,
+      "tabular_rep": null,
+      "residual_target": false,
+      "pos_weight_mode": "unweighted"
+    },
+    {
+      "candidate_id": "reg_cnn_deep_16_32_64",
+      "task": "regression",
+      "model_family": "SpatialCNN",
+      "architecture": "deep_cnn",
+      "crop_size": 9,
+      "use_static": true,
+      "aggregation": "center_gap",
+      "conv_channels": [
+        16,
+        32,
+        64
+      ],
+      "kernel_size": 3,
+      "tabular_rep": null,
+      "residual_target": false,
+      "pos_weight_mode": "unweighted"
+    },
+    {
+      "candidate_id": "reg_cnn_residual_9x9",
+      "task": "regression",
+      "model_family": "ResidualCNN",
+      "architecture": "residual_cnn",
+      "crop_size": 9,
+      "use_static": true,
+      "aggregation": "center_gap",
+      "conv_channels": [
+        16,
+        32
+      ],
+      "kernel_size": 3,
+      "tabular_rep": null,
+      "residual_target": false,
+      "pos_weight_mode": "unweighted"
+    },
+    {
+      "candidate_id": "reg_cnn_residual_target",
+      "task": "regression",
+      "model_family": "SpatialCNN",
+      "architecture": "norm_cnn",
+      "crop_size": 9,
+      "use_static": true,
+      "aggregation": "center_gap",
+      "conv_channels": [
+        16,
+        32
+      ],
+      "kernel_size": 3,
+      "tabular_rep": null,
+      "residual_target": true,
+      "pos_weight_mode": "unweighted"
+    },
+    {
+      "candidate_id": "reg_cnn_kernel_5x5",
+      "task": "regression",
+      "model_family": "SpatialCNN",
+      "architecture": "norm_cnn",
+      "crop_size": 9,
+      "use_static": true,
+      "aggregation": "center_gap",
+      "conv_channels": [
+        16,
+        32
+      ],
+      "kernel_size": 5,
+      "tabular_rep": null,
+      "residual_target": false,
+      "pos_weight_mode": "unweighted"
+    },
+    {
+      "candidate_id": "reg_hybrid_19f",
+      "task": "regression",
+      "model_family": "HybridCNN",
+      "architecture": "norm_cnn",
+      "crop_size": 9,
+      "use_static": true,
+      "aggregation": "center_gap",
+      "conv_channels": [
+        16,
+        32
+      ],
+      "kernel_size": 3,
+      "tabular_rep": "B_19",
+      "residual_target": false,
+      "pos_weight_mode": "unweighted"
+    },
+    {
+      "candidate_id": "reg_hybrid_87f",
+      "task": "regression",
+      "model_family": "HybridCNN",
+      "architecture": "norm_cnn",
+      "crop_size": 9,
+      "use_static": true,
+      "aggregation": "center_gap",
+      "conv_channels": [
+        16,
+        32
+      ],
+      "kernel_size": 3,
+      "tabular_rep": "C_87",
+      "residual_target": false,
+      "pos_weight_mode": "unweighted"
+    },
+    {
+      "candidate_id": "reg_hybrid_140f",
+      "task": "regression",
+      "model_family": "HybridCNN",
+      "architecture": "norm_cnn",
+      "crop_size": 9,
+      "use_static": true,
+      "aggregation": "center_gap",
+      "conv_channels": [
+        16,
+        32
+      ],
+      "kernel_size": 3,
+      "tabular_rep": "D_140",
+      "residual_target": false,
+      "pos_weight_mode": "unweighted"
+    },
+    {
+      "candidate_id": "reg_flat_plus_140f_mlp",
+      "task": "regression",
+      "model_family": "FlatPlusTabMLP",
+      "architecture": "center_mlp",
+      "crop_size": 9,
+      "use_static": true,
+      "aggregation": "flatten",
+      "conv_channels": [],
+      "kernel_size": 1,
+      "tabular_rep": "D_140",
+      "residual_target": false,
+      "pos_weight_mode": "unweighted"
+    },
+    {
+      "candidate_id": "cls_center_mlp_1x1",
+      "task": "classification",
+      "model_family": "CenterMLP",
+      "architecture": "center_mlp",
+      "crop_size": 1,
+      "use_static": false,
+      "aggregation": "flatten",
+      "conv_channels": [],
+      "kernel_size": 1,
+      "tabular_rep": null,
+      "residual_target": false,
+      "pos_weight_mode": "unweighted"
+    },
+    {
+      "candidate_id": "cls_flat_mlp_9x9",
+      "task": "classification",
+      "model_family": "FlattenedMLP",
+      "architecture": "center_mlp",
+      "crop_size": 9,
+      "use_static": false,
+      "aggregation": "flatten",
+      "conv_channels": [],
+      "kernel_size": 1,
+      "tabular_rep": null,
+      "residual_target": false,
+      "pos_weight_mode": "unweighted"
+    },
+    {
+      "candidate_id": "cls_summary_mlp_9x9",
+      "task": "classification",
+      "model_family": "SummaryMLP",
+      "architecture": "center_mlp",
+      "crop_size": 9,
+      "use_static": false,
+      "aggregation": "flatten",
+      "conv_channels": [],
+      "kernel_size": 1,
+      "tabular_rep": null,
+      "residual_target": false,
+      "pos_weight_mode": "unweighted"
+    },
+    {
+      "candidate_id": "cls_lgbm_flat_9x9",
+      "task": "classification",
+      "model_family": "TreeSnapshot",
+      "architecture": "lgbm_flat",
+      "crop_size": 9,
+      "use_static": false,
+      "aggregation": "flatten",
+      "conv_channels": [],
+      "kernel_size": 1,
+      "tabular_rep": null,
+      "residual_target": false,
+      "pos_weight_mode": "unweighted"
+    },
+    {
+      "candidate_id": "cls_cnn_crop_1x1",
+      "task": "classification",
+      "model_family": "SpatialCNN",
+      "architecture": "norm_cnn",
+      "crop_size": 1,
+      "use_static": false,
+      "aggregation": "center",
+      "conv_channels": [
+        16,
+        32
+      ],
+      "kernel_size": 1,
+      "tabular_rep": null,
+      "residual_target": false,
+      "pos_weight_mode": "unweighted"
+    },
+    {
+      "candidate_id": "cls_cnn_crop_3x3",
+      "task": "classification",
+      "model_family": "SpatialCNN",
+      "architecture": "norm_cnn",
+      "crop_size": 3,
+      "use_static": false,
+      "aggregation": "center_gap",
+      "conv_channels": [
+        16,
+        32
+      ],
+      "kernel_size": 3,
+      "tabular_rep": null,
+      "residual_target": false,
+      "pos_weight_mode": "unweighted"
+    },
+    {
+      "candidate_id": "cls_cnn_crop_5x5",
+      "task": "classification",
+      "model_family": "SpatialCNN",
+      "architecture": "norm_cnn",
+      "crop_size": 5,
+      "use_static": false,
+      "aggregation": "center_gap",
+      "conv_channels": [
+        16,
+        32
+      ],
+      "kernel_size": 3,
+      "tabular_rep": null,
+      "residual_target": false,
+      "pos_weight_mode": "unweighted"
+    },
+    {
+      "candidate_id": "cls_cnn_crop_7x7",
+      "task": "classification",
+      "model_family": "SpatialCNN",
+      "architecture": "norm_cnn",
+      "crop_size": 7,
+      "use_static": false,
+      "aggregation": "center_gap",
+      "conv_channels": [
+        16,
+        32
+      ],
+      "kernel_size": 3,
+      "tabular_rep": null,
+      "residual_target": false,
+      "pos_weight_mode": "unweighted"
+    },
+    {
+      "candidate_id": "cls_cnn_9x9_unweighted",
+      "task": "classification",
+      "model_family": "SpatialCNN",
+      "architecture": "norm_cnn",
+      "crop_size": 9,
+      "use_static": false,
+      "aggregation": "center_gap",
+      "conv_channels": [
+        16,
+        32
+      ],
+      "kernel_size": 3,
+      "tabular_rep": null,
+      "residual_target": false,
+      "pos_weight_mode": "unweighted"
+    },
+    {
+      "candidate_id": "cls_cnn_9x9_balanced",
+      "task": "classification",
+      "model_family": "SpatialCNN",
+      "architecture": "norm_cnn",
+      "crop_size": 9,
+      "use_static": false,
+      "aggregation": "center_gap",
+      "conv_channels": [
+        16,
+        32
+      ],
+      "kernel_size": 3,
+      "tabular_rep": null,
+      "residual_target": false,
+      "pos_weight_mode": "balanced"
+    },
+    {
+      "candidate_id": "cls_cnn_9x9_posw2",
+      "task": "classification",
+      "model_family": "SpatialCNN",
+      "architecture": "norm_cnn",
+      "crop_size": 9,
+      "use_static": false,
+      "aggregation": "center_gap",
+      "conv_channels": [
+        16,
+        32
+      ],
+      "kernel_size": 3,
+      "tabular_rep": null,
+      "residual_target": false,
+      "pos_weight_mode": "posw2"
+    },
+    {
+      "candidate_id": "cls_cnn_agg_gap",
+      "task": "classification",
+      "model_family": "SpatialCNN",
+      "architecture": "norm_cnn",
+      "crop_size": 9,
+      "use_static": false,
+      "aggregation": "gap",
+      "conv_channels": [
+        16,
+        32
+      ],
+      "kernel_size": 3,
+      "tabular_rep": null,
+      "residual_target": false,
+      "pos_weight_mode": "unweighted"
+    },
+    {
+      "candidate_id": "cls_cnn_agg_center",
+      "task": "classification",
+      "model_family": "SpatialCNN",
+      "architecture": "norm_cnn",
+      "crop_size": 9,
+      "use_static": false,
+      "aggregation": "center",
+      "conv_channels": [
+        16,
+        32
+      ],
+      "kernel_size": 3,
+      "tabular_rep": null,
+      "residual_target": false,
+      "pos_weight_mode": "unweighted"
+    },
+    {
+      "candidate_id": "cls_cnn_agg_flatten",
+      "task": "classification",
+      "model_family": "SpatialCNN",
+      "architecture": "norm_cnn",
+      "crop_size": 9,
+      "use_static": false,
+      "aggregation": "flatten",
+      "conv_channels": [
+        16,
+        32
+      ],
+      "kernel_size": 3,
+      "tabular_rep": null,
+      "residual_target": false,
+      "pos_weight_mode": "unweighted"
+    },
+    {
+      "candidate_id": "cls_cnn_9x9_static14",
+      "task": "classification",
+      "model_family": "SpatialCNN",
+      "architecture": "norm_cnn",
+      "crop_size": 9,
+      "use_static": true,
+      "aggregation": "center_gap",
+      "conv_channels": [
+        16,
+        32
+      ],
+      "kernel_size": 3,
+      "tabular_rep": null,
+      "residual_target": false,
+      "pos_weight_mode": "unweighted"
+    },
+    {
+      "candidate_id": "cls_cnn_deep_16_32_64",
+      "task": "classification",
+      "model_family": "SpatialCNN",
+      "architecture": "deep_cnn",
+      "crop_size": 9,
+      "use_static": true,
+      "aggregation": "center_gap",
+      "conv_channels": [
+        16,
+        32,
+        64
+      ],
+      "kernel_size": 3,
+      "tabular_rep": null,
+      "residual_target": false,
+      "pos_weight_mode": "unweighted"
+    },
+    {
+      "candidate_id": "cls_cnn_residual_9x9",
+      "task": "classification",
+      "model_family": "ResidualCNN",
+      "architecture": "residual_cnn",
+      "crop_size": 9,
+      "use_static": true,
+      "aggregation": "center_gap",
+      "conv_channels": [
+        16,
+        32
+      ],
+      "kernel_size": 3,
+      "tabular_rep": null,
+      "residual_target": false,
+      "pos_weight_mode": "unweighted"
+    },
+    {
+      "candidate_id": "cls_cnn_kernel_5x5",
+      "task": "classification",
+      "model_family": "SpatialCNN",
+      "architecture": "norm_cnn",
+      "crop_size": 9,
+      "use_static": true,
+      "aggregation": "center_gap",
+      "conv_channels": [
+        16,
+        32
+      ],
+      "kernel_size": 5,
+      "tabular_rep": null,
+      "residual_target": false,
+      "pos_weight_mode": "unweighted"
+    },
+    {
+      "candidate_id": "cls_hybrid_19f",
+      "task": "classification",
+      "model_family": "HybridCNN",
+      "architecture": "norm_cnn",
+      "crop_size": 9,
+      "use_static": true,
+      "aggregation": "center_gap",
+      "conv_channels": [
+        16,
+        32
+      ],
+      "kernel_size": 3,
+      "tabular_rep": "B_19",
+      "residual_target": false,
+      "pos_weight_mode": "unweighted"
+    },
+    {
+      "candidate_id": "cls_hybrid_87f",
+      "task": "classification",
+      "model_family": "HybridCNN",
+      "architecture": "norm_cnn",
+      "crop_size": 9,
+      "use_static": true,
+      "aggregation": "center_gap",
+      "conv_channels": [
+        16,
+        32
+      ],
+      "kernel_size": 3,
+      "tabular_rep": "C_87",
+      "residual_target": false,
+      "pos_weight_mode": "unweighted"
+    },
+    {
+      "candidate_id": "cls_hybrid_140f",
+      "task": "classification",
+      "model_family": "HybridCNN",
+      "architecture": "norm_cnn",
+      "crop_size": 9,
+      "use_static": true,
+      "aggregation": "center_gap",
+      "conv_channels": [
+        16,
+        32
+      ],
+      "kernel_size": 3,
+      "tabular_rep": "D_140",
+      "residual_target": false,
+      "pos_weight_mode": "unweighted"
+    },
+    {
+      "candidate_id": "cls_flat_plus_140f_mlp",
+      "task": "classification",
+      "model_family": "FlatPlusTabMLP",
+      "architecture": "center_mlp",
+      "crop_size": 9,
+      "use_static": true,
+      "aggregation": "flatten",
+      "conv_channels": [],
+      "kernel_size": 1,
+      "tabular_rep": "D_140",
+      "residual_target": false,
+      "pos_weight_mode": "unweighted"
+    }
+  ]
+}
