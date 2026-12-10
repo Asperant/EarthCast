@@ -17,6 +17,12 @@ from earthcast.models.gradient_boosting import (
     compute_negative_gradient,
 )
 from earthcast.models.hierarchical import AgglomerativeClustering
+from earthcast.models.hybrid_cnn import (
+    HybridCNNClassifier,
+    HybridCNNMLPNet,
+    HybridCNNRegressor,
+    TorchHybridCNNMLPNet,
+)
 from earthcast.models.iterative_regression import (
     IterativeLinearRegression,
     compute_gradient_lipschitz_constant,
@@ -38,6 +44,17 @@ from earthcast.models.naive_bayes import GaussianNaiveBayes
 from earthcast.models.pca import NumPyPCA, covariance_eigendecomposition_pca
 from earthcast.models.random_forest import RandomForestClassifier, RandomForestRegressor
 from earthcast.models.regularized_regression import LassoRegression, RidgeRegression
+from earthcast.models.spatial_cnn import (
+    SpatialCNNClassifier,
+    SpatialCNNNet,
+    SpatialCNNRegressor,
+    StaticFeatureScaler,
+    TorchSpatialCNNNet,
+    TorchSpatialResBlock,
+    compute_receptive_field,
+    extract_spatial_crop,
+    sync_custom_cnn_to_torch,
+)
 from earthcast.models.svm import LinearSVM, compute_hinge_objective_and_subgrads
 
 __all__ = [
@@ -54,6 +71,9 @@ __all__ = [
     "GradientBoostingClassifier",
     "GradientBoostingRegressor",
     "HistoricalPrevalenceBaseline",
+    "HybridCNNClassifier",
+    "HybridCNNMLPNet",
+    "HybridCNNRegressor",
     "IterativeLinearRegression",
     "KMeans",
     "KNNClassifier",
@@ -68,14 +88,24 @@ __all__ = [
     "RandomForestClassifier",
     "RandomForestRegressor",
     "RidgeRegression",
+    "SpatialCNNClassifier",
+    "SpatialCNNNet",
+    "SpatialCNNRegressor",
+    "StaticFeatureScaler",
+    "TorchHybridCNNMLPNet",
+    "TorchSpatialCNNNet",
+    "TorchSpatialResBlock",
     "compute_gradient_lipschitz_constant",
     "compute_hinge_objective_and_subgrads",
     "compute_k_distances",
     "compute_linear_objective_and_grads",
     "compute_logistic_objective_and_grads",
     "compute_negative_gradient",
+    "compute_receptive_field",
     "compute_sample_weights",
     "covariance_eigendecomposition_pca",
+    "extract_spatial_crop",
     "inspect_design_matrix_conditioning",
     "stable_sigmoid",
+    "sync_custom_cnn_to_torch",
 ]
