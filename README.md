@@ -482,7 +482,7 @@ Task 12 extends EarthCast's custom NumPy reverse-mode autodiff engine (`earthcas
 | **Hybrid & Fusion Temp (`reg_hybrid_140f` / `reg_flat_plus_140f_mlp`)** | `9×9` (`14ch`) + `140F` historical features | `1.6300` / `1.5826 °C` | **`1.7128 °C`** (`Hybrid CNN`, `22,017` params) / **`1.6740 °C`** (`Flat+140F MLP`, beating T10 ResMLP `1.7595 °C`) |
 | **Selected Spatial Rain CNN (`cls_cnn_agg_gap`)** | `9×9` `11ch` snapshot (`7,377` params, `thr=0.40`) | `0.8811` AP | **`0.8657` AP** (`AUC=0.9409`, `F1=0.7738`, `ECE=0.0153`, beating Task 07 `ExtraTrees 140F` `0.8365` by `+0.0292`) |
 | **Top Rain Snapshot / Fusion Models** | `9×9` `11ch` `LightGBM` / `Flattened 9×9 + 140F MLP` | `0.8719` / `0.8840` AP | **`0.8666` AP** (`cls_lgbm_flat_9x9`, `ECE=0.0130`) / **`0.8689` AP** (`cls_flat_plus_140f_mlp`, `AUC=0.9417`) |
-| **Hybrid Uncertainty (`24h`/`168h` Block CI)** | `reg_hybrid_19f` / `cls_hybrid_19f` vs Tabular MLP (`19F`/`87F`) | — | Temp `ΔRMSE = -0.0604 °C` (`168h` CI `[-0.1066, -0.0224]`); Rain `ΔAP = +0.0510` (`168h` CI `[+0.0256, +0.0877]`) |
+| **Hybrid Uncertainty (`24h`/`168h` Block CI)** | `reg_hybrid_19f` / `cls_hybrid_19f` vs Tabular MLP (`19F`/`87F`) & Spatial CNN vs Flat MLP | — | Hybrid vs Tabular: Temp `ΔRMSE = -0.0604 °C` (`[-0.1066, -0.0224]`), Rain `ΔAP = +0.0510` (`[+0.0256, +0.0877]`); Spatial CNN superiority over matched Flat MLP not established by block CIs |
 | **Serialization & Custom Subset Parity** | Saved PyTorch & `save_inference_checkpoint` (`n=1,024`, 2 ep) | — | Reload max diff `0.0` (custom & PyTorch); custom `1024`-sample subset `3.33 s` (`204.3 MiB` peak) vs PyTorch `0.24 s` |
 
 ![Custom vs PyTorch Gradient Agreement](reports/modeling/task12/figures/08_custom_vs_pytorch_gradient_agreement.png)

@@ -159,3 +159,124 @@ def test_frozen_selection_invariant_to_2024_evaluation_labels(tmp_path: Path) ->
     man_a = json.loads((rep_a / "frozen-selection-manifest.json").read_text(encoding="utf-8"))
     man_b = json.loads((rep_b / "frozen-selection-manifest.json").read_text(encoding="utf-8"))
     assert man_a == man_b
+
+
+def test_dev_only_plus_eval_only_matches_combined_and_fixes_normalizer_metadata(tmp_path: Path) -> None:
+    import pandas as pd
+
+    comb_rep = tmp_path / "comb_rep"
+    comb_art = tmp_path / "comb_art"
+    sep_rep = tmp_path / "sep_rep"
+    sep_art = tmp_path / "sep_art"
+
+    run_spatial_experiments(
+        reports_dir=comb_rep,
+        artifacts_dir=comb_art,
+        quick=True,
+        synthetic_only=True,
+        threads=2,
+        seed=42,
+    )
+    dev_res = run_spatial_experiments(
+        reports_dir=sep_rep,
+        artifacts_dir=sep_art,
+        quick=True,
+        synthetic_only=True,
+        dev_only=True,
+        threads=2,
+        seed=42,
+    )
+    assert dev_res["status"] == "dev_only_completed"
+    # Verify normalizer metadata no longer contains "None..None"
+    norm_meta = dev_res["frozen_manifest"]["normalizer_metadata"]
+    assert norm_meta["normalizer_period"] == "synthetic..synthetic"
+    assert norm_meta["effective_sample_count"] > 0
+    assert len(norm_meta["channel_names"]) == 11
+    assert dev_res["frozen_manifest"]["calibration_bundle"]["fitted_on"] == "2023_development"
+    assert "seed_replicas" in dev_res["frozen_manifest"]
+
+    eval_res = run_spatial_experiments(
+        reports_dir=sep_rep,
+        artifacts_dir=sep_art,
+        quick=True,
+        synthetic_only=True,
+        eval_only=True,
+        threads=2,
+        seed=42,
+    )
+    assert eval_res["status"] == "completed"
+
+    for csv_name in (
+        "regression-leaderboard.csv",
+        "classification-leaderboard.csv",
+        "calibration-results.csv",
+        "seed-stability.csv",
+    ):
+        df_c = pd.read_csv(comb_rep / csv_name)
+        df_s = pd.read_csv(sep_rep / csv_name)
+        assert list(df_c.columns) == list(df_s.columns)
+        assert len(df_c) == len(df_s)
+        for col in df_c.columns:
+            if pd.api.types.is_numeric_dtype(df_c[col]):
+                np.testing.assert_allclose(
+                    df_c[col].to_numpy(dtype=np.float64),
+                    df_s[col].to_numpy(dtype=np.float64),
+                    rtol=1e-9,
+                    atol=1e-9,
+                    equal_nan=True,
+                )
+            else:
+                assert df_c[col].fillna("").tolist() == df_s[col].fillna("").tolist()
+
+
+def test_corrupted_checkpoints_rejected_and_benchmark_registry_provenance(tmp_path: Path) -> None:
+    import torch
+    from earthcast.benchmark_registry import (
+        load_historical_benchmark_registry,
+        load_verified_torch_artifact,
+        save_verified_torch_artifact,
+    )
+
+    mdl = torch.nn.Linear(4, 1)
+    ckpt_dir = tmp_path / "ckpt_test"
+    sha = save_verified_torch_artifact(
+        mdl,
+        ckpt_dir,
+        metadata={
+            "architecture": "linear",
+            "dataset_fingerprint": "fp_v2",
+            "feature_ordering": ["a", "b", "c", "d"],
+            "target_definition": "target_temperature_24h",
+        },
+    )
+    reloaded = torch.nn.Linear(4, 1)
+    load_verified_torch_artifact(
+        reloaded,
+        ckpt_dir,
+        expected_sha256=sha,
+        expected_dataset_fingerprint="fp_v2",
+        expected_feature_ordering=["a", "b", "c", "d"],
+        expected_target_definition="target_temperature_24h",
+        expected_architecture="linear",
+    )
+
+    with pytest.raises(ValueError, match="dataset_fingerprint"):
+        load_verified_torch_artifact(reloaded, ckpt_dir, expected_dataset_fingerprint="wrong_fp")
+
+    with pytest.raises(ValueError, match="feature ordering"):
+        load_verified_torch_artifact(reloaded, ckpt_dir, expected_feature_ordering=["d", "c", "b", "a"])
+
+    # Corrupt serialized tensor file on disk
+    w_file = ckpt_dir / "model_state.pt"
+    w_file.write_bytes(w_file.read_bytes()[:-4] + b"\xff\xff\xff\xff")
+    with pytest.raises(ValueError, match="corruption"):
+        load_verified_torch_artifact(reloaded, ckpt_dir, expected_sha256=sha)
+
+    # Verify historical registry loads persisted CSV reports with checksums & None (not 0) for unavailable n_params
+    reg = load_historical_benchmark_registry()
+    assert len(reg["source_report_sha256"]) >= 1
+    for entry in reg["regression"] + reg["classification"]:
+        assert entry["source_report_sha256"] in reg["source_report_sha256"].values()
+        if entry["original_task"] == "Task 07":
+            assert entry["n_params"] is None
+

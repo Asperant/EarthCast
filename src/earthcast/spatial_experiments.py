@@ -86,6 +86,16 @@ from earthcast.regional.storage import (
     STATIC_FEATURE_CHANNELS as STATIC_FEATURE_NAMES,
     open_regional_zarr_arrays,
 )
+from earthcast.benchmark_registry import (
+    apply_serialized_calibrator_bundle,
+    compute_source_provenance,
+    load_historical_benchmark_registry,
+    load_verified_lightgbm_artifact,
+    load_verified_torch_artifact,
+    save_verified_lightgbm_artifact,
+    save_verified_torch_artifact,
+    serialize_calibrator_bundle,
+)
 from earthcast.regional.validation import run_regional_experiment_preflight
 from earthcast.regional.windows import load_trusted_aligned_targets
 from earthcast.spatial_visualization import generate_task12_figures
@@ -97,16 +107,8 @@ DEFAULT_NORMALIZER_PATH = DEFAULT_REGIONAL_REPORTS_DIR / "normalization-stats.js
 DEFAULT_READINESS_PATH = DEFAULT_REGIONAL_REPORTS_DIR / "cnn-readiness-report.json"
 
 
-def _git_provenance() -> dict[str, Any]:
-    commit = "unknown"
-    dirty = True
-    try:
-        commit = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True, stderr=subprocess.DEVNULL).strip()
-        st = subprocess.check_output(["git", "status", "--porcelain"], text=True, stderr=subprocess.DEVNULL).strip()
-        dirty = bool(st)
-    except Exception:
-        pass
-    return {"commit": commit, "dirty_working_tree": dirty}
+def _git_provenance(config_payload: Any | None = None) -> dict[str, Any]:
+    return compute_source_provenance(config_payload)
 
 
 def _sha256_file(path: Path) -> str:
@@ -128,21 +130,28 @@ def _configure_threads(threads: int | None) -> int:
 
 
 def _save_torch_model(model: torch_nn.Module, ckpt_dir: Path, metadata: dict[str, Any]) -> str:
-    ckpt_dir.mkdir(parents=True, exist_ok=True)
-    weights_path = ckpt_dir / "model_state.pt"
-    meta_path = ckpt_dir / "metadata.json"
-    torch.save({k: v.detach().cpu() for k, v in model.state_dict().items()}, weights_path)
-    sha = _sha256_file(weights_path)
-    full_meta = {**metadata, "weights_file": weights_path.name, "weights_sha256": sha}
-    _write_json(meta_path, full_meta)
-    return sha
+    return save_verified_torch_artifact(model, ckpt_dir, metadata=metadata)
 
 
-def _load_torch_weights(model: torch_nn.Module, ckpt_dir: Path) -> None:
-    weights_path = ckpt_dir / "model_state.pt"
-    state = torch.load(weights_path, map_location="cpu", weights_only=True)
-    model.load_state_dict(state)
-    model.eval()
+def _load_torch_weights(
+    model: torch_nn.Module,
+    ckpt_dir: Path,
+    *,
+    expected_sha256: str | None = None,
+    expected_dataset_fingerprint: str | None = None,
+    expected_feature_ordering: list[str] | tuple[str, ...] | None = None,
+    expected_target_definition: str | None = None,
+    expected_architecture: str | None = None,
+) -> dict[str, Any]:
+    return load_verified_torch_artifact(
+        model,
+        ckpt_dir,
+        expected_sha256=expected_sha256,
+        expected_dataset_fingerprint=expected_dataset_fingerprint,
+        expected_feature_ordering=expected_feature_ordering,
+        expected_target_definition=expected_target_definition,
+        expected_architecture=expected_architecture,
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -687,7 +696,12 @@ def _load_task12_datasets(
             "x_dyn_dev": x_dv,
             "x_dyn_eval": x_ev,
             "dataset_fingerprint": "synthetic_fixture_fingerprint",
-            "normalizer_state": {"training_start": "synthetic", "training_end": "synthetic"},
+            "normalizer_state": {
+                "train_range_utc": {"start": "synthetic", "end": "synthetic"},
+                "effective_sample_count": int(n_tr * 81),
+                "channel_names": list(PRIMARY_DYNAMIC_CHANNELS),
+                "dataset_fingerprint": "synthetic_fixture_fingerprint",
+            },
             "preflight": preflight,
         }
 
@@ -820,6 +834,66 @@ class CandidateSpec:
     is_flat_plus_tab: bool = False
 
 
+def _resolve_candidate_feature_ordering(spec: CandidateSpec, ds: dict[str, Any]) -> list[str]:
+    """Return canonical input channel/feature ordering metadata for a candidate."""
+    dyn_ch = list(ds["dynamic_channels"])
+    stat_ch = list(ds["static_names"]) if spec.use_static else []
+    base_ch = dyn_ch + stat_ch
+    if spec.is_summary_mlp:
+        return [f"{stat}_{c}" for stat in ("center", "mean", "std", "ns_grad", "ew_grad", "center_minus_mean") for c in base_ch]
+    if spec.is_flat_plus_tab:
+        assert spec.tabular_rep is not None
+        return [f"flat_spatial:{c}" for c in base_ch] + [f"tab:{f}" for f in ds["feature_cols"][spec.tabular_rep]]
+    if spec.is_hybrid:
+        assert spec.tabular_rep is not None
+        return base_ch + [f"tab:{f}" for f in ds["feature_cols"][spec.tabular_rep]]
+    return base_ch
+
+
+def _build_torch_model_from_spec(
+    spec: CandidateSpec,
+    c_in: int,
+    h_in: int,
+    w_in: int,
+    tabular_features: int | None = None,
+) -> torch_nn.Module:
+    """Construct the deterministic PyTorch reference model corresponding to CandidateSpec."""
+    if spec.is_hybrid:
+        if tabular_features is None:
+            raise ValueError(f"tabular_features required for hybrid candidate {spec.candidate_id}")
+        return TorchHybridCNNMLPNet(
+            spatial_channels=c_in,
+            spatial_height=h_in,
+            spatial_width=w_in,
+            tabular_features=int(tabular_features),
+            out_features=1,
+            spatial_architecture=spec.architecture,
+            conv_channels=spec.conv_channels,
+            kernel_size=spec.kernel_size,
+            aggregation=spec.aggregation,
+            spatial_embed_dim=32,
+            tabular_hidden_dims=(64, 32),
+            fusion_hidden_dims=(32,),
+            activation=spec.activation,
+            use_batchnorm=spec.use_batchnorm,
+            dropout_p=spec.dropout_p,
+        ).float()
+    return TorchSpatialCNNNet(
+        c_in,
+        h_in,
+        w_in,
+        out_features=1,
+        architecture=spec.architecture,
+        conv_channels=spec.conv_channels,
+        kernel_size=spec.kernel_size,
+        activation=spec.activation,
+        use_batchnorm=spec.use_batchnorm,
+        aggregation=spec.aggregation,
+        head_hidden_dim=spec.head_hidden_dim,
+        dropout_p=spec.dropout_p,
+    ).float()
+
+
 def _train_torch_candidate(
     spec: CandidateSpec,
     *,
@@ -833,6 +907,7 @@ def _train_torch_candidate(
     base_dev: np.ndarray | None = None,
     seed: int = 42,
     ckpt_dir: Path | None = None,
+    ckpt_metadata: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Train a Spatial or Hybrid candidate using strictly 2015–2022 train & 2023 dev monitoring."""
     torch.manual_seed(seed)
@@ -840,41 +915,15 @@ def _train_torch_candidate(
 
     t0 = time.perf_counter()
     c_in, h_in, w_in = x_sp_tr.shape[1], x_sp_tr.shape[2], x_sp_tr.shape[3]
-
     if spec.is_hybrid:
         assert x_tab_tr is not None and x_tab_dev is not None
-        model: torch_nn.Module = TorchHybridCNNMLPNet(
-            spatial_channels=c_in,
-            spatial_height=h_in,
-            spatial_width=w_in,
-            tabular_features=x_tab_tr.shape[1],
-            out_features=1,
-            spatial_architecture=spec.architecture,
-            conv_channels=spec.conv_channels,
-            kernel_size=spec.kernel_size,
-            aggregation=spec.aggregation,
-            spatial_embed_dim=32,
-            tabular_hidden_dims=(64, 32),
-            fusion_hidden_dims=(32,),
-            activation=spec.activation,
-            use_batchnorm=spec.use_batchnorm,
-            dropout_p=spec.dropout_p,
-        ).float()
-    else:
-        model = TorchSpatialCNNNet(
-            c_in,
-            h_in,
-            w_in,
-            out_features=1,
-            architecture=spec.architecture,
-            conv_channels=spec.conv_channels,
-            kernel_size=spec.kernel_size,
-            activation=spec.activation,
-            use_batchnorm=spec.use_batchnorm,
-            aggregation=spec.aggregation,
-            head_hidden_dim=spec.head_hidden_dim,
-            dropout_p=spec.dropout_p,
-        ).float()
+    model = _build_torch_model_from_spec(
+        spec,
+        c_in,
+        h_in,
+        w_in,
+        tabular_features=x_tab_tr.shape[1] if x_tab_tr is not None else None,
+    )
 
     # Target preprocessing for regression (train-only mean/std or residual)
     y_tr_fit = (y_tr - base_tr) if (spec.task == "regression" and spec.residual_target and base_tr is not None) else y_tr
@@ -1016,21 +1065,40 @@ def _train_torch_candidate(
 
     ckpt_sha = None
     if ckpt_dir is not None:
-        ckpt_sha = _save_torch_model(
-            model,
-            ckpt_dir,
-            {
-                "candidate_id": spec.candidate_id,
-                "task": spec.task,
-                "crop_size": spec.crop_size,
-                "use_static": spec.use_static,
+        meta_payload = {
+            "candidate_id": spec.candidate_id,
+            "task": spec.task,
+            "architecture": spec.architecture,
+            "target_definition": "target_temperature_24h" if spec.task == "regression" else "target_rain_24h",
+            "crop_size": spec.crop_size,
+            "use_static": spec.use_static,
+            "aggregation": spec.aggregation,
+            "t_mean": t_mean,
+            "t_scale": t_scale,
+            "best_epoch": best_epoch,
+            "threshold_2023": thr_2023,
+            "seed": seed,
+            "model_config": {
+                "in_channels": int(c_in),
+                "spatial_height": int(h_in),
+                "spatial_width": int(w_in),
+                "tabular_features": int(x_tab_tr.shape[1]) if x_tab_tr is not None else None,
+                "architecture": spec.architecture,
+                "conv_channels": list(spec.conv_channels),
+                "kernel_size": spec.kernel_size,
+                "activation": spec.activation,
+                "use_batchnorm": spec.use_batchnorm,
                 "aggregation": spec.aggregation,
-                "t_mean": t_mean,
-                "t_scale": t_scale,
-                "best_epoch": best_epoch,
-                "threshold_2023": thr_2023,
+                "head_hidden_dim": spec.head_hidden_dim,
+                "dropout_p": spec.dropout_p,
+                "is_hybrid": spec.is_hybrid,
+                "is_flat_plus_tab": spec.is_flat_plus_tab,
+                "is_summary_mlp": spec.is_summary_mlp,
             },
-        )
+        }
+        if ckpt_metadata:
+            meta_payload.update(ckpt_metadata)
+        ckpt_sha = _save_torch_model(model, ckpt_dir, meta_payload)
 
     return {
         "model": model,
@@ -1339,8 +1407,8 @@ def run_spatial_experiments(
     artifacts_dir.mkdir(parents=True, exist_ok=True)
     (reports_dir / "figures").mkdir(parents=True, exist_ok=True)
 
-    # Save baseline experiment config
-    exp_cfg = {
+    # Save baseline experiment config with clean source vs report provenance
+    base_cfg = {
         "task": "Task 12: Spatial CNN and Hybrid Weather Forecasting",
         "quick": bool(quick),
         "synthetic_only": bool(synthetic_only),
@@ -1352,8 +1420,8 @@ def run_spatial_experiments(
         "numpy_version": np.__version__,
         "torch_version": torch.__version__,
         "sklearn_version": sklearn.__version__,
-        "git": _git_provenance(),
     }
+    exp_cfg = {**base_cfg, "git": _git_provenance(base_cfg)}
     _write_json(reports_dir / "experiment-config.json", _sanitize_json(exp_cfg))
 
     # --- Phase A: Mathematical & PyTorch Parity + Synthetic CV ---
@@ -1494,6 +1562,21 @@ def run_spatial_experiments(
         },
     ]
 
+    norm_range = ds["normalizer_state"].get("train_range_utc", {})
+    normalizer_meta = {
+        "training_start": norm_range.get("start"),
+        "training_end": norm_range.get("end"),
+        "normalizer_period": f"{norm_range.get('start')}..{norm_range.get('end')}",
+        "effective_sample_count": ds["normalizer_state"].get("effective_sample_count"),
+        "channel_names": list(ds["normalizer_state"].get("channel_names", ds["dynamic_channels"])),
+        "dataset_fingerprint": ds["normalizer_state"].get("dataset_fingerprint", ds["dataset_fingerprint"]),
+        "config_sha256": hashlib.sha256(
+            json.dumps(_sanitize_json(ds["normalizer_state"]), sort_keys=True, allow_nan=False).encode("utf-8")
+        ).hexdigest(),
+    }
+
+    seed_replicas_cache: dict[str, dict[int, dict[str, Any]]] = {}
+
     if not eval_only:
         for s in specs:
             x_full_tr = x_tr_14 if s.use_static else x_tr_11
@@ -1503,12 +1586,21 @@ def run_spatial_experiments(
             y_t = y_reg_tr if s.task == "regression" else y_cls_tr
             y_d = y_reg_dv if s.task == "regression" else y_cls_dv
             ckpt_dir = artifacts_dir / "candidates" / s.candidate_id
+            feat_order = _resolve_candidate_feature_ordering(s, ds)
+            target_def = "target_temperature_24h" if s.task == "regression" else "target_rain_24h"
+            cand_meta = {
+                "dataset_fingerprint": ds["dataset_fingerprint"],
+                "feature_ordering": feat_order,
+                "target_definition": target_def,
+                "normalizer_config_sha256": normalizer_meta["config_sha256"],
+            }
 
             if s.is_summary_mlp:
-                # Feed (N, 66, 1, 1) into center_mlp
                 tr_in = sum_tr[:, :, None, None]
                 dv_in = sum_dv[:, :, None, None]
-                out = _train_torch_candidate(s, x_sp_tr=tr_in, x_sp_dev=dv_in, y_tr=y_t, y_dev=y_d, seed=seed, ckpt_dir=ckpt_dir)
+                out = _train_torch_candidate(
+                    s, x_sp_tr=tr_in, x_sp_dev=dv_in, y_tr=y_t, y_dev=y_d, seed=seed, ckpt_dir=ckpt_dir, ckpt_metadata=cand_meta
+                )
             elif s.is_lgbm:
                 import lightgbm as lgb
 
@@ -1516,17 +1608,45 @@ def run_spatial_experiments(
                 x_flt_tr = x_sp_tr.reshape(len(x_sp_tr), -1)
                 x_flt_dv = x_sp_dv.reshape(len(x_sp_dv), -1)
                 if s.task == "regression":
-                    mdl = lgb.LGBMRegressor(n_estimators=120 if not quick else 40, learning_rate=0.05, num_leaves=31, n_jobs=used_threads, random_state=seed, verbose=-1)
+                    mdl = lgb.LGBMRegressor(
+                        n_estimators=120 if not quick else 40,
+                        learning_rate=0.05,
+                        num_leaves=31,
+                        n_jobs=used_threads,
+                        random_state=seed,
+                        verbose=-1,
+                    )
                     mdl.fit(x_flt_tr, y_t, eval_set=[(x_flt_dv, y_d)], callbacks=[lgb.early_stopping(20, verbose=False)])
                     dev_out = mdl.predict(x_flt_dv)
                     dev_met = float(root_mean_squared_error(y_d, dev_out))
                     thr_l = None
                 else:
-                    mdl = lgb.LGBMClassifier(n_estimators=120 if not quick else 40, learning_rate=0.05, num_leaves=31, n_jobs=used_threads, random_state=seed, verbose=-1)
+                    mdl = lgb.LGBMClassifier(
+                        n_estimators=120 if not quick else 40,
+                        learning_rate=0.05,
+                        num_leaves=31,
+                        n_jobs=used_threads,
+                        random_state=seed,
+                        verbose=-1,
+                    )
                     mdl.fit(x_flt_tr, y_t, eval_set=[(x_flt_dv, y_d)], callbacks=[lgb.early_stopping(20, verbose=False)])
                     dev_out = mdl.predict_proba(x_flt_dv)[:, 1]
                     dev_met = float(average_precision_score(y_d.astype(np.int64), dev_out))
                     thr_l = float(_select_best_threshold_dev(y_d.astype(np.int64), dev_out))
+                lgb_sha = save_verified_lightgbm_artifact(
+                    mdl,
+                    ckpt_dir,
+                    metadata={
+                        "candidate_id": s.candidate_id,
+                        "task": s.task,
+                        "architecture": s.architecture,
+                        "crop_size": s.crop_size,
+                        "use_static": s.use_static,
+                        "threshold_2023": thr_l,
+                        "seed": seed,
+                        **cand_meta,
+                    },
+                )
                 out = {
                     "model": mdl,
                     "t_mean": 0.0,
@@ -1535,17 +1655,23 @@ def run_spatial_experiments(
                     "dev_metric": dev_met,
                     "dev_pred": dev_out,
                     "threshold_2023": thr_l,
-                    "n_params": int(mdl.n_estimators_ * 31) if hasattr(mdl, "n_estimators_") else 0,
+                    "n_params": None,
                     "fit_sec": time.perf_counter() - t_l0,
                     "history": [],
-                    "ckpt_dir": None,
-                    "ckpt_sha256": None,
+                    "ckpt_dir": str(ckpt_dir),
+                    "ckpt_sha256": lgb_sha,
                 }
             elif s.is_flat_plus_tab:
                 assert s.tabular_rep is not None
-                x_comb_tr = np.concatenate([x_sp_tr.reshape(len(x_sp_tr), -1), ds["reps_tr"][s.tabular_rep].astype(np.float32)], axis=1)[:, :, None, None]
-                x_comb_dv = np.concatenate([x_sp_dv.reshape(len(x_sp_dv), -1), ds["reps_dev"][s.tabular_rep].astype(np.float32)], axis=1)[:, :, None, None]
-                out = _train_torch_candidate(s, x_sp_tr=x_comb_tr, x_sp_dev=x_comb_dv, y_tr=y_t, y_dev=y_d, seed=seed, ckpt_dir=ckpt_dir)
+                x_comb_tr = np.concatenate(
+                    [x_sp_tr.reshape(len(x_sp_tr), -1), ds["reps_tr"][s.tabular_rep].astype(np.float32)], axis=1
+                )[:, :, None, None]
+                x_comb_dv = np.concatenate(
+                    [x_sp_dv.reshape(len(x_sp_dv), -1), ds["reps_dev"][s.tabular_rep].astype(np.float32)], axis=1
+                )[:, :, None, None]
+                out = _train_torch_candidate(
+                    s, x_sp_tr=x_comb_tr, x_sp_dev=x_comb_dv, y_tr=y_t, y_dev=y_d, seed=seed, ckpt_dir=ckpt_dir, ckpt_metadata=cand_meta
+                )
             elif s.is_hybrid:
                 assert s.tabular_rep is not None
                 out = _train_torch_candidate(
@@ -1558,6 +1684,7 @@ def run_spatial_experiments(
                     y_dev=y_d,
                     seed=seed,
                     ckpt_dir=ckpt_dir,
+                    ckpt_metadata=cand_meta,
                 )
             else:
                 out = _train_torch_candidate(
@@ -1570,6 +1697,7 @@ def run_spatial_experiments(
                     base_dev=ds["temp_now_dev"] if s.residual_target else None,
                     seed=seed,
                     ckpt_dir=ckpt_dir,
+                    ckpt_metadata=cand_meta,
                 )
 
             trained_cache[s.candidate_id] = {"spec": s, **out}
@@ -1597,9 +1725,17 @@ def run_spatial_experiments(
         pd.DataFrame(history_rows).to_csv(reports_dir / "training-history.csv", index=False)
 
         # Select strictly on 2023 development metrics!
-        spatial_reg_cands = [s.candidate_id for s in specs if s.task == "regression" and not s.is_hybrid and not s.is_flat_plus_tab and not s.is_lgbm and "CNN" in s.model_family]
+        spatial_reg_cands = [
+            s.candidate_id
+            for s in specs
+            if s.task == "regression" and not s.is_hybrid and not s.is_flat_plus_tab and not s.is_lgbm and "CNN" in s.model_family
+        ]
         hyb_reg_cands = [s.candidate_id for s in specs if s.task == "regression" and s.is_hybrid]
-        spatial_cls_cands = [s.candidate_id for s in specs if s.task == "classification" and not s.is_hybrid and not s.is_flat_plus_tab and not s.is_lgbm and "CNN" in s.model_family]
+        spatial_cls_cands = [
+            s.candidate_id
+            for s in specs
+            if s.task == "classification" and not s.is_hybrid and not s.is_flat_plus_tab and not s.is_lgbm and "CNN" in s.model_family
+        ]
         hyb_cls_cands = [s.candidate_id for s in specs if s.task == "classification" and s.is_hybrid]
 
         best_sp_reg_id = min(spatial_reg_cands, key=lambda cid: trained_cache[cid]["dev_metric"])
@@ -1607,46 +1743,173 @@ def run_spatial_experiments(
         best_sp_cls_id = max(spatial_cls_cands, key=lambda cid: trained_cache[cid]["dev_metric"])
         best_hy_cls_id = max(hyb_cls_cands, key=lambda cid: trained_cache[cid]["dev_metric"])
 
-        # Fit 2023-only calibrators for selected Spatial CNN and selected Hybrid CNN classifiers
+        # Fit 2023-only calibrators and serialize exact parameters into frozen manifest
         sp_platt_st, sp_iso_st, sp_dev_platt, sp_dev_iso = _fit_2023_platt_and_isotonic(
             trained_cache[best_sp_cls_id]["dev_pred"], y_cls_dv.astype(np.int64)
         )
-        sp_cal = {"platt": sp_platt_st, "isotonic": sp_iso_st["model_obj"], "dev_platt": sp_dev_platt, "dev_isotonic": sp_dev_iso}
         sp_platt_thr = float(_select_best_threshold_dev(y_cls_dv.astype(np.int64), sp_dev_platt))
         sp_iso_thr = float(_select_best_threshold_dev(y_cls_dv.astype(np.int64), sp_dev_iso))
+        sp_cal_bundle = serialize_calibrator_bundle(
+            sp_platt_st,
+            sp_iso_st,
+            platt_threshold_2023=sp_platt_thr,
+            isotonic_threshold_2023=sp_iso_thr,
+        )
 
-        # Reference 140F Tabular LightGBM (if available, fitted strictly on train, threshold on 2023)
+        # Reference 140F Tabular LightGBM (fitted on train, threshold on 2023, persisted safely without pickle)
         lgb_tab_ref: dict[str, Any] = {}
+        lgb_ref_manifest: dict[str, Any] | None = None
         try:
             import lightgbm as lgb
 
             x140_tr = ds["reps_tr"]["D_140"].astype(np.float32)
             x140_dv = ds["reps_dev"]["D_140"].astype(np.float32)
-            lr_m = lgb.LGBMRegressor(n_estimators=150 if not quick else 40, learning_rate=0.05, num_leaves=31, n_jobs=used_threads, random_state=seed, verbose=-1).fit(
-                x140_tr, y_reg_tr, eval_set=[(x140_dv, y_reg_dv)], callbacks=[lgb.early_stopping(20, verbose=False)]
-            )
-            lc_m = lgb.LGBMClassifier(n_estimators=150 if not quick else 40, learning_rate=0.05, num_leaves=31, n_jobs=used_threads, random_state=seed, verbose=-1).fit(
-                x140_tr, y_cls_tr, eval_set=[(x140_dv, y_cls_dv)], callbacks=[lgb.early_stopping(20, verbose=False)]
-            )
+            lr_m = lgb.LGBMRegressor(
+                n_estimators=150 if not quick else 40,
+                learning_rate=0.05,
+                num_leaves=31,
+                n_jobs=used_threads,
+                random_state=seed,
+                verbose=-1,
+            ).fit(x140_tr, y_reg_tr, eval_set=[(x140_dv, y_reg_dv)], callbacks=[lgb.early_stopping(20, verbose=False)])
+            lc_m = lgb.LGBMClassifier(
+                n_estimators=150 if not quick else 40,
+                learning_rate=0.05,
+                num_leaves=31,
+                n_jobs=used_threads,
+                random_state=seed,
+                verbose=-1,
+            ).fit(x140_tr, y_cls_tr, eval_set=[(x140_dv, y_cls_dv)], callbacks=[lgb.early_stopping(20, verbose=False)])
             lc_dv_p = lc_m.predict_proba(x140_dv)[:, 1]
+            lgb_thr_2023 = float(_select_best_threshold_dev(y_cls_dv, lc_dv_p))
+            lgb_reg_dir = artifacts_dir / "refs" / "lgb_140f_reg"
+            lgb_cls_dir = artifacts_dir / "refs" / "lgb_140f_cls"
+            lr_sha = save_verified_lightgbm_artifact(
+                lr_m,
+                lgb_reg_dir,
+                metadata={
+                    "dataset_fingerprint": ds["dataset_fingerprint"],
+                    "feature_ordering": list(ds["feature_cols"]["D_140"]),
+                    "target_definition": "target_temperature_24h",
+                    "seed": seed,
+                },
+            )
+            lc_sha = save_verified_lightgbm_artifact(
+                lc_m,
+                lgb_cls_dir,
+                metadata={
+                    "dataset_fingerprint": ds["dataset_fingerprint"],
+                    "feature_ordering": list(ds["feature_cols"]["D_140"]),
+                    "target_definition": "target_rain_24h",
+                    "threshold_2023": lgb_thr_2023,
+                    "seed": seed,
+                },
+            )
+            dev_rmse_lgb = float(root_mean_squared_error(y_reg_dv, lr_m.predict(x140_dv)))
+            dev_ap_lgb = float(average_precision_score(y_cls_dv, lc_dv_p))
             lgb_tab_ref = {
                 "reg_model": lr_m,
                 "cls_model": lc_m,
-                "dev_rmse": float(root_mean_squared_error(y_reg_dv, lr_m.predict(x140_dv))),
-                "dev_ap": float(average_precision_score(y_cls_dv, lc_dv_p)),
-                "threshold_2023": float(_select_best_threshold_dev(y_cls_dv, lc_dv_p)),
+                "dev_rmse": dev_rmse_lgb,
+                "dev_ap": dev_ap_lgb,
+                "threshold_2023": lgb_thr_2023,
+            }
+            lgb_ref_manifest = {
+                "reg_ckpt_dir": "refs/lgb_140f_reg",
+                "reg_sha256": lr_sha,
+                "cls_ckpt_dir": "refs/lgb_140f_cls",
+                "cls_sha256": lc_sha,
+                "dev_rmse": dev_rmse_lgb,
+                "dev_ap": dev_ap_lgb,
+                "threshold_2023": lgb_thr_2023,
             }
         except Exception:
             lgb_tab_ref = {}
+            lgb_ref_manifest = None
 
-        # Tabular MLP Ref (B_19 reg / C_87 cls matching Task 10 feature groups)
-        t10_reg_ref = MLPRegressor(hidden_dims=(64, 32), optimizer=Adam(0.002), batch_size=256, max_epochs=8 if quick else 18, patience=5, seed=seed).fit(
-            ds["reps_tr"]["B_19"], y_reg_tr, X_dev=ds["reps_dev"]["B_19"], y_dev=y_reg_dv
-        )
-        t10_cls_ref = MLPClassifier(hidden_dims=(64, 32), optimizer=Adam(0.002), batch_size=256, max_epochs=8 if quick else 18, patience=5, seed=seed).fit(
-            ds["reps_tr"]["C_87"], y_cls_tr, X_dev=ds["reps_dev"]["C_87"], y_dev=y_cls_dv
-        )
+        # Tabular MLP Ref (B_19 reg / C_87 cls matching Task 10 feature groups), persisted cleanly
+        t10_reg_ref = MLPRegressor(
+            hidden_dims=(64, 32), optimizer=Adam(0.002), batch_size=256, max_epochs=8 if quick else 18, patience=5, seed=seed
+        ).fit(ds["reps_tr"]["B_19"], y_reg_tr, X_dev=ds["reps_dev"]["B_19"], y_dev=y_reg_dv, feature_names=ds["feature_cols"]["B_19"])
+        t10_cls_ref = MLPClassifier(
+            hidden_dims=(64, 32), optimizer=Adam(0.002), batch_size=256, max_epochs=8 if quick else 18, patience=5, seed=seed
+        ).fit(ds["reps_tr"]["C_87"], y_cls_tr, X_dev=ds["reps_dev"]["C_87"], y_dev=y_cls_dv, feature_names=ds["feature_cols"]["C_87"])
         t10_cls_thr = float(_select_best_threshold_dev(y_cls_dv, t10_cls_ref.predict_proba(ds["reps_dev"]["C_87"])))
+        t10_cls_ref.threshold = t10_cls_thr
+        refs_dir = artifacts_dir / "refs"
+        refs_dir.mkdir(parents=True, exist_ok=True)
+        _, t10_reg_npz = t10_reg_ref.save_checkpoint(
+            refs_dir / "t10_reg_ref", dataset_identity={"dataset_fingerprint": ds["dataset_fingerprint"]}
+        )
+        _, t10_cls_npz = t10_cls_ref.save_checkpoint(
+            refs_dir / "t10_cls_ref", dataset_identity={"dataset_fingerprint": ds["dataset_fingerprint"]}
+        )
+        t10_refs_manifest = {
+            "reg_base": "refs/t10_reg_ref",
+            "reg_weights_sha256": _sha256_file(t10_reg_npz),
+            "reg_dev_rmse": float(root_mean_squared_error(y_reg_dv, t10_reg_ref.predict(ds["reps_dev"]["B_19"]))),
+            "cls_base": "refs/t10_cls_ref",
+            "cls_weights_sha256": _sha256_file(t10_cls_npz),
+            "cls_dev_ap": float(average_precision_score(y_cls_dv, t10_cls_ref.predict_proba(ds["reps_dev"]["C_87"]))),
+            "cls_threshold_2023": t10_cls_thr,
+        }
+
+        # Pre-train and serialize ALL evaluated seed replicas [42, 123, 777] BEFORE freezing manifest!
+        seed_replicas_manifest: dict[str, dict[str, Any]] = {}
+        for cid in (best_sp_reg_id, best_hy_reg_id, best_sp_cls_id, best_hy_cls_id):
+            sp_s: CandidateSpec = trained_cache[cid]["spec"]
+            x_full_tr = x_tr_14 if sp_s.use_static else x_tr_11
+            x_full_dv = x_dv_14 if sp_s.use_static else x_dv_11
+            xs_tr = extract_spatial_crop(x_full_tr, sp_s.crop_size)
+            xs_dv = extract_spatial_crop(x_full_dv, sp_s.crop_size)
+            xt_tr = ds["reps_tr"][sp_s.tabular_rep].astype(np.float32) if sp_s.is_hybrid and sp_s.tabular_rep else None
+            xt_dv = ds["reps_dev"][sp_s.tabular_rep].astype(np.float32) if sp_s.is_hybrid and sp_s.tabular_rep else None
+            feat_order_s = _resolve_candidate_feature_ordering(sp_s, ds)
+            target_def_s = "target_temperature_24h" if sp_s.task == "regression" else "target_rain_24h"
+            seed_replicas_cache[cid] = {}
+            seed_replicas_manifest[cid] = {}
+            for sd in (42, 123, 777):
+                if sd == seed:
+                    entry_sd = trained_cache[cid]
+                    seed_replicas_cache[cid][sd] = entry_sd
+                    seed_replicas_manifest[cid][str(sd)] = {
+                        "ckpt_dir": f"candidates/{cid}",
+                        "checkpoint_sha256": entry_sd["ckpt_sha256"],
+                        "dev_2023_metric": float(entry_sd["dev_metric"]),
+                        "t_mean": float(entry_sd["t_mean"]),
+                        "t_scale": float(entry_sd["t_scale"]),
+                        "threshold_2023": entry_sd["threshold_2023"],
+                    }
+                else:
+                    sd_dir = artifacts_dir / "seed_replicas" / f"{cid}_seed_{sd}"
+                    out_sd = _train_torch_candidate(
+                        sp_s,
+                        x_sp_tr=xs_tr,
+                        x_sp_dev=xs_dv,
+                        x_tab_tr=xt_tr,
+                        x_tab_dev=xt_dv,
+                        y_tr=y_reg_tr if sp_s.task == "regression" else y_cls_tr,
+                        y_dev=y_reg_dv if sp_s.task == "regression" else y_cls_dv,
+                        base_tr=ds["temp_now_tr"] if sp_s.residual_target else None,
+                        base_dev=ds["temp_now_dev"] if sp_s.residual_target else None,
+                        seed=sd,
+                        ckpt_dir=sd_dir,
+                        ckpt_metadata={
+                            "dataset_fingerprint": ds["dataset_fingerprint"],
+                            "feature_ordering": feat_order_s,
+                            "target_definition": target_def_s,
+                            "normalizer_config_sha256": normalizer_meta["config_sha256"],
+                        },
+                    )
+                    seed_replicas_cache[cid][sd] = {"spec": sp_s, **out_sd}
+                    seed_replicas_manifest[cid][str(sd)] = {
+                        "ckpt_dir": f"seed_replicas/{cid}_seed_{sd}",
+                        "checkpoint_sha256": out_sd["ckpt_sha256"],
+                        "dev_2023_metric": float(out_sd["dev_metric"]),
+                        "t_mean": float(out_sd["t_mean"]),
+                        "t_scale": float(out_sd["t_scale"]),
+                        "threshold_2023": out_sd["threshold_2023"],
+                    }
 
         # Write complete frozen-selection-manifest BEFORE touching any 2024 labels!
         frozen_candidates = {}
@@ -1658,16 +1921,18 @@ def run_spatial_experiments(
                 "architecture": sp_c.architecture,
                 "crop_size": sp_c.crop_size,
                 "use_static": sp_c.use_static,
-                "channels": list(ds["dynamic_channels"]) + (list(ds["static_names"]) if sp_c.use_static else []),
+                "channels": _resolve_candidate_feature_ordering(sp_c, ds),
                 "aggregation": sp_c.aggregation,
                 "tabular_rep": sp_c.tabular_rep,
                 "tabular_feature_ordering": ds["feature_cols"][sp_c.tabular_rep] if sp_c.tabular_rep else [],
                 "dataset_fingerprint": ds["dataset_fingerprint"],
-                "normalizer_period": f"{ds['normalizer_state'].get('training_start')}..{ds['normalizer_state'].get('training_end')}",
+                "normalizer_period": normalizer_meta["normalizer_period"],
+                "normalizer_metadata": normalizer_meta,
                 "seed": seed,
                 "best_epoch": int(entry["best_epoch"]),
                 "dev_2023_metric": float(entry["dev_metric"]),
                 "decision_threshold_2023": entry["threshold_2023"],
+                "checkpoint_dir": f"candidates/{cid}",
                 "checkpoint_sha256": entry["ckpt_sha256"],
                 "calibration_state": (
                     {"platt_threshold_2023": sp_platt_thr, "isotonic_threshold_2023": sp_iso_thr}
@@ -1681,12 +1946,17 @@ def run_spatial_experiments(
             "evaluation_labels_accessed_during_selection": False,
             "holdout_2025_accessed": False,
             "dataset_fingerprint_sha256": ds["dataset_fingerprint"],
+            "normalizer_metadata": normalizer_meta,
             "selected_spatial_regression": best_sp_reg_id,
             "selected_hybrid_regression": best_hy_reg_id,
             "selected_spatial_classification": best_sp_cls_id,
             "selected_hybrid_classification": best_hy_cls_id,
             "t10_cls_ref_threshold_2023": t10_cls_thr,
             "lgb_140f_threshold_2023": lgb_tab_ref.get("threshold_2023"),
+            "calibration_bundle": sp_cal_bundle,
+            "t10_refs": t10_refs_manifest,
+            "lgb_tab_ref": lgb_ref_manifest,
+            "seed_replicas": seed_replicas_manifest,
             "candidates": frozen_candidates,
         }
         _write_json(frozen_manifest_path, _sanitize_json(frozen_manifest))
@@ -1694,85 +1964,166 @@ def run_spatial_experiments(
         if not frozen_manifest_path.exists():
             raise FileNotFoundError(f"eval_only=True requires {frozen_manifest_path}")
         frozen_manifest = json.loads(frozen_manifest_path.read_text(encoding="utf-8"))
+        if frozen_manifest.get("dataset_fingerprint_sha256") != ds["dataset_fingerprint"]:
+            raise ValueError(
+                f"Dataset fingerprint mismatch between frozen manifest ({frozen_manifest.get('dataset_fingerprint_sha256')}) "
+                f"and current dataset ({ds['dataset_fingerprint']})."
+            )
         best_sp_reg_id = frozen_manifest["selected_spatial_regression"]
         best_hy_reg_id = frozen_manifest["selected_hybrid_regression"]
         best_sp_cls_id = frozen_manifest["selected_spatial_classification"]
         best_hy_cls_id = frozen_manifest["selected_hybrid_classification"]
-        # Reload models from checkpoints for eval_only path
+
+        def _resolve_art(path_str: str) -> Path:
+            p = Path(path_str)
+            return p if p.is_absolute() else (artifacts_dir / p)
+
+        hist_by_cid: dict[str, list[dict[str, Any]]] = {}
+        hist_csv = reports_dir / "training-history.csv"
+        if hist_csv.exists():
+            hdf = pd.read_csv(hist_csv)
+            for cid_h, grp_h in hdf.groupby("candidate_id"):
+                hist_by_cid[str(cid_h)] = grp_h.drop(columns=[c for c in ("candidate_id", "task") if c in grp_h.columns]).to_dict(orient="records")
+
+        # Reload ALL candidates (PyTorch + LightGBM) with full SHA-256 and contract verification
         for s in specs:
             cinfo = frozen_manifest["candidates"].get(s.candidate_id)
-            if cinfo is None or cinfo.get("checkpoint_sha256") is None:
-                continue
-            ckpt_dir = artifacts_dir / "candidates" / s.candidate_id
-            meta = json.loads((ckpt_dir / "metadata.json").read_text(encoding="utf-8"))
-            c_in = (14 if s.use_static else 11) if not s.is_summary_mlp else 66
-            if s.is_flat_plus_tab:
-                assert s.tabular_rep is not None
-                c_in = (14 if s.use_static else 11) * (s.crop_size ** 2) + len(ds["feature_cols"][s.tabular_rep])
-                h_w = 1
-            elif s.is_summary_mlp:
-                h_w = 1
+            if cinfo is None:
+                raise ValueError(f"Frozen manifest missing candidate {s.candidate_id!r}.")
+            ckpt_dir = _resolve_art(cinfo["checkpoint_dir"]) if cinfo.get("checkpoint_dir") else (artifacts_dir / "candidates" / s.candidate_id)
+            feat_order = _resolve_candidate_feature_ordering(s, ds)
+            target_def = "target_temperature_24h" if s.task == "regression" else "target_rain_24h"
+            if s.is_lgbm:
+                booster, _ = load_verified_lightgbm_artifact(
+                    ckpt_dir,
+                    expected_sha256=cinfo.get("checkpoint_sha256"),
+                    expected_dataset_fingerprint=ds["dataset_fingerprint"],
+                    expected_feature_ordering=feat_order,
+                )
+                trained_cache[s.candidate_id] = {
+                    "spec": s,
+                    "model": booster,
+                    "t_mean": 0.0,
+                    "t_scale": 1.0,
+                    "best_epoch": cinfo["best_epoch"],
+                    "dev_metric": cinfo["dev_2023_metric"],
+                    "threshold_2023": cinfo["decision_threshold_2023"],
+                    "n_params": None,
+                    "fit_sec": 0.0,
+                    "history": [],
+                    "ckpt_dir": str(ckpt_dir),
+                    "ckpt_sha256": cinfo.get("checkpoint_sha256"),
+                }
             else:
-                h_w = s.crop_size
-            if s.is_hybrid:
-                assert s.tabular_rep is not None
-                mdl: torch_nn.Module = TorchHybridCNNMLPNet(
-                    spatial_channels=c_in,
-                    spatial_height=h_w,
-                    spatial_width=h_w,
-                    tabular_features=len(ds["feature_cols"][s.tabular_rep]),
-                    out_features=1,
-                    spatial_architecture=s.architecture,
-                    conv_channels=s.conv_channels,
-                    kernel_size=s.kernel_size,
-                    aggregation=s.aggregation,
-                    spatial_embed_dim=32,
-                    tabular_hidden_dims=(64, 32),
-                    fusion_hidden_dims=(32,),
-                    activation=s.activation,
-                    use_batchnorm=s.use_batchnorm,
-                    dropout_p=s.dropout_p,
-                ).float()
-            else:
-                mdl = TorchSpatialCNNNet(
-                    c_in,
-                    h_w,
-                    h_w,
-                    out_features=1,
-                    architecture=s.architecture,
-                    conv_channels=s.conv_channels,
-                    kernel_size=s.kernel_size,
-                    activation=s.activation,
-                    use_batchnorm=s.use_batchnorm,
-                    aggregation=s.aggregation,
-                    head_hidden_dim=s.head_hidden_dim,
-                    dropout_p=s.dropout_p,
-                ).float()
-            _load_torch_weights(mdl, ckpt_dir)
-            trained_cache[s.candidate_id] = {
-                "spec": s,
-                "model": mdl,
-                "t_mean": meta["t_mean"],
-                "t_scale": meta["t_scale"],
-                "best_epoch": cinfo["best_epoch"],
-                "dev_metric": cinfo["dev_2023_metric"],
-                "threshold_2023": cinfo["decision_threshold_2023"],
-                "n_params": sum(p.numel() for p in mdl.parameters()),
-                "fit_sec": 0.0,
-                "history": [],
-                "ckpt_dir": str(ckpt_dir),
-            }
-        sp_spec_e = trained_cache[best_sp_cls_id]["spec"]
-        x_dv_sp_e = extract_spatial_crop(x_dv_14 if sp_spec_e.use_static else x_dv_11, sp_spec_e.crop_size)
-        dev_sp_p, _ = _predict_torch_model(trained_cache[best_sp_cls_id]["model"], sp_spec_e, x_sp=x_dv_sp_e)
-        sp_platt_st, sp_iso_st, sp_dev_platt, sp_dev_iso = _fit_2023_platt_and_isotonic(dev_sp_p, y_cls_dv.astype(np.int64))
-        sp_cal = {"platt": sp_platt_st, "isotonic": sp_iso_st["model_obj"], "dev_platt": sp_dev_platt, "dev_isotonic": sp_dev_iso}
-        sp_platt_thr = float(_select_best_threshold_dev(y_cls_dv.astype(np.int64), sp_dev_platt))
-        sp_iso_thr = float(_select_best_threshold_dev(y_cls_dv.astype(np.int64), sp_dev_iso))
-        t10_reg_ref = None
-        t10_cls_ref = None
-        t10_cls_thr = 0.5
+                meta = json.loads((ckpt_dir / "metadata.json").read_text(encoding="utf-8"))
+                mc = meta["model_config"]
+                mdl = _build_torch_model_from_spec(
+                    s,
+                    int(mc["in_channels"]),
+                    int(mc["spatial_height"]),
+                    int(mc["spatial_width"]),
+                    tabular_features=mc.get("tabular_features"),
+                )
+                _load_torch_weights(
+                    mdl,
+                    ckpt_dir,
+                    expected_sha256=cinfo.get("checkpoint_sha256"),
+                    expected_dataset_fingerprint=ds["dataset_fingerprint"],
+                    expected_feature_ordering=feat_order,
+                    expected_target_definition=target_def,
+                    expected_architecture=s.architecture,
+                )
+                trained_cache[s.candidate_id] = {
+                    "spec": s,
+                    "model": mdl,
+                    "t_mean": meta["t_mean"],
+                    "t_scale": meta["t_scale"],
+                    "best_epoch": cinfo["best_epoch"],
+                    "dev_metric": cinfo["dev_2023_metric"],
+                    "threshold_2023": cinfo["decision_threshold_2023"],
+                    "n_params": sum(p.numel() for p in mdl.parameters()),
+                    "fit_sec": 0.0,
+                    "history": hist_by_cid.get(s.candidate_id, []),
+                    "ckpt_dir": str(ckpt_dir),
+                    "ckpt_sha256": cinfo.get("checkpoint_sha256"),
+                }
+
+        sp_cal_bundle = frozen_manifest["calibration_bundle"]
+        sp_platt_thr = float(sp_cal_bundle["platt"]["threshold_2023"])
+        sp_iso_thr = float(sp_cal_bundle["isotonic"]["threshold_2023"])
+
+        t10_meta = frozen_manifest["t10_refs"]
+        reg_base_resolved = _resolve_art(t10_meta["reg_base"])
+        cls_base_resolved = _resolve_art(t10_meta["cls_base"])
+        reg_npz_p = Path(f"{reg_base_resolved}.weights.npz")
+        cls_npz_p = Path(f"{cls_base_resolved}.weights.npz")
+        if _sha256_file(reg_npz_p) != t10_meta["reg_weights_sha256"]:
+            raise ValueError("t10_reg_ref checkpoint SHA-256 mismatch.")
+        if _sha256_file(cls_npz_p) != t10_meta["cls_weights_sha256"]:
+            raise ValueError("t10_cls_ref checkpoint SHA-256 mismatch.")
+        t10_reg_ref, _ = MLPRegressor.load_checkpoint(reg_base_resolved)
+        t10_cls_ref, _ = MLPClassifier.load_checkpoint(cls_base_resolved)
+        t10_cls_thr = float(t10_meta["cls_threshold_2023"])
+
+        lgb_manifest = frozen_manifest.get("lgb_tab_ref")
         lgb_tab_ref = {}
+        if lgb_manifest is not None:
+            lr_b, _ = load_verified_lightgbm_artifact(
+                _resolve_art(lgb_manifest["reg_ckpt_dir"]),
+                expected_sha256=lgb_manifest["reg_sha256"],
+                expected_dataset_fingerprint=ds["dataset_fingerprint"],
+                expected_feature_ordering=list(ds["feature_cols"]["D_140"]),
+            )
+            lc_b, _ = load_verified_lightgbm_artifact(
+                _resolve_art(lgb_manifest["cls_ckpt_dir"]),
+                expected_sha256=lgb_manifest["cls_sha256"],
+                expected_dataset_fingerprint=ds["dataset_fingerprint"],
+                expected_feature_ordering=list(ds["feature_cols"]["D_140"]),
+            )
+            lgb_tab_ref = {
+                "reg_model": lr_b,
+                "cls_model": lc_b,
+                "dev_rmse": float(lgb_manifest["dev_rmse"]),
+                "dev_ap": float(lgb_manifest["dev_ap"]),
+                "threshold_2023": float(lgb_manifest["threshold_2023"]),
+            }
+
+        seed_replicas_manifest = frozen_manifest["seed_replicas"]
+        for cid, sd_map in seed_replicas_manifest.items():
+            sp_s = trained_cache[cid]["spec"]
+            feat_order_s = _resolve_candidate_feature_ordering(sp_s, ds)
+            target_def_s = "target_temperature_24h" if sp_s.task == "regression" else "target_rain_24h"
+            seed_replicas_cache[cid] = {}
+            for sd_str, sd_info in sd_map.items():
+                sd = int(sd_str)
+                if sd == seed:
+                    seed_replicas_cache[cid][sd] = trained_cache[cid]
+                else:
+                    sd_dir = _resolve_art(sd_info["ckpt_dir"])
+                    mc_sd = json.loads((sd_dir / "metadata.json").read_text(encoding="utf-8"))["model_config"]
+                    mdl_sd = _build_torch_model_from_spec(
+                        sp_s,
+                        int(mc_sd["in_channels"]),
+                        int(mc_sd["spatial_height"]),
+                        int(mc_sd["spatial_width"]),
+                        tabular_features=mc_sd.get("tabular_features"),
+                    )
+                    _load_torch_weights(
+                        mdl_sd,
+                        sd_dir,
+                        expected_sha256=sd_info["checkpoint_sha256"],
+                        expected_dataset_fingerprint=ds["dataset_fingerprint"],
+                        expected_feature_ordering=feat_order_s,
+                        expected_target_definition=target_def_s,
+                        expected_architecture=sp_s.architecture,
+                    )
+                    seed_replicas_cache[cid][sd] = {
+                        "spec": sp_s,
+                        "model": mdl_sd,
+                        "t_mean": float(sd_info["t_mean"]),
+                        "t_scale": float(sd_info["t_scale"]),
+                        "dev_metric": float(sd_info["dev_2023_metric"]),
+                    }
 
     if dev_only:
         return {"status": "dev_only_completed", "frozen_manifest": frozen_manifest, "phase_a": phase_a}
@@ -1793,7 +2144,10 @@ def run_spatial_experiments(
         elif sp_c.is_lgbm:
             t_i0 = time.perf_counter()
             x_flt_ev = x_sp_ev.reshape(len(x_sp_ev), -1)
-            pr_ev = entry["model"].predict(x_flt_ev) if sp_c.task == "regression" else entry["model"].predict_proba(x_flt_ev)[:, 1]
+            if sp_c.task == "regression" or not hasattr(entry["model"], "predict_proba"):
+                pr_ev = entry["model"].predict(x_flt_ev)
+            else:
+                pr_ev = entry["model"].predict_proba(x_flt_ev)[:, 1]
             inf_s = time.perf_counter() - t_i0
         elif sp_c.is_flat_plus_tab:
             assert sp_c.tabular_rep is not None
@@ -1822,6 +2176,7 @@ def run_spatial_experiments(
                 "scope": "full_split" if not quick else "quick_subset",
             }
         )
+        n_param_val = int(entry["n_params"]) if entry["n_params"] is not None else None
         if sp_c.task == "regression":
             ev_m = evaluate_predictions(y_reg_ev, pr_ev, y_persistence=y_pers_ev, y_climatology=y_clim_ev)
             reg_lb_rows.append(
@@ -1837,7 +2192,7 @@ def run_spatial_experiments(
                     "eval_2024_mbe": float(ev_m["mbe"]),
                     "skill_persistence": float(ev_m["skill_persistence"]),
                     "skill_climatology": float(ev_m["skill_climatology"]),
-                    "n_params": int(entry["n_params"]),
+                    "n_params": n_param_val,
                     "source": "task12_experiment",
                 }
             )
@@ -1861,12 +2216,12 @@ def run_spatial_experiments(
                     "eval_2024_brier": float(ev_c["brier_score"]),
                     "eval_2024_log_loss": float(ev_c["log_loss"]),
                     "eval_2024_ece": float(ev_c["ece"]),
-                    "n_params": int(entry["n_params"]),
+                    "n_params": n_param_val,
                     "source": "task12_experiment",
                 }
             )
 
-    # Append matched historical references (Persistence + Tabular Ref + canonical Task 07/10 published 2024 numbers when real)
+    # Append matched historical references (Persistence + Tabular Ref + persisted Task 07/10 reports when real)
     pers_m = evaluate_predictions(y_reg_ev, y_pers_ev, y_persistence=y_pers_ev, y_climatology=y_clim_ev)
     reg_lb_rows.append(
         {
@@ -1901,7 +2256,7 @@ def run_spatial_experiments(
                 "eval_2024_mbe": float(t10_rm["mbe"]),
                 "skill_persistence": float(t10_rm["skill_persistence"]),
                 "skill_climatology": float(t10_rm["skill_climatology"]),
-                "n_params": 0,
+                "n_params": int(t10_reg_ref.parameter_count()),
                 "source": "local_run",
             }
         )
@@ -1928,7 +2283,7 @@ def run_spatial_experiments(
                 "eval_2024_brier": float(t10_cm["brier_score"]),
                 "eval_2024_log_loss": float(t10_cm["log_loss"]),
                 "eval_2024_ece": float(t10_cm["ece"]),
-                "n_params": 0,
+                "n_params": int(t10_cls_ref.parameter_count()),
                 "source": "local_run",
             }
         )
@@ -1940,7 +2295,7 @@ def run_spatial_experiments(
         lgb_rm = evaluate_predictions(y_reg_ev, lgb_r_ev, y_persistence=y_pers_ev, y_climatology=y_clim_ev)
         reg_lb_rows.append(
             {
-                "model_name": "LightGBM 140F Ref",
+                "model_name": "LightGBM 140F (Task 12 Ref)",
                 "model_family": "TreeHistorical",
                 "info_scope": "140F Historical",
                 "crop_size": 1,
@@ -1951,16 +2306,18 @@ def run_spatial_experiments(
                 "eval_2024_mbe": float(lgb_rm["mbe"]),
                 "skill_persistence": float(lgb_rm["skill_persistence"]),
                 "skill_climatology": float(lgb_rm["skill_climatology"]),
-                "n_params": 0,
+                "n_params": None,
                 "source": "local_run",
             }
         )
-        lgb_c_ev = lgb_tab_ref["cls_model"].predict_proba(ds["reps_eval"]["D_140"].astype(np.float32))[:, 1]
+        cls_mdl_ref = lgb_tab_ref["cls_model"]
+        x140_ev_arr = ds["reps_eval"]["D_140"].astype(np.float32)
+        lgb_c_ev = cls_mdl_ref.predict_proba(x140_ev_arr)[:, 1] if hasattr(cls_mdl_ref, "predict_proba") else cls_mdl_ref.predict(x140_ev_arr)
         lgb_thr = float(lgb_tab_ref["threshold_2023"])
         lgb_cm = evaluate_classification(y_cls_ev, (lgb_c_ev >= lgb_thr).astype(np.int64), y_prob=lgb_c_ev)
         cls_lb_rows.append(
             {
-                "model_name": "LightGBM 140F Ref",
+                "model_name": "LightGBM 140F (Task 12 Ref)",
                 "model_family": "TreeHistorical",
                 "info_scope": "140F Historical",
                 "crop_size": 1,
@@ -1975,7 +2332,7 @@ def run_spatial_experiments(
                 "eval_2024_brier": float(lgb_cm["brier_score"]),
                 "eval_2024_log_loss": float(lgb_cm["log_loss"]),
                 "eval_2024_ece": float(lgb_cm["ece"]),
-                "n_params": 0,
+                "n_params": None,
                 "source": "local_run",
             }
         )
@@ -1986,20 +2343,50 @@ def run_spatial_experiments(
         lgb_c_thr = t10_cls_thr
 
     if not synthetic_only and not quick:
-        # Verified historical published 2024 references (Task 07 / Task 10)
-        reg_lb_rows.extend(
-            [
-                {"model_name": "Task 10 Combined ResMLP (Ref)", "model_family": "Task10Historical", "info_scope": "140F Historical", "crop_size": 1, "dev_2023_rmse": 1.8894, "eval_2024_rmse": 1.7595, "eval_2024_mae": 1.3510, "eval_2024_r2": 0.9593, "eval_2024_mbe": -0.2100, "skill_persistence": 0.2627, "skill_climatology": 0.7244, "n_params": 0, "source": "task10_published"},
-                {"model_name": "Task 07 CatBoost (140F Ref)", "model_family": "Task07Historical", "info_scope": "140F Historical", "crop_size": 1, "dev_2023_rmse": 1.6758, "eval_2024_rmse": 1.8009, "eval_2024_mae": 1.3754, "eval_2024_r2": 0.9574, "eval_2024_mbe": -0.3179, "skill_persistence": 0.2276, "skill_climatology": 0.7113, "n_params": 0, "source": "task07_published"},
-                {"model_name": "Ridge 140F (Ref)", "model_family": "Task03Historical", "info_scope": "140F Historical", "crop_size": 1, "dev_2023_rmse": 1.7406, "eval_2024_rmse": 1.8059, "eval_2024_mae": 1.3776, "eval_2024_r2": 0.9572, "eval_2024_mbe": -0.2538, "skill_persistence": 0.2233, "skill_climatology": 0.7097, "n_params": 141, "source": "task07_published"},
-            ]
-        )
-        cls_lb_rows.extend(
-            [
-                {"model_name": "ExtraTrees (140F Ref)", "model_family": "Task07Historical", "info_scope": "140F Historical", "crop_size": 1, "threshold_2023": 0.325, "dev_2023_ap": 0.8272, "eval_2024_ap": 0.8365, "eval_2024_roc_auc": 0.9276, "eval_2024_f1_tuned": 0.7230, "eval_2024_precision": 0.6988, "eval_2024_recall": 0.7490, "eval_2024_mcc": 0.6520, "eval_2024_brier": 0.0722, "eval_2024_log_loss": 0.2485, "eval_2024_ece": 0.0294, "n_params": 0, "source": "task07_published"},
-                {"model_name": "LogisticRegression 87F (Ref)", "model_family": "Task05Historical", "info_scope": "87F Historical", "crop_size": 1, "threshold_2023": 0.375, "dev_2023_ap": 0.8068, "eval_2024_ap": 0.8223, "eval_2024_roc_auc": 0.9112, "eval_2024_f1_tuned": 0.7365, "eval_2024_precision": 0.7599, "eval_2024_recall": 0.7145, "eval_2024_mcc": 0.6742, "eval_2024_brier": 0.0735, "eval_2024_log_loss": 0.2665, "eval_2024_ece": 0.0236, "n_params": 88, "source": "task07_published"},
-            ]
-        )
+        hist_reg = load_historical_benchmark_registry()
+        _write_json(reports_dir / "benchmark-registry.json", _sanitize_json(hist_reg))
+        for ent in hist_reg["regression"]:
+            if ent["original_task"] != "Task 12":
+                reg_lb_rows.append(
+                    {
+                        "model_name": ent["model_id"],
+                        "model_family": ent["model_family"],
+                        "info_scope": ent["info_scope"],
+                        "crop_size": 1,
+                        "dev_2023_rmse": ent["dev_2023_rmse"],
+                        "eval_2024_rmse": ent["eval_2024_rmse"],
+                        "eval_2024_mae": ent["eval_2024_mae"],
+                        "eval_2024_r2": ent["eval_2024_r2"],
+                        "eval_2024_mbe": ent["eval_2024_mbe"],
+                        "skill_persistence": ent["skill_persistence"],
+                        "skill_climatology": ent["skill_climatology"],
+                        "n_params": ent["n_params"],
+                        "source": ent["source"],
+                    }
+                )
+        for ent in hist_reg["classification"]:
+            if ent["original_task"] != "Task 12":
+                cls_lb_rows.append(
+                    {
+                        "model_name": ent["model_id"],
+                        "model_family": ent["model_family"],
+                        "info_scope": ent["info_scope"],
+                        "crop_size": 1,
+                        "threshold_2023": ent["threshold_2023"],
+                        "dev_2023_ap": ent["dev_2023_ap"],
+                        "eval_2024_ap": ent["eval_2024_ap"],
+                        "eval_2024_roc_auc": ent["eval_2024_roc_auc"],
+                        "eval_2024_f1_tuned": ent["eval_2024_f1_tuned"],
+                        "eval_2024_precision": ent["eval_2024_precision"],
+                        "eval_2024_recall": ent["eval_2024_recall"],
+                        "eval_2024_mcc": ent["eval_2024_mcc"],
+                        "eval_2024_brier": ent["eval_2024_brier"],
+                        "eval_2024_log_loss": ent["eval_2024_log_loss"],
+                        "eval_2024_ece": ent["eval_2024_ece"],
+                        "n_params": ent["n_params"],
+                        "source": ent["source"],
+                    }
+                )
 
     reg_lb_rows.sort(key=lambda r: r["eval_2024_rmse"])
     cls_lb_rows.sort(key=lambda r: r["eval_2024_ap"], reverse=True)
@@ -2036,10 +2423,9 @@ def run_spatial_experiments(
     hyb_cls_rows = [r for r in cls_lb_rows if r["model_name"] in ("cls_hybrid_19f", "cls_hybrid_87f", "cls_hybrid_140f", "cls_flat_plus_140f_mlp", best_sp_cls_id)]
     pd.DataFrame(hyb_rows + hyb_cls_rows).to_csv(reports_dir / "hybrid-model-results.csv", index=False)
 
-    # Calibration analysis (2024 with 2023-fitted calibrators on selected Spatial CNN)
+    # Calibration analysis (2024 evaluated with serialized frozen 2023 calibrators)
     sp_cls_prob = eval_preds[best_sp_cls_id]
-    sp_cls_platt = _apply_platt(sp_cls_prob, sp_cal["platt"])
-    sp_cls_iso = np.clip(sp_cal["isotonic"].predict(sp_cls_prob), 1e-6, 1.0 - 1e-6)
+    sp_cls_platt, sp_cls_iso = apply_serialized_calibrator_bundle(sp_cls_prob, sp_cal_bundle)
     cal_rows = []
     cal_series = []
     for cname, p_arr, thr_c in (
@@ -2057,18 +2443,12 @@ def run_spatial_experiments(
         cal_series.append({"name": cname, "mean_pred": mean_pred_l, "frac_pos": frac_pos_l, "ece": cm["ece"]})
     pd.DataFrame(cal_rows).to_csv(reports_dir / "calibration-results.csv", index=False)
 
-    # Seed stability across [42, 123, 777]
+    # Seed stability across pre-trained [42, 123, 777] replicas (NO training inside Phase C!)
     seed_rows: list[dict[str, Any]] = []
     for cid in (best_sp_reg_id, best_hy_reg_id, best_sp_cls_id, best_hy_cls_id):
         sp_s: CandidateSpec = trained_cache[cid]["spec"]
-        x_full_tr = x_tr_14 if sp_s.use_static else x_tr_11
-        x_full_dv = x_dv_14 if sp_s.use_static else x_dv_11
         x_full_ev = x_ev_14 if sp_s.use_static else x_ev_11
-        xs_tr = extract_spatial_crop(x_full_tr, sp_s.crop_size)
-        xs_dv = extract_spatial_crop(x_full_dv, sp_s.crop_size)
         xs_ev = extract_spatial_crop(x_full_ev, sp_s.crop_size)
-        xt_tr = ds["reps_tr"][sp_s.tabular_rep].astype(np.float32) if sp_s.is_hybrid and sp_s.tabular_rep else None
-        xt_dv = ds["reps_dev"][sp_s.tabular_rep].astype(np.float32) if sp_s.is_hybrid and sp_s.tabular_rep else None
         xt_ev = ds["reps_eval"][sp_s.tabular_rep].astype(np.float32) if sp_s.is_hybrid and sp_s.tabular_rep else None
 
         for sd in (42, 123, 777):
@@ -2076,28 +2456,17 @@ def run_spatial_experiments(
                 pr_sd = eval_preds[cid]
                 dm_sd = float(trained_cache[cid]["dev_metric"])
             else:
-                out_sd = _train_torch_candidate(
-                    sp_s,
-                    x_sp_tr=xs_tr,
-                    x_sp_dev=xs_dv,
-                    x_tab_tr=xt_tr,
-                    x_tab_dev=xt_dv,
-                    y_tr=y_reg_tr if sp_s.task == "regression" else y_cls_tr,
-                    y_dev=y_reg_dv if sp_s.task == "regression" else y_cls_dv,
-                    base_tr=ds["temp_now_tr"] if sp_s.residual_target else None,
-                    base_dev=ds["temp_now_dev"] if sp_s.residual_target else None,
-                    seed=sd,
-                )
+                rep_sd = seed_replicas_cache[cid][sd]
                 pr_sd, _ = _predict_torch_model(
-                    out_sd["model"],
+                    rep_sd["model"],
                     sp_s,
                     x_sp=xs_ev,
                     x_tab=xt_ev,
-                    t_mean=out_sd["t_mean"],
-                    t_scale=out_sd["t_scale"],
+                    t_mean=rep_sd["t_mean"],
+                    t_scale=rep_sd["t_scale"],
                     base=ds["temp_now_eval"] if sp_s.residual_target else None,
                 )
-                dm_sd = float(out_sd["dev_metric"])
+                dm_sd = float(rep_sd["dev_metric"])
             ev_met = float(root_mean_squared_error(y_reg_ev, pr_sd)) if sp_s.task == "regression" else float(average_precision_score(y_cls_ev, pr_sd))
             seed_rows.append({"candidate_id": cid, "task": sp_s.task, "seed": sd, "dev_2023_metric": dm_sd, "eval_2024_metric": ev_met})
     pd.DataFrame(seed_rows).to_csv(reports_dir / "seed-stability.csv", index=False)
@@ -2202,23 +2571,30 @@ def run_spatial_experiments(
     # Reload equivalence check for selected PyTorch checkpoint
     sel_reg_ckpt = Path(trained_cache[best_sp_reg_id]["ckpt_dir"])
     sel_sp_r: CandidateSpec = trained_cache[best_sp_reg_id]["spec"]
-    rel_model = TorchSpatialCNNNet(
+    rel_model = _build_torch_model_from_spec(
+        sel_sp_r,
         14 if sel_sp_r.use_static else 11,
         sel_sp_r.crop_size,
         sel_sp_r.crop_size,
-        out_features=1,
-        architecture=sel_sp_r.architecture,
-        conv_channels=sel_sp_r.conv_channels,
-        kernel_size=sel_sp_r.kernel_size,
-        aggregation=sel_sp_r.aggregation,
-        head_hidden_dim=sel_sp_r.head_hidden_dim,
-        dropout_p=sel_sp_r.dropout_p,
-        use_batchnorm=sel_sp_r.use_batchnorm,
-        activation=sel_sp_r.activation,
-    ).float()
-    _load_torch_weights(rel_model, sel_reg_ckpt)
+    )
+    _load_torch_weights(
+        rel_model,
+        sel_reg_ckpt,
+        expected_sha256=trained_cache[best_sp_reg_id].get("ckpt_sha256"),
+        expected_dataset_fingerprint=ds["dataset_fingerprint"],
+        expected_feature_ordering=_resolve_candidate_feature_ordering(sel_sp_r, ds),
+        expected_target_definition="target_temperature_24h",
+        expected_architecture=sel_sp_r.architecture,
+    )
     x_rel_sample = extract_spatial_crop(x_ev_14 if sel_sp_r.use_static else x_ev_11, sel_sp_r.crop_size)
-    rel_pred, _ = _predict_torch_model(rel_model, sel_sp_r, x_sp=x_rel_sample, t_mean=trained_cache[best_sp_reg_id]["t_mean"], t_scale=trained_cache[best_sp_reg_id]["t_scale"])
+    rel_pred, _ = _predict_torch_model(
+        rel_model,
+        sel_sp_r,
+        x_sp=x_rel_sample,
+        t_mean=trained_cache[best_sp_reg_id]["t_mean"],
+        t_scale=trained_cache[best_sp_reg_id]["t_scale"],
+        base=ds["temp_now_eval"] if sel_sp_r.residual_target else None,
+    )
     torch_reload_diff = float(np.max(np.abs(rel_pred - sp_reg_ev)))
     ser_ver = {
         "custom_cnn_reload_max_diff": raw_c_diff,
