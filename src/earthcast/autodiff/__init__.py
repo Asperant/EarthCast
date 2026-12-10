@@ -6,6 +6,12 @@ from earthcast.autodiff.convolution import (
     conv2d_naive_backward_reference,
     conv2d_naive_reference,
 )
+from earthcast.autodiff.convolution3d import (
+    compute_conv3d_output_shape,
+    conv3d,
+    conv3d_naive_reference,
+    global_avg_pool3d,
+)
 from earthcast.autodiff.functional import (
     binary_cross_entropy_with_logits,
     half_mse_loss,
@@ -82,16 +88,20 @@ __all__ = [
     "combine_attention_masks",
     "compare_with_pytorch",
     "compute_conv2d_output_shape",
+    "compute_conv3d_output_shape",
     "concatenate",
     "conv2d",
     "conv2d_naive_backward_reference",
     "conv2d_naive_reference",
+    "conv3d",
+    "conv3d_naive_reference",
     "div",
     "ensure_tensor",
     "exp",
     "gelu",
     "getitem",
     "global_avg_pool2d",
+    "global_avg_pool3d",
     "half_mse_loss",
     "inspect_graph",
     "is_grad_enabled",
