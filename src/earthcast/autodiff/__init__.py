@@ -1,5 +1,11 @@
 """NumPy reverse-mode automatic differentiation engine for EarthCast."""
 
+from earthcast.autodiff.convolution import (
+    compute_conv2d_output_shape,
+    conv2d,
+    conv2d_naive_backward_reference,
+    conv2d_naive_reference,
+)
 from earthcast.autodiff.functional import (
     binary_cross_entropy_with_logits,
     half_mse_loss,
@@ -19,6 +25,7 @@ from earthcast.autodiff.graph import (
 from earthcast.autodiff.operations import (
     SUPPORTED_OPERATIONS_SPEC,
     add,
+    concatenate,
     div,
     ensure_tensor,
     exp,
@@ -48,6 +55,7 @@ from earthcast.autodiff.operations import (
     unsqueeze,
 )
 from earthcast.autodiff.optimizer_adapter import collect_gradients, optimizer_step, zero_grad
+from earthcast.autodiff.pooling import avg_pool2d, global_avg_pool2d, max_pool2d
 from earthcast.autodiff.tensor import Tensor
 
 __all__ = [
@@ -55,14 +63,21 @@ __all__ = [
     "Tensor",
     "add",
     "autodiff_gradcheck",
+    "avg_pool2d",
     "binary_cross_entropy_with_logits",
     "collect_gradients",
     "compare_with_pytorch",
+    "compute_conv2d_output_shape",
+    "concatenate",
+    "conv2d",
+    "conv2d_naive_backward_reference",
+    "conv2d_naive_reference",
     "div",
     "ensure_tensor",
     "exp",
     "gelu",
     "getitem",
+    "global_avg_pool2d",
     "half_mse_loss",
     "inspect_graph",
     "is_grad_enabled",
@@ -72,6 +87,7 @@ __all__ = [
     "log1p",
     "mae_loss",
     "matmul",
+    "max_pool2d",
     "mse_loss",
     "mul",
     "neg",

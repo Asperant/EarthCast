@@ -498,3 +498,50 @@ def getitem(a: Tensor, key: Any) -> Tensor:
         _accumulate_grad(bufs, a, grad_in)
 
     return _make_node(out_data, (a,), "getitem", _backward)
+
+
+def concatenate(tensors: Any, axis: int = 0) -> Tensor:
+    """Differentiable concatenation of a non-empty sequence of Tensors along ``axis``."""
+    seq = list(tensors)
+    if not seq:
+        raise ValueError("concatenate expects a non-empty sequence of Tensors.")
+    ts = tuple(ensure_tensor(t) for t in seq)
+    ndim = ts[0].ndim
+    if ndim == 0:
+        raise ValueError("0-D scalar Tensors cannot be concatenated.")
+    if isinstance(axis, bool) or not isinstance(axis, (int, np.integer)):
+        raise TypeError(f"axis must be an integer, got {axis!r}.")
+    ax = int(axis)
+    if ax < -ndim or ax >= ndim:
+        raise ValueError(f"axis {axis} out of bounds for {ndim}-D tensors.")
+    ax_norm = ax % ndim
+
+    ref_shape = ts[0].shape
+    for idx, t in enumerate(ts[1:], start=1):
+        if t.ndim != ndim:
+            raise ValueError(
+                f"Tensor rank mismatch at index {idx}: {t.ndim} != {ndim}."
+            )
+        for dim_i, (d0, di) in enumerate(zip(ref_shape, t.shape)):
+            if dim_i != ax_norm and d0 != di:
+                raise ValueError(
+                    f"Tensor shape mismatch at index {idx} dim {dim_i}: {t.shape} vs {ref_shape}."
+                )
+
+    out_data = _check_finite_forward(
+        np.concatenate([t._data for t in ts], axis=ax_norm),
+        "concatenate",
+    )
+    sizes = [t.shape[ax_norm] for t in ts]
+
+    def _backward(g: np.ndarray, bufs: dict[int, np.ndarray]) -> None:
+        g_arr = np.asarray(g, dtype=np.float64)
+        offset = 0
+        for t, sz in zip(ts, sizes):
+            sl = [slice(None)] * ndim
+            sl[ax_norm] = slice(offset, offset + sz)
+            if t.requires_grad:
+                _accumulate_grad(bufs, t, g_arr[tuple(sl)].copy())
+            offset += sz
+
+    return _make_node(out_data, ts, "concatenate", _backward)
