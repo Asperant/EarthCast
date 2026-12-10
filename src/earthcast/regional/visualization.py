@@ -350,7 +350,8 @@ def generate_task11_figures(
     ax.barh(0.28, 1, left=2025, height=0.32, color=COLORS["red"], alpha=0.35, hatch="//", edgecolor=COLORS["red"], label="Holdout 2025 (BLOCKED / Untouched)")
     # Bottom bar: Actual Regional ERA5 acquired vs daily-quota-pending
     acq_span = max(0.0, acq_end - 2015.0)
-    ax.barh(-0.22, acq_span, left=2015, height=0.32, color=COLORS["green"], alpha=0.88, label=f"Acquired Regional Zarr ({full_lbl}, {int(ap['n_train_hours']):,}h)")
+    acq_hours = int(eda_payload.get("n_total_hours", ap["n_train_hours"]))
+    ax.barh(-0.22, acq_span, left=2015, height=0.32, color=COLORS["green"], alpha=0.88, label=f"Acquired Regional Zarr ({full_lbl}, {acq_hours:,}h)")
     if acq_end < 2025.0:
         ax.barh(-0.22, 2025.0 - acq_end, left=acq_end, height=0.32, color=COLORS["orange"], alpha=0.45, hatch="..", edgecolor=COLORS["orange"], label=f"Pending Daily Quota ({int(acq_end)}–2024)")
     ax.axvline(2025, color=COLORS["red"], linestyle="--", linewidth=2.0)

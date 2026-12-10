@@ -337,6 +337,7 @@ def run_regional_eda(
             "dev": int(len(load_trusted_aligned_targets(split="dev", require_canonical_paths=require_canonical_paths)[0])),
             "eval": int(len(load_trusted_aligned_targets(split="eval", require_canonical_paths=require_canonical_paths)[0])),
         },
+        "n_total_hours": int(len(ts_u)),
         "acquired_end_year": int(ts_u[-1].year),
         "acquired_end_year_float": float(
             ts_u[-1].year + (1.0 if (ts_u[-1].month == 12 and ts_u[-1].day == 31) else ts_u[-1].dayofyear / 365.25)
