@@ -1,0 +1,12 @@
+{
+  "status": "all_fixed_and_tested_before_task14",
+  "fixes": {
+    "A_matched_information_benchmark": "Added matched 24h 37ch residual/unweighted baselines in recurrent_experiments.py & Task 14 Section 19",
+    "B_eval_only_isolation": "eval_only strictly skips Phase A training and custom subset fit/optimizer steps",
+    "C_checkpoint_integrity": "load_verified_torch_artifact enforces fail-closed mandatory metadata fields, dtype checks, weights+metadata SHA-256, and permitted_artifacts_root",
+    "D_temporal_cache_integrity": "save/load_temporal_feature_cache verifies full NPZ SHA-256, normalizer fingerprint, PCA state fingerprint, and atomic os.replace",
+    "E_empty_regime_handling": "_compute_regime_and_summer_rain_analysis reports empty_stratum/single_class explicitly without JJA substitution",
+    "F_memory_terminology": "Labeled Python tracemalloc distinct from RSS and recorded actual custom inference latency",
+    "G_historical_registry": "load_historical_benchmark_registry(include_task13=True) reads Task 13 reports with source checksums"
+  }
+}

@@ -1,0 +1,76 @@
+{
+  "scaling_rows": [
+    {
+      "seq_len": 6,
+      "batch_size_torch": 32,
+      "num_heads": 4,
+      "torch_attn_fwd_ms": 2.721618500800105,
+      "torch_gru_ms": 2.990671000588918,
+      "custom_attn_ms": 13.759983005002141,
+      "attn_score_tensor_elements_b32_h4": 4608,
+      "attn_score_tensor_mb_b32_h4": 0.017578125,
+      "torch_attn_tracemalloc_mb": 1.8992919921875,
+      "memory_method": "python_tracemalloc_on_custom_b8_plus_theoretical_b32_h4_score"
+    },
+    {
+      "seq_len": 12,
+      "batch_size_torch": 32,
+      "num_heads": 4,
+      "torch_attn_fwd_ms": 3.103072001977125,
+      "torch_gru_ms": 4.589904252497945,
+      "custom_attn_ms": 14.976354999816976,
+      "attn_score_tensor_elements_b32_h4": 18432,
+      "attn_score_tensor_mb_b32_h4": 0.0703125,
+      "torch_attn_tracemalloc_mb": 3.5386962890625,
+      "memory_method": "python_tracemalloc_on_custom_b8_plus_theoretical_b32_h4_score"
+    },
+    {
+      "seq_len": 24,
+      "batch_size_torch": 32,
+      "num_heads": 4,
+      "torch_attn_fwd_ms": 4.636313002265524,
+      "torch_gru_ms": 7.635253750777338,
+      "custom_attn_ms": 16.37671199569013,
+      "attn_score_tensor_elements_b32_h4": 73728,
+      "attn_score_tensor_mb_b32_h4": 0.28125,
+      "torch_attn_tracemalloc_mb": 7.200260162353516,
+      "memory_method": "python_tracemalloc_on_custom_b8_plus_theoretical_b32_h4_score"
+    },
+    {
+      "seq_len": 48,
+      "batch_size_torch": 32,
+      "num_heads": 4,
+      "torch_attn_fwd_ms": 8.100521252345061,
+      "torch_gru_ms": 13.869902497390285,
+      "custom_attn_ms": 24.631431995658204,
+      "attn_score_tensor_elements_b32_h4": 294912,
+      "attn_score_tensor_mb_b32_h4": 1.125,
+      "torch_attn_tracemalloc_mb": 16.00727081298828,
+      "memory_method": "python_tracemalloc_on_custom_b8_plus_theoretical_b32_h4_score"
+    },
+    {
+      "seq_len": 72,
+      "batch_size_torch": 32,
+      "num_heads": 4,
+      "torch_attn_fwd_ms": 9.03741225192789,
+      "torch_gru_ms": 19.098740001936676,
+      "custom_attn_ms": 49.00576100044418,
+      "attn_score_tensor_elements_b32_h4": 663552,
+      "attn_score_tensor_mb_b32_h4": 2.53125,
+      "torch_attn_tracemalloc_mb": 26.784520149230957,
+      "memory_method": "python_tracemalloc_on_custom_b8_plus_theoretical_b32_h4_score"
+    },
+    {
+      "seq_len": 168,
+      "batch_size_torch": 32,
+      "num_heads": 4,
+      "torch_attn_fwd_ms": 18.729909003013745,
+      "torch_gru_ms": 44.08249874904868,
+      "custom_attn_ms": 140.93729099840857,
+      "attn_score_tensor_elements_b32_h4": 3612672,
+      "attn_score_tensor_mb_b32_h4": 13.78125,
+      "torch_attn_tracemalloc_mb": 91.08021831512451,
+      "memory_method": "python_tracemalloc_on_custom_b8_plus_theoretical_b32_h4_score"
+    }
+  ]
+}

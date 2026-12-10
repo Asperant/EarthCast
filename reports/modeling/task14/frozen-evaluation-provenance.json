@@ -1,0 +1,18 @@
+{
+  "commit": "3a622f3d8a56fb5d37ae5401bdad075e84dee30e",
+  "source_tree_clean": true,
+  "dirty_working_tree": true,
+  "uncommitted_source_paths": [],
+  "generated_report_paths": [
+    "reports/modeling/task14/"
+  ],
+  "other_dirty_paths": [],
+  "source_code_sha256": "5ecfd6f54d1ca09656651737abf6a7d0b49257ba13a230722af28c8137811fe9",
+  "config_sha256": "90e65de7cd91b0a09cccc4e1f9c01771a52b52916b87f38a6f919a50e84beb14",
+  "holdout_2025_accessed": false,
+  "execution_mode": "full",
+  "threads": 6,
+  "torch_num_threads": 6,
+  "manifest_sha256": "9443d66d57638164e61eef679a407b5e512ad4151f29cebceeb93423fce7639f",
+  "wall_sec": 280.79248063500563
+}

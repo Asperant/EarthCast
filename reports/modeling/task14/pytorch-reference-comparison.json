@@ -1,0 +1,41 @@
+{
+  "dtype": "float64",
+  "checks": [
+    {
+      "name": "Softmax (3x5x7)",
+      "fwd_max_diff": 2.7755575615628914e-17,
+      "grad_max_diff": 6.938893903907228e-18
+    },
+    {
+      "name": "SDPA + PadMask",
+      "fwd_max_diff": 4.440892098500626e-16,
+      "grad_max_diff": 6.661338147750939e-16
+    },
+    {
+      "name": "TransPreNorm+Sin",
+      "fwd_max_diff": 6.661338147750939e-16,
+      "grad_max_diff": 3.608224830031759e-16
+    },
+    {
+      "name": "TransPostNorm+Learn",
+      "fwd_max_diff": 6.661338147750939e-16,
+      "grad_max_diff": 5.551115123125783e-16
+    },
+    {
+      "name": "GRU + AttnPool",
+      "fwd_max_diff": 4.440892098500626e-16,
+      "grad_max_diff": 2.220446049250313e-16
+    },
+    {
+      "name": "4-Step AdamW Loss",
+      "fwd_max_diff": 8.881784197001252e-16,
+      "grad_max_diff": 8.881784197001252e-16
+    },
+    {
+      "name": "Decoder CrossAttn",
+      "fwd_max_diff": 0.0,
+      "grad_max_diff": 1e-16
+    }
+  ],
+  "max_diff_overall": 8.881784197001252e-16
+}

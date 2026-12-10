@@ -1,0 +1,48 @@
+candidate_id,task,model_family,arch_kind,representation,lookback,residual_target,n_params,best_epoch,dev_2023_metric,threshold_2023,fit_sec
+reg_matched_flatseq_24h_37ch,regression,MatchedMLP,flat_mlp,center_plus_summary_37,24,True,122497,3,1.6629122470284292,,0.0
+reg_matched_gru_24h_37ch,regression,Recurrent,gru,center_plus_summary_37,24,True,7969,7,1.649266820219272,,0.0
+reg_matched_tr_24h_37ch,regression,Transformer,transformer,center_plus_summary_37,24,True,12065,6,1.6337328241044655,,0.0
+reg_tr_24h_center11,regression,Transformer,transformer,center_11,24,True,11233,10,1.7327682785836416,,0.0
+reg_tr_24h_37ch_direct,regression,Transformer,transformer,center_plus_summary_37,24,False,12065,9,1.6311180548011308,,0.0
+reg_tr_6h_37ch,regression,Transformer,transformer,center_plus_summary_37,6,True,12065,7,1.6587724685394838,,0.0
+reg_tr_12h_37ch,regression,Transformer,transformer,center_plus_summary_37,12,True,12065,3,1.65967694524805,,0.0
+reg_tr_48h_37ch,regression,Transformer,transformer,center_plus_summary_37,48,True,12065,8,1.6105614027814397,,0.0
+reg_tr_72h_37ch,regression,Transformer,transformer,center_plus_summary_37,72,True,12065,5,1.6060898000038877,,0.0
+reg_tr_168h_37ch,regression,Transformer,transformer,center_plus_summary_37,168,True,12065,2,1.600627103631548,,0.0
+reg_tr_24h_pe_none,regression,Transformer,transformer,center_plus_summary_37,24,True,12065,2,1.7065267216532967,,0.0
+reg_tr_24h_pe_learned,regression,Transformer,transformer,center_plus_summary_37,24,True,20257,4,1.6574599349933916,,0.0
+reg_tr_24h_h1,regression,Transformer,transformer,center_plus_summary_37,24,True,12065,4,1.6234677856452435,,0.0
+reg_tr_24h_h2,regression,Transformer,transformer,center_plus_summary_37,24,True,12065,3,1.624301427995466,,0.0
+reg_tr_24h_med_h4_d2,regression,Transformer,transformer,center_plus_summary_37,24,True,73921,1,1.6527862072512993,,0.0
+reg_tr_24h_med_h8_d2,regression,Transformer,transformer,center_plus_summary_37,24,True,73921,1,1.6431866026559543,,0.0
+reg_tr_24h_postnorm_d2,regression,Transformer,transformer,center_plus_summary_37,24,True,20609,6,1.6331859420207613,,0.0
+reg_tr_24h_causal,regression,Transformer,transformer,center_plus_summary_37,24,True,12065,3,1.6291099012230128,,0.0
+reg_tr_24h_attn_pool,regression,Transformer,transformer,center_plus_summary_37,24,True,11009,7,1.6519021869817225,,0.0
+reg_tr_24h_cal41,regression,Transformer,transformer,center_plus_summary_41_cal,24,True,12193,8,1.5921069740078326,,0.0
+reg_gru_mean_24h_37ch,regression,Recurrent,gru,center_plus_summary_37,24,True,7969,3,1.847508535193414,,0.0
+reg_gru_last_mean_24h_37ch,regression,Recurrent,gru,center_plus_summary_37,24,True,9057,6,1.6441855501118443,,0.0
+reg_gru_attn_pool_24h_37ch,regression,Recurrent+Attention,gru_attention,center_plus_summary_37,24,True,8001,9,1.8071891143565426,,0.0
+reg_hybrid_tr_19f,regression,Hybrid Transformer,hybrid_transformer,center_plus_summary_37,24,True,17505,6,1.5979662064880304,,0.0
+reg_hybrid_tr_87f,regression,Hybrid Transformer,hybrid_transformer,center_plus_summary_37,24,True,21857,2,1.6168316078742568,,0.0
+reg_hybrid_tr_140f,regression,Hybrid Transformer,hybrid_transformer,center_plus_summary_37,24,True,25249,2,1.626754986036011,,0.0
+cls_matched_flatseq_24h_37ch,classification,MatchedMLP,flat_mlp,center_plus_summary_37,24,False,122497,4,0.8711343636769459,0.375,0.0
+cls_matched_gru_24h_37ch,classification,Recurrent,gru,center_plus_summary_37,24,False,7969,4,0.8757001557409079,0.45,0.0
+cls_matched_tr_24h_37ch,classification,Transformer,transformer,center_plus_summary_37,24,False,12065,3,0.8757484668405415,0.4,0.0
+cls_tr_24h_balanced,classification,Transformer,transformer,center_plus_summary_37,24,False,12065,7,0.8802135276459041,0.75,0.0
+cls_tr_24h_posw2,classification,Transformer,transformer,center_plus_summary_37,24,False,12065,5,0.875326805641096,0.55,0.0
+cls_tr_24h_center11,classification,Transformer,transformer,center_11,24,False,11233,10,0.8505350139951328,0.35,0.0
+cls_tr_6h_37ch,classification,Transformer,transformer,center_plus_summary_37,6,False,12065,7,0.8804063972144219,0.475,0.0
+cls_tr_12h_37ch,classification,Transformer,transformer,center_plus_summary_37,12,False,12065,6,0.8801539640065605,0.525,0.0
+cls_tr_48h_37ch,classification,Transformer,transformer,center_plus_summary_37,48,False,12065,5,0.8705452592147229,0.475,0.0
+cls_tr_72h_37ch,classification,Transformer,transformer,center_plus_summary_37,72,False,12065,2,0.8676114337319825,0.375,0.0
+cls_tr_168h_37ch,classification,Transformer,transformer,center_plus_summary_37,168,False,12065,3,0.8735565980340513,0.475,0.0
+cls_tr_24h_med_h4_d2,classification,Transformer,transformer,center_plus_summary_37,24,False,73921,2,0.8700708504472554,0.4,0.0
+cls_tr_24h_attn_pool,classification,Transformer,transformer,center_plus_summary_37,24,False,11009,7,0.8741202094678929,0.45,0.0
+cls_tr_24h_causal,classification,Transformer,transformer,center_plus_summary_37,24,False,12065,3,0.8769891250526505,0.375,0.0
+cls_tr_24h_cal41,classification,Transformer,transformer,center_plus_summary_41_cal,24,False,12193,3,0.8804566867306073,0.425,0.0
+cls_gru_mean_24h_37ch,classification,Recurrent,gru,center_plus_summary_37,24,False,7969,10,0.8070034955393771,0.35,0.0
+cls_gru_last_mean_24h_37ch,classification,Recurrent,gru,center_plus_summary_37,24,False,9057,3,0.8772407033206733,0.45,0.0
+cls_gru_attn_pool_24h_37ch,classification,Recurrent+Attention,gru_attention,center_plus_summary_37,24,False,8001,10,0.8099095066333089,0.325,0.0
+cls_hybrid_tr_19f,classification,Hybrid Transformer,hybrid_transformer,center_plus_summary_37,24,False,17505,3,0.8751149739357964,0.45,0.0
+cls_hybrid_tr_87f,classification,Hybrid Transformer,hybrid_transformer,center_plus_summary_37,24,False,21857,4,0.8791566653638135,0.425,0.0
+cls_hybrid_tr_140f,classification,Hybrid Transformer,hybrid_transformer,center_plus_summary_37,24,False,25249,2,0.8765313359758915,0.375,0.0

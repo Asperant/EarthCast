@@ -1,0 +1,2 @@
+scope,custom_numpy_fit_sec,custom_numpy_dev_rmse,custom_numpy_eval_subset_rmse,pytorch_float64_max_fwd_diff
+subset_n512,1.0899538609955925,2.376171673866849,2.9959266645429152,8.881784197001252e-16

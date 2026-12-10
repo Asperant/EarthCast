@@ -1,0 +1,9 @@
+{
+  "sdpa_fwd_max_diff": 4.440892098500626e-16,
+  "grad_q_max_diff": 6.106226635438361e-16,
+  "grad_k_max_diff": 6.661338147750939e-16,
+  "grad_v_max_diff": 2.498001805406602e-16,
+  "finite_diff_max_diff": 1.7679489296151818e-10,
+  "masked_key_grad_max": 0.0,
+  "passed": true
+}

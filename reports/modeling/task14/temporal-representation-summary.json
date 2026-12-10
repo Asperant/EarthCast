@@ -1,0 +1,27 @@
+{
+  "data_source": "real_era5_9x9_and_140f",
+  "dataset_fingerprint": "a637b786e80373447606714cec4f6e1a4bc60299007db643b35ededf202a2923",
+  "normalizer_period": "2015-01-01T00:00:00+00:00..2022-12-31T23:00:00+00:00",
+  "normalizer_config_fingerprint": "3fb6490a61188d7a7fcadc94a046e21ca676df760a9e3855ba21473c55014d05",
+  "train_origins": 69936,
+  "dev_origins": 8736,
+  "eval_origins": 8760,
+  "holdout_2025_accessed": false,
+  "representations": [
+    {
+      "representation": "center_11",
+      "shape": "(87672, 11)",
+      "channels": 11
+    },
+    {
+      "representation": "center_plus_summary_37",
+      "shape": "(87672, 37)",
+      "channels": 37
+    },
+    {
+      "representation": "center_plus_summary_41_cal",
+      "shape": "(87672, 41)",
+      "channels": 41
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "pytorch_fwd_max_diff": 2.7755575615628914e-17,
+  "pytorch_grad_max_diff": 6.938893903907228e-18,
+  "finite_diff_max_diff": 4.4375503271965044e-11,
+  "shift_pos_1000_max_diff": 1.637578961322106e-14,
+  "shift_neg_1000_max_diff": 1.637578961322106e-14,
+  "masked_excluded_prob_max": 0.0,
+  "log_softmax_fwd_max_diff": 0.0,
+  "passed": true
+}
