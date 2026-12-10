@@ -1,0 +1,20 @@
+{
+  "data_source": "real_era5_9x9_and_140f",
+  "dataset_fingerprint": "a637b786e80373447606714cec4f6e1a4bc60299007db643b35ededf202a2923",
+  "hourly_timeline_length": 87672,
+  "train_hour_count": 70128,
+  "train_origins": 69936,
+  "dev_origins": 8736,
+  "eval_origins": 8760,
+  "supported_lookbacks": [
+    1,
+    6,
+    12,
+    24,
+    48,
+    72,
+    168
+  ],
+  "lazy_storage_mb": 30.09979248046875,
+  "materialized_168h_center_plus_summary_gb_avoided": 1.6194663047790527
+}

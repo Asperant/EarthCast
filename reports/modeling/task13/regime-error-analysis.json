@@ -1,0 +1,40 @@
+{
+  "regimes": [
+    {
+      "regime": "Temperate Clear / Fair",
+      "count": 2581,
+      "pos_count": 250,
+      "rec_rmse": 1.7181163804864217,
+      "hyb_rmse": 1.769744125264435,
+      "rec_ap": 0.609269325804231,
+      "hyb_ap": 0.6216340187581565
+    },
+    {
+      "regime": "Cool Crisp Dry",
+      "count": 1992,
+      "pos_count": 411,
+      "rec_rmse": 1.5430258573434967,
+      "hyb_rmse": 1.7064407914150554,
+      "rec_ap": 0.7811127890745413,
+      "hyb_ap": 0.7849559797265423
+    },
+    {
+      "regime": "Hot Dry Clear Summer",
+      "count": 3053,
+      "pos_count": 204,
+      "rec_rmse": 1.6634728098485871,
+      "hyb_rmse": 1.835172155240501,
+      "rec_ap": 0.4231694765049417,
+      "hyb_ap": 0.4144578490101595
+    },
+    {
+      "regime": "Cool-Humid Cyclonic / Rainy",
+      "count": 1134,
+      "pos_count": 876,
+      "rec_rmse": 1.8955910001319882,
+      "hyb_rmse": 1.987319808875757,
+      "rec_ap": 0.9824096547657792,
+      "hyb_ap": 0.9784418617558476
+    }
+  ]
+}

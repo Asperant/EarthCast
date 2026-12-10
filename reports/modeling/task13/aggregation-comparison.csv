@@ -1,0 +1,7 @@
+task,aggregation,eval_rmse,eval_ap
+regression,Last,1.848904076870928,
+regression,Mean,2.003694774568244,
+regression,Last+Mean,1.8375144307888787,
+classification,Last,,0.831062505272576
+classification,Mean,,0.7968732062597883
+classification,Last+Mean,,0.8336828831109018

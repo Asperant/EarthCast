@@ -1,0 +1,5 @@
+{
+  "custom_lstm_reload_max_diff": 0.0,
+  "torch_selected_reg_reload_max_diff": 0.0,
+  "serialization_passed": true
+}

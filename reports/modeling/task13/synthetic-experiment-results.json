@@ -1,0 +1,95 @@
+{
+  "order_classification": [
+    {
+      "model": "Unordered Mean MLP",
+      "eval_accuracy": 0.5
+    },
+    {
+      "model": "Vanilla RNN",
+      "eval_accuracy": 1.0
+    },
+    {
+      "model": "LSTM",
+      "eval_accuracy": 1.0
+    },
+    {
+      "model": "GRU",
+      "eval_accuracy": 1.0
+    }
+  ],
+  "delayed_retrieval": [
+    {
+      "delay": 4,
+      "mlp_rmse": 0.08355701060885583,
+      "rnn_rmse": 0.15681758461604817,
+      "lstm_rmse": 0.37052098679378664,
+      "gru_rmse": 0.3668613254679729
+    },
+    {
+      "delay": 12,
+      "mlp_rmse": 0.15915942268991232,
+      "rnn_rmse": 0.34564742527842457,
+      "lstm_rmse": 0.3907259500170587,
+      "gru_rmse": 0.39079526858647234
+    },
+    {
+      "delay": 24,
+      "mlp_rmse": 0.24888356969359893,
+      "rnn_rmse": 0.34841928805611894,
+      "lstm_rmse": 0.3603512747976208,
+      "gru_rmse": 0.3619280569129739
+    }
+  ],
+  "nonlinear_ar": [
+    {
+      "model": "Last-Value Persistence",
+      "eval_rmse": 0.2468127216851844
+    },
+    {
+      "model": "Linear AR",
+      "eval_rmse": 0.21408791041181688
+    },
+    {
+      "model": "Flattened MLP",
+      "eval_rmse": 0.20971948554784997
+    },
+    {
+      "model": "Vanilla RNN",
+      "eval_rmse": 0.20652618560122035
+    },
+    {
+      "model": "LSTM",
+      "eval_rmse": 0.19666756185190512
+    },
+    {
+      "model": "GRU",
+      "eval_rmse": 0.202916274587804
+    }
+  ],
+  "periodic_wave": [
+    {
+      "model": "Last-Value Persistence",
+      "eval_rmse": 2.152025713391266
+    },
+    {
+      "model": "Linear AR",
+      "eval_rmse": 0.48637943020741586
+    },
+    {
+      "model": "Flattened MLP",
+      "eval_rmse": 0.7179686479687654
+    },
+    {
+      "model": "Vanilla RNN",
+      "eval_rmse": 0.7305086968642223
+    },
+    {
+      "model": "LSTM",
+      "eval_rmse": 0.5254826239739501
+    },
+    {
+      "model": "GRU",
+      "eval_rmse": 0.5072267640114793
+    }
+  ]
+}

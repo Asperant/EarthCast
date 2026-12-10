@@ -1,0 +1,23 @@
+{
+  "task": "Task 13: RNN, LSTM, GRU and Temporal Weather Forecasting",
+  "quick": false,
+  "synthetic_only": false,
+  "dev_only": false,
+  "eval_only": false,
+  "seed": 42,
+  "torch_threads": 6,
+  "python_version": "3.10.12",
+  "numpy_version": "2.2.6",
+  "torch_version": "2.14.1+cpu",
+  "sklearn_version": "1.7.2",
+  "git": {
+    "commit": "94c6d11251ccff69c40d21cface810e875ceae0c",
+    "source_tree_clean": true,
+    "dirty_working_tree": false,
+    "uncommitted_source_paths": [],
+    "generated_report_paths": [],
+    "other_dirty_paths": [],
+    "source_code_sha256": "dc27f80e3da1a6769c04957d6c8cacbaa09f91981b67c53289f42c339602fd7f",
+    "config_sha256": "21c938970a3923fefc039e6fe6839088607aa1f66ff98f86a9e7c7e8f88a2379"
+  }
+}

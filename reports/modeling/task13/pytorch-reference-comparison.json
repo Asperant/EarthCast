@@ -1,0 +1,62 @@
+{
+  "checks": [
+    {
+      "name": "RNN_1L_last",
+      "fwd_max_diff": 1.1102230246251565e-15,
+      "grad_x_max_diff": 1.915134717478395e-15,
+      "grad_max_diff": 3.1086244689504383e-15,
+      "passed": true
+    },
+    {
+      "name": "RNN_2L_mean",
+      "fwd_max_diff": 1.3322676295501878e-15,
+      "grad_x_max_diff": 1.7763568394002505e-15,
+      "grad_max_diff": 3.552713678800501e-15,
+      "passed": true
+    },
+    {
+      "name": "LSTM_1L_last",
+      "fwd_max_diff": 4.440892098500626e-16,
+      "grad_x_max_diff": 1.8318679906315083e-15,
+      "grad_max_diff": 2.6645352591003757e-15,
+      "passed": true
+    },
+    {
+      "name": "LSTM_2L_last_mean",
+      "fwd_max_diff": 4.440892098500626e-16,
+      "grad_x_max_diff": 2.220446049250313e-15,
+      "grad_max_diff": 2.220446049250313e-15,
+      "passed": true
+    },
+    {
+      "name": "GRU_1L_last",
+      "fwd_max_diff": 1.3322676295501878e-15,
+      "grad_x_max_diff": 1.5987211554602254e-14,
+      "grad_max_diff": 1.5987211554602254e-14,
+      "passed": true
+    },
+    {
+      "name": "GRU_2L_last_mean",
+      "fwd_max_diff": 8.881784197001252e-16,
+      "grad_x_max_diff": 3.552713678800501e-15,
+      "grad_max_diff": 3.552713678800501e-15,
+      "passed": true
+    },
+    {
+      "name": "HybridGRU_MLP",
+      "fwd_max_diff": 5.551115123125783e-16,
+      "grad_x_max_diff": 1.6653345369377348e-16,
+      "grad_max_diff": 1.6653345369377348e-16,
+      "passed": true
+    }
+  ],
+  "five_step_loss_diffs": [
+    2.220446049250313e-16,
+    1.1102230246251565e-16,
+    1.1102230246251565e-16,
+    0.0,
+    8.881784197001252e-16
+  ],
+  "final_eval_max_abs_diff": 1.1102230246251565e-16,
+  "all_passed": true
+}

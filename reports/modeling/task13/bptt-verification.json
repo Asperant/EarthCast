@@ -1,0 +1,9 @@
+{
+  "manual_fwd_max_diff": 0.0,
+  "manual_grad_x_max_diff": 0.0,
+  "manual_grad_h0_max_diff": 0.0,
+  "manual_grad_w_ih_max_diff": 0.0,
+  "manual_grad_w_hh_max_diff": 0.0,
+  "finite_diff_w_hh_max_diff": 5.348025633455933e-10,
+  "all_passed": true
+}
