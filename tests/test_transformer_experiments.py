@@ -40,15 +40,30 @@ def test_synthetic_transformer_end_to_end_dev_eval_only_isolation_and_regen(tmp_
     def _forbid(*args: Any, **kwargs: Any) -> Any:
         raise AssertionError("Training, optimization, or fitting is strictly forbidden during eval_only!")
 
+    from earthcast.models.kmeans import KMeans
+    from earthcast.models.pca import NumPyPCA
+    from earthcast.preprocessing import Standardizer
+    from earthcast.regional import temporal as rt_mod
+    from earthcast.regional.normalization import RegionalChannelNormalizer
+
     monkeypatch.setattr(MLPRegressor, "fit", _forbid)
     monkeypatch.setattr(MLPClassifier, "fit", _forbid)
     monkeypatch.setattr(Ridge, "fit", _forbid)
     monkeypatch.setattr(LGBMRegressor, "fit", _forbid)
     monkeypatch.setattr(LGBMClassifier, "fit", _forbid)
     monkeypatch.setattr(torch.optim.AdamW, "step", _forbid)
+    monkeypatch.setattr(Standardizer, "fit", _forbid)
+    monkeypatch.setattr(NumPyPCA, "fit", _forbid)
+    monkeypatch.setattr(KMeans, "fit", _forbid)
+    monkeypatch.setattr(RegionalChannelNormalizer, "fit_from_array", _forbid)
+    monkeypatch.setattr(rt_mod.SequenceFeatureScaler, "fit_hourly", _forbid)
+    monkeypatch.setattr(rt_mod.TrainHourlySpatialPCA, "fit_transform_hourly", _forbid)
+    monkeypatch.setattr(rt_mod, "build_regional_temporal_representations", _forbid)
     monkeypatch.setattr(te, "_train_or_resume_torch_candidate", _forbid)
     monkeypatch.setattr(te, "_run_phase_a_verification", _forbid)
     monkeypatch.setattr(te, "_fit_2023_platt_and_isotonic", _forbid)
+    monkeypatch.setattr(te, "_fit_2023_operating_points", _forbid)
+    monkeypatch.setattr(te, "_select_best_threshold_dev", _forbid)
 
     e_res = run_transformer_experiments(reports_dir=rep_dir, artifacts_dir=art_dir, eval_only=True, quick=True, synthetic_only=True, seed=42)
     assert e_res["mode"] == "eval_only"
@@ -68,9 +83,11 @@ def test_synthetic_transformer_end_to_end_dev_eval_only_isolation_and_regen(tmp_
     ):
         assert (rep_dir / rp).exists(), f"Missing report {rp}"
 
-    # Incompatible CLI argument must fail closed in eval_only
+    # Incompatible CLI argument (quick or seed) must fail closed in eval_only
     with pytest.raises(ValueError, match="Incompatible CLI args"):
         run_transformer_experiments(reports_dir=rep_dir, artifacts_dir=art_dir, eval_only=True, quick=False, synthetic_only=True, seed=42)
+    with pytest.raises(ValueError, match="Incompatible CLI args"):
+        run_transformer_experiments(reports_dir=rep_dir, artifacts_dir=art_dir, eval_only=True, quick=True, synthetic_only=True, seed=99)
 
     # 4. Report-driven figure regeneration
     for p in (rep_dir / "figures").glob("*.png"):
@@ -129,9 +146,52 @@ def test_frozen_selection_invariant_to_eval_labels_and_rejects_corruption(tmp_pa
     m_a_tamper = json.loads(orig_man)
     m_a_tamper["candidates"][sel_cid]["ckpt_rel"] = "../../outside_escape"
     man_file.write_text(json.dumps(m_a_tamper), encoding="utf-8")
+    with pytest.raises(ValueError, match="Frozen manifest corruption"):
+        run_transformer_experiments(reports_dir=rep_a, artifacts_dir=art_a, eval_only=True, quick=True, synthetic_only=True, seed=7)
+    # Path escape rejection still fires fail-closed if manifest files were re-signed externally
+    from earthcast.benchmark_registry import _sha256_file as _reg_sha256
+    man_sha_file = rep_a / "frozen-selection-manifest.sha256"
+    orig_man_sha = man_sha_file.read_text(encoding="utf-8")
+    dev_prov_file = rep_a / "development-provenance.json"
+    orig_dev_prov = dev_prov_file.read_text(encoding="utf-8")
+    tamper_sha = _reg_sha256(man_file)
+    man_sha_file.write_text(tamper_sha + "\n", encoding="utf-8")
+    dp_j = json.loads(orig_dev_prov)
+    dp_j["manifest_sha256"] = tamper_sha
+    dev_prov_file.write_text(json.dumps(dp_j), encoding="utf-8")
     with pytest.raises(PermissionError, match="escapes permitted artifact directory"):
         run_transformer_experiments(reports_dir=rep_a, artifacts_dir=art_a, eval_only=True, quick=True, synthetic_only=True, seed=7)
     man_file.write_text(orig_man, encoding="utf-8")
+    man_sha_file.write_text(orig_man_sha, encoding="utf-8")
+    dev_prov_file.write_text(orig_dev_prov, encoding="utf-8")
+
+    # Preprocessing state corruption, calibrator corruption, ref metadata corruption rejected
+    for rel_target, pat in (
+        ("preprocessing_state.json", "Preprocessing state corruption"),
+        ("calibrator_bundle.json", "Calibrator bundle corruption"),
+        ("refs/t140_reg_mlp.meta.json", "t140_reg_mlp metadata checksum mismatch"),
+        ("refs/custom_np_tr_subset.meta.json", "custom_np_tr_subset metadata checksum mismatch"),
+    ):
+        tf = art_a / rel_target
+        orig_t = tf.read_text(encoding="utf-8")
+        tf.write_text(orig_t + " ", encoding="utf-8")
+        with pytest.raises(ValueError, match=pat):
+            run_transformer_experiments(reports_dir=rep_a, artifacts_dir=art_a, eval_only=True, quick=True, synthetic_only=True, seed=7)
+        tf.write_text(orig_t, encoding="utf-8")
+
+    # Infeasible low-FPR constraint must report infeasibility rather than falling back silently
+    infeas = te._fit_2023_operating_points(
+        y_dev=np.array([0, 0, 1, 1], dtype=np.int64),
+        dev_prob=np.array([0.99, 0.99, 0.1, 0.1], dtype=np.float64),
+        dev_dates=np.array(["2023-06-01T00:00:00Z", "2023-06-02T00:00:00Z", "2023-06-03T00:00:00Z", "2023-06-04T00:00:00Z"], dtype="datetime64[ns]").astype("O")
+        if False else __import__("pandas").DatetimeIndex(["2023-06-01T00:00:00Z", "2023-06-02T00:00:00Z", "2023-06-03T00:00:00Z", "2023-06-04T00:00:00Z"]),
+        global_thr_2023=0.5,
+        cal_platt_thr_2023=0.5,
+        cal_isotonic_thr_2023=0.5,
+    )
+    assert infeas["dev_low_fpr_2pct"]["feasible"] is False
+    assert infeas["dev_low_fpr_2pct"]["threshold"] is None
+    assert "no_candidate_below" in str(infeas["dev_low_fpr_2pct"]["infeasible_reason"])
 
 
 def test_completed_run_index_strict_resume_and_runtime_provenance(tmp_path: Path) -> None:

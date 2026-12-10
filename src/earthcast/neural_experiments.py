@@ -174,8 +174,12 @@ def _load_guarded_datasets(
     synthetic_only: bool,
     seed: int,
     require_canonical_paths: bool,
+    eval_only: bool = False,
+    preprocessing_state: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Load strictly guarded 2015–2022 train, 2023 dev, and 2024 eval splits without ever opening 2025."""
+    if eval_only and preprocessing_state is None:
+        raise ValueError("eval_only=True requires a pre-fitted preprocessing_state dictionary (no fitting permitted).")
     if synthetic_only:
         rng = np.random.default_rng(seed)
         n_tr = 360 if quick else 900
@@ -208,21 +212,39 @@ def _load_guarded_datasets(
         y_cls_dev = (1.0 / (1.0 + np.exp(-log_dev)) > rng.uniform(size=n_dev)).astype(np.int64)
         y_cls_ev = (1.0 / (1.0 + np.exp(-log_ev)) > rng.uniform(size=n_ev)).astype(np.int64)
 
-        sc140 = Standardizer().fit(X_tr, feature_names=cols)
+        cols_19 = cols[:19]
+        cols_87 = cols[:87]
+        if eval_only:
+            assert preprocessing_state is not None
+            sc140 = Standardizer.from_state(preprocessing_state["sc140"])
+            sc19 = Standardizer.from_state(preprocessing_state["sc19"])
+            sc87 = Standardizer.from_state(preprocessing_state["sc87"])
+            pca75 = NumPyPCA.from_state(preprocessing_state["pca75"])
+            km = KMeans.from_state(preprocessing_state["kmeans"])
+            clim_mean = float(preprocessing_state["clim_fallback"])
+        else:
+            sc140 = Standardizer().fit(X_tr, feature_names=cols)
+            sc19 = Standardizer().fit(X_tr[:, :19], feature_names=cols_19)
+            sc87 = Standardizer().fit(X_tr[:, :87], feature_names=cols_87)
+            pca75 = NumPyPCA(n_components=75).fit(sc140.transform(X_tr))
+            km = KMeans(n_clusters=4, init="k-means++", n_init=3, max_iter=50, random_state=seed).fit(sc140.transform(X_tr)[:, :124])
+            clim_mean = float(np.mean(y_reg_tr))
         X140_tr = sc140.transform(X_tr)
         X140_dev = sc140.transform(X_dev)
         X140_ev = sc140.transform(X_ev)
-
-        cols_19 = cols[:19]
-        cols_87 = cols[:87]
-        sc19 = Standardizer().fit(X_tr[:, :19], feature_names=cols_19)
-        sc87 = Standardizer().fit(X_tr[:, :87], feature_names=cols_87)
-        pca75 = NumPyPCA(n_components=75).fit(X140_tr)
-
-        km = KMeans(n_clusters=4, init="k-means++", n_init=3, max_iter=50, random_state=seed).fit(X140_tr[:, :124])
         reg_lbl_ev = km.predict(X140_ev[:, :124])
         dev_orig = pd.date_range("2023-01-01", periods=n_dev, freq="1h", tz="UTC")
         ev_orig = pd.date_range("2024-06-01", periods=n_ev, freq="1h", tz="UTC")
+        prep_state = {
+            "mode": "synthetic",
+            "sc140": sc140.to_state(),
+            "sc19": sc19.to_state(),
+            "sc87": sc87.to_state(),
+            "pca75": pca75.to_state(),
+            "kmeans": km.to_state(),
+            "clim_fallback": clim_mean,
+            "regime_names": {str(i): f"Synthetic Regime R{i}" for i in range(4)},
+        }
 
         return {
             "data_source": "synthetic_140f",
@@ -232,6 +254,7 @@ def _load_guarded_datasets(
             "reps_dev": {"B_19": sc19.transform(X_dev[:, :19]), "C_87": sc87.transform(X_dev[:, :87]), "D_140": X140_dev, "F_pca75": pca75.transform(X140_dev)},
             "reps_eval": {"B_19": sc19.transform(X_ev[:, :19]), "C_87": sc87.transform(X_ev[:, :87]), "D_140": X140_ev, "F_pca75": pca75.transform(X140_ev)},
             "standardizer_140_state": sc140.to_state(),
+            "preprocessing_state": prep_state,
             "y_reg_tr": y_reg_tr,
             "y_reg_dev": y_reg_dev,
             "y_reg_eval": y_reg_ev,
@@ -247,8 +270,8 @@ def _load_guarded_datasets(
             "regime_eval_labels": reg_lbl_ev,
             "regime_names": {i: f"Synthetic Regime R{i}" for i in range(4)},
             "y_pers_eval": X_ev[:, 0] * 5.0 + 18.0,
-            "y_clim_dev": np.full(n_dev, float(np.mean(y_reg_tr))),
-            "y_clim_eval": np.full(n_ev, float(np.mean(y_reg_tr))),
+            "y_clim_dev": np.full(n_dev, clim_mean),
+            "y_clim_eval": np.full(n_ev, clim_mean),
             "holdout_2025_accessed": False,
         }
 
@@ -334,69 +357,100 @@ def _load_guarded_datasets(
         eval_df = reg_eval_2024
         cls_eval_use = cls_eval_2024
 
-    sc140 = Standardizer().fit(train_df[d_cols].to_numpy(dtype=np.float64), feature_names=d_cols)
-    sc87 = Standardizer().fit(train_df[c87_cols].to_numpy(dtype=np.float64), feature_names=c87_cols)
-    sc19 = Standardizer().fit(train_df[b19_cols].to_numpy(dtype=np.float64), feature_names=b19_cols)
-
-    X140_tr = sc140.transform(train_df[d_cols].to_numpy(dtype=np.float64))
-    X140_dev = sc140.transform(dev_df[d_cols].to_numpy(dtype=np.float64))
-    X140_ev = sc140.transform(eval_df[d_cols].to_numpy(dtype=np.float64))
-
-    pca75 = NumPyPCA(n_components=75).fit(X140_tr)
-
-    # Task 06 K=4 weather regimes (strictly train-fitted)
-    sc_u4 = Standardizer().fit(train_df[u4_cols].to_numpy(dtype=np.float64), feature_names=u4_cols)
-    X_u4_tr = sc_u4.transform(train_df[u4_cols].to_numpy(dtype=np.float64))
-    X_u4_ev = sc_u4.transform(eval_df[u4_cols].to_numpy(dtype=np.float64))
-    if TASK06_KMEANS_ARTIFACT.exists() and not quick:
-        km = KMeans.load(TASK06_KMEANS_ARTIFACT)
-        if list(km.feature_names_in_ or ()) != u4_cols:
-            raise ValueError("Task 06 KMeans artifact feature ordering mismatch.")
+    if eval_only:
+        assert preprocessing_state is not None
+        sc140 = Standardizer.from_state(preprocessing_state["sc140"])
+        sc87 = Standardizer.from_state(preprocessing_state["sc87"])
+        sc19 = Standardizer.from_state(preprocessing_state["sc19"])
+        pca75 = NumPyPCA.from_state(preprocessing_state["pca75"])
+        sc_u4 = Standardizer.from_state(preprocessing_state["sc_u4"])
+        km = KMeans.from_state(preprocessing_state["kmeans"])
+        X140_tr = sc140.transform(train_df[d_cols].to_numpy(dtype=np.float64))
+        X140_dev = sc140.transform(dev_df[d_cols].to_numpy(dtype=np.float64))
+        X140_ev = sc140.transform(eval_df[d_cols].to_numpy(dtype=np.float64))
+        X_u4_ev = sc_u4.transform(eval_df[u4_cols].to_numpy(dtype=np.float64))
+        reg_ev_lbl = km.predict(X_u4_ev)
+        regime_names = {int(k): str(v) for k, v in preprocessing_state["regime_names"].items()}
+        clim_map = {tuple(int(p) for p in k.split("_")): float(v) for k, v in preprocessing_state["clim_map"].items()}
+        clim_fallback = float(preprocessing_state["clim_fallback"])
     else:
-        km = KMeans(n_clusters=4, init="k-means++", n_init=5 if quick else 10, max_iter=300, random_state=seed).fit(
-            X_u4_tr, feature_names=u4_cols
-        )
+        sc140 = Standardizer().fit(train_df[d_cols].to_numpy(dtype=np.float64), feature_names=d_cols)
+        sc87 = Standardizer().fit(train_df[c87_cols].to_numpy(dtype=np.float64), feature_names=c87_cols)
+        sc19 = Standardizer().fit(train_df[b19_cols].to_numpy(dtype=np.float64), feature_names=b19_cols)
 
-    reg_tr_lbl = km.predict(X_u4_tr)
-    reg_ev_lbl = km.predict(X_u4_ev)
-    gt, grh = float(train_df["temperature_2m"].mean()), float(train_df["relative_humidity_2m"].mean())
-    gcc, gpr = float(train_df["cloud_cover"].mean()), float(train_df["precipitation"].mean())
-    regime_names: dict[int, str] = {}
-    seen_rn: dict[str, int] = {}
-    for rid in range(km.n_clusters):
-        sub_r = train_df.loc[reg_tr_lbl == rid]
-        desc = _describe_regime(
-            {
-                "temp_mean_c": float(sub_r["temperature_2m"].mean()),
-                "rh_mean_pct": float(sub_r["relative_humidity_2m"].mean()),
-                "cloud_cover_mean_pct": float(sub_r["cloud_cover"].mean()),
-                "precip_mean_mm_h": float(sub_r["precipitation"].mean()),
-                "wind_speed_mean_kmh": float(sub_r["wind_speed_10m"].mean()),
-                "shortwave_mean_wm2": float(sub_r["shortwave_radiation"].mean()),
-            },
-            gt,
-            grh,
-            gcc,
-            gpr,
-        )
-        seen_rn[desc] = seen_rn.get(desc, 0) + 1
-        regime_names[rid] = desc if seen_rn[desc] == 1 else f"{desc} #{seen_rn[desc]}"
+        X140_tr = sc140.transform(train_df[d_cols].to_numpy(dtype=np.float64))
+        X140_dev = sc140.transform(dev_df[d_cols].to_numpy(dtype=np.float64))
+        X140_ev = sc140.transform(eval_df[d_cols].to_numpy(dtype=np.float64))
+
+        pca75 = NumPyPCA(n_components=75).fit(X140_tr)
+
+        # Task 06 K=4 weather regimes (strictly train-fitted)
+        sc_u4 = Standardizer().fit(train_df[u4_cols].to_numpy(dtype=np.float64), feature_names=u4_cols)
+        X_u4_tr = sc_u4.transform(train_df[u4_cols].to_numpy(dtype=np.float64))
+        X_u4_ev = sc_u4.transform(eval_df[u4_cols].to_numpy(dtype=np.float64))
+        if TASK06_KMEANS_ARTIFACT.exists() and not quick:
+            km = KMeans.load(TASK06_KMEANS_ARTIFACT)
+            if list(km.feature_names_in_ or ()) != u4_cols:
+                raise ValueError("Task 06 KMeans artifact feature ordering mismatch.")
+        else:
+            km = KMeans(n_clusters=4, init="k-means++", n_init=5 if quick else 10, max_iter=300, random_state=seed).fit(
+                X_u4_tr, feature_names=u4_cols
+            )
+
+        reg_tr_lbl = km.predict(X_u4_tr)
+        reg_ev_lbl = km.predict(X_u4_ev)
+        gt, grh = float(train_df["temperature_2m"].mean()), float(train_df["relative_humidity_2m"].mean())
+        gcc, gpr = float(train_df["cloud_cover"].mean()), float(train_df["precipitation"].mean())
+        regime_names = {}
+        seen_rn: dict[str, int] = {}
+        for rid in range(km.n_clusters):
+            sub_r = train_df.loc[reg_tr_lbl == rid]
+            desc = _describe_regime(
+                {
+                    "temp_mean_c": float(sub_r["temperature_2m"].mean()),
+                    "rh_mean_pct": float(sub_r["relative_humidity_2m"].mean()),
+                    "cloud_cover_mean_pct": float(sub_r["cloud_cover"].mean()),
+                    "precip_mean_mm_h": float(sub_r["precipitation"].mean()),
+                    "wind_speed_mean_kmh": float(sub_r["wind_speed_10m"].mean()),
+                    "shortwave_mean_wm2": float(sub_r["shortwave_radiation"].mean()),
+                },
+                gt,
+                grh,
+                gcc,
+                gpr,
+            )
+            seen_rn[desc] = seen_rn.get(desc, 0) + 1
+            regime_names[rid] = desc if seen_rn[desc] == 1 else f"{desc} #{seen_rn[desc]}"
+        tr_orig = pd.DatetimeIndex(pd.to_datetime(train_df["forecast_origin"], utc=True))
+        y_reg_tr_vals = train_df["target_temperature_24h"].to_numpy(dtype=np.float64)
+        clim_df = pd.DataFrame({"m": tr_orig.month, "h": tr_orig.hour, "y": y_reg_tr_vals}).groupby(["m", "h"])["y"].mean()
+        clim_map = {(int(idx[0]), int(idx[1])): float(val) for idx, val in clim_df.items()}
+        clim_fallback = float(np.mean(y_reg_tr_vals))
 
     dev_orig = pd.DatetimeIndex(pd.to_datetime(dev_df["forecast_origin"], utc=True))
     ev_orig = pd.DatetimeIndex(pd.to_datetime(eval_df["forecast_origin"], utc=True))
     y_reg_tr = train_df["target_temperature_24h"].to_numpy(dtype=np.float64)
 
-    # Historical climatology baseline per (month, hour) on 2015-2022 training
-    tr_orig = pd.DatetimeIndex(pd.to_datetime(train_df["forecast_origin"], utc=True))
-    clim_df = pd.DataFrame({"m": tr_orig.month, "h": tr_orig.hour, "y": y_reg_tr}).groupby(["m", "h"])["y"].mean()
     y_clim_dev = np.array(
-        [float(clim_df.get((m, h), np.mean(y_reg_tr))) for m, h in zip(dev_orig.month, dev_orig.hour)],
+        [float(clim_map.get((int(m), int(h)), clim_fallback)) for m, h in zip(dev_orig.month, dev_orig.hour)],
         dtype=np.float64,
     )
     y_clim_ev = np.array(
-        [float(clim_df.get((m, h), np.mean(y_reg_tr))) for m, h in zip(ev_orig.month, ev_orig.hour)],
+        [float(clim_map.get((int(m), int(h)), clim_fallback)) for m, h in zip(ev_orig.month, ev_orig.hour)],
         dtype=np.float64,
     )
+    prep_state = {
+        "mode": "real",
+        "sc140": sc140.to_state(),
+        "sc87": sc87.to_state(),
+        "sc19": sc19.to_state(),
+        "pca75": pca75.to_state(),
+        "sc_u4": sc_u4.to_state(),
+        "kmeans": km.to_state(),
+        "regime_names": {str(k): v for k, v in regime_names.items()},
+        "clim_map": {f"{m}_{h}": v for (m, h), v in clim_map.items()},
+        "clim_fallback": clim_fallback,
+    }
 
     return {
         "data_source": "real_antalya_guarded",
@@ -431,6 +485,7 @@ def _load_guarded_datasets(
             "F_pca75": pca75.transform(X140_ev),
         },
         "standardizer_140_state": sc140.to_state(),
+        "preprocessing_state": prep_state,
         "y_reg_tr": y_reg_tr,
         "y_reg_dev": dev_df["target_temperature_24h"].to_numpy(dtype=np.float64),
         "y_reg_eval": eval_df["target_temperature_24h"].to_numpy(dtype=np.float64),

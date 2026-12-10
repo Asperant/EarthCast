@@ -266,8 +266,35 @@ class TrainHourlySpatialPCA:
         self.out_mean_ = np.mean(tr_proj, axis=0)
         out_std = np.std(tr_proj, axis=0, ddof=0)
         self.out_std_ = np.where(out_std > 1e-8, out_std, 1.0)
+        return self.transform_hourly(arr)
+
+    def transform_hourly(self, std_weather_3x3: np.ndarray) -> np.ndarray:
+        if self.mean_ is None or self.components_ is None or self.out_mean_ is None or self.out_std_ is None:
+            raise RuntimeError("TrainHourlySpatialPCA must be fitted or restored before transform_hourly.")
+        arr = np.asarray(std_weather_3x3, dtype=np.float64)
+        flat = arr.reshape(arr.shape[0], -1)
         full_proj = (flat - self.mean_) @ self.components_
         return ((full_proj - self.out_mean_) / self.out_std_).astype(np.float32)
+
+    def to_state(self) -> dict[str, Any]:
+        if self.mean_ is None or self.components_ is None or self.out_mean_ is None or self.out_std_ is None:
+            raise RuntimeError("TrainHourlySpatialPCA must be fitted before serialization.")
+        return {
+            "n_components": int(self.n_components),
+            "mean": [float(v) for v in self.mean_.reshape(-1)],
+            "components": [[float(x) for x in row] for row in self.components_],
+            "out_mean": [float(v) for v in self.out_mean_.reshape(-1)],
+            "out_std": [float(v) for v in self.out_std_.reshape(-1)],
+        }
+
+    @classmethod
+    def from_state(cls, state: dict[str, Any]) -> TrainHourlySpatialPCA:
+        obj = cls(n_components=int(state["n_components"]))
+        obj.mean_ = np.asarray(state["mean"], dtype=np.float64)
+        obj.components_ = np.asarray(state["components"], dtype=np.float64)
+        obj.out_mean_ = np.asarray(state["out_mean"], dtype=np.float64)
+        obj.out_std_ = np.asarray(state["out_std"], dtype=np.float64)
+        return obj
 
     def state_fingerprint(self) -> str:
         """Deterministic SHA-256 fingerprint of fitted PCA mean, eigenvectors, and output scales."""
@@ -480,6 +507,59 @@ def build_regional_temporal_representations(
         "spatial_pca_16": spatial_pca_16,
         "spatial_pca_names": list(pca_proj.feature_names),
         "summary_scaler_state": summary_scaler.to_dict(),
+        "pca_proj_state": pca_proj.to_state(),
+    }
+
+
+def transform_regional_temporal_representations_frozen(
+    raw_weather: np.ndarray,
+    timestamps: pd.DatetimeIndex,
+    channel_normalizer: RegionalChannelNormalizer,
+    summary_scaler: SequenceFeatureScaler,
+    pca_proj: TrainHourlySpatialPCA,
+    *,
+    dataset_fingerprint: str,
+    channel_names: Sequence[str] = CANONICAL_DYNAMIC_CHANNELS,
+) -> dict[str, Any]:
+    """Deterministic zero-fit transform using pre-fitted normalizer, summary scaler, and PCA."""
+    ts_idx = validate_hourly_continuity_and_holdout(timestamps)
+    if len(ts_idx) != len(raw_weather):
+        raise ValueError("Timestamp length must match regional hourly observation count.")
+    train_cut = pd.Timestamp("2023-01-01T00:00:00Z")
+    train_hour_mask = np.asarray(ts_idx < train_cut, dtype=bool)
+    _, _, h, w = raw_weather.shape
+    cy, cx = h // 2, w // 2
+    std_full = channel_normalizer.transform(raw_weather).astype(np.float32)
+    center_11 = np.ascontiguousarray(std_full[:, :, cy, cx], dtype=np.float32)
+    raw_summary_26 = compute_hourly_regional_summary(raw_weather, channel_names=channel_names)
+    summary_26 = summary_scaler.transform(raw_summary_26, dtype=np.float32)
+    center_plus_summary_37 = np.ascontiguousarray(np.concatenate([center_11, summary_26], axis=1), dtype=np.float32)
+    c_sl_y = slice(max(0, cy - 1), min(h, cy + 2))
+    c_sl_x = slice(max(0, cx - 1), min(w, cx + 2))
+    spatial_pca_16 = pca_proj.transform_hourly(std_full[:, :, c_sl_y, c_sl_x])
+    chan_norm_fp = _sha256_bytes(json.dumps(channel_normalizer.to_dict(), sort_keys=True, allow_nan=False).encode("utf-8"))
+    summary_def_fp = _sha256_bytes(
+        json.dumps({"features": list(REGIONAL_SUMMARY_FEATURES), "wet_threshold_mm": 0.1}, sort_keys=True, allow_nan=False).encode("utf-8")
+    )
+    return {
+        "timestamps": ts_idx,
+        "timestamps_sha256": _timestamps_sha256(ts_idx),
+        "dataset_fingerprint": str(dataset_fingerprint),
+        "channel_normalizer_fingerprint": chan_norm_fp,
+        "summary_definition_fingerprint": summary_def_fp,
+        "pca_state_fingerprint": pca_proj.state_fingerprint(),
+        "train_hour_count": int(np.sum(train_hour_mask)),
+        "supported_lookbacks": list(SUPPORTED_LOOKBACK_HOURS),
+        "center_11": center_11,
+        "center_11_names": list(channel_names),
+        "regional_summary_26": summary_26,
+        "regional_summary_names": list(REGIONAL_SUMMARY_FEATURES),
+        "center_plus_summary_37": center_plus_summary_37,
+        "center_plus_summary_names": list(channel_names) + list(REGIONAL_SUMMARY_FEATURES),
+        "spatial_pca_16": spatial_pca_16,
+        "spatial_pca_names": list(pca_proj.feature_names),
+        "summary_scaler_state": summary_scaler.to_dict(),
+        "pca_proj_state": pca_proj.to_state(),
     }
 
 

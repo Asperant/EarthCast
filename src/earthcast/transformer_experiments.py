@@ -1223,6 +1223,168 @@ def _run_attention_diagnostics_and_explainability(
     return attention_diagnostics, temporal_explainability
 
 
+def _fit_2023_operating_points(
+    *,
+    y_dev: np.ndarray,
+    dev_prob: np.ndarray,
+    dev_dates: pd.DatetimeIndex,
+    global_thr_2023: float,
+    cal_platt_thr_2023: float,
+    cal_isotonic_thr_2023: float,
+    min_jja_positive_support: int = 20,
+    max_fpr_constraint: float = 0.02,
+) -> dict[str, Any]:
+    """Select and freeze ALL 2023 development operating points cleanly before evaluation."""
+    cands = np.linspace(0.05, 0.95, 91)
+    low_fpr_thr: float | None = None
+    low_fpr_feasible = False
+    low_fpr_reason: str | None = None
+    best_rec_lf = -1.0
+    neg_d = int(np.sum(y_dev == 0))
+    pos_d = int(np.sum(y_dev == 1))
+    if pos_d > 0 and neg_d > 0:
+        for c_thr in cands:
+            pr_d = (dev_prob >= c_thr).astype(np.int64)
+            fp_d = int(np.sum((pr_d == 1) & (y_dev == 0)))
+            if (fp_d / neg_d) <= max_fpr_constraint:
+                tp_d = int(np.sum((pr_d == 1) & (y_dev == 1)))
+                rec_d = tp_d / pos_d
+                # Strict > ensures tie_breaking picks lowest candidate threshold achieving best recall
+                if rec_d > best_rec_lf:
+                    best_rec_lf = rec_d
+                    low_fpr_thr = float(c_thr)
+                    low_fpr_feasible = True
+        if not low_fpr_feasible:
+            low_fpr_reason = f"no_candidate_below_{max_fpr_constraint:.3f}_fpr_in_2023_dev"
+    else:
+        low_fpr_reason = "single_class_2023_dev"
+
+    jja_mask_dv = np.isin(dev_dates.month, [6, 7, 8])
+    jja_pos = int(np.sum(jja_mask_dv & (y_dev == 1)))
+    jja_neg = int(np.sum(jja_mask_dv & (y_dev == 0)))
+    jja_thr: float | None = None
+    jja_feasible = False
+    jja_reason: str | None = None
+    if jja_pos >= min_jja_positive_support and jja_neg > 0:
+        jja_thr = float(_select_best_threshold_dev(y_dev[jja_mask_dv], dev_prob[jja_mask_dv]))
+        jja_feasible = True
+    else:
+        jja_reason = (
+            f"insufficient_2023_jja_positive_support(pos={jja_pos}<min={min_jja_positive_support},neg={jja_neg})"
+        )
+
+    return {
+        "fitted_on": "2023_development_only",
+        "min_sample_support": int(min_jja_positive_support),
+        "max_fpr_constraint": float(max_fpr_constraint),
+        "tie_breaking_rule": "lowest_threshold_on_equal_score",
+        "infeasibility_policy": "explicit_null_and_reason_no_fallback",
+        "global_f1_thr_2023": float(global_thr_2023),
+        "dev_low_fpr_2pct": {
+            "threshold": low_fpr_thr,
+            "feasible": low_fpr_feasible,
+            "infeasible_reason": low_fpr_reason,
+            "dev_recall_at_threshold": float(best_rec_lf) if low_fpr_feasible else None,
+        },
+        "dev_jja_aware": {
+            "threshold": jja_thr,
+            "feasible": jja_feasible,
+            "infeasible_reason": jja_reason,
+            "dev_jja_pos": jja_pos,
+            "dev_jja_neg": jja_neg,
+        },
+        "cal_platt_thr_2023": float(cal_platt_thr_2023),
+        "cal_isotonic_thr_2023": float(cal_isotonic_thr_2023),
+    }
+
+
+def _apply_frozen_operating_points(
+    *,
+    frozen_operating_points: dict[str, Any],
+    eval_dates: pd.DatetimeIndex,
+    eval_regimes: np.ndarray,
+    y_eval: np.ndarray,
+    eval_prob: np.ndarray,
+) -> list[dict[str, Any]]:
+    """Apply frozen 2023 thresholds across evaluation strata without touching dev/eval labels for selection."""
+    global_thr_2023 = float(frozen_operating_points["global_f1_thr_2023"])
+    lf_info = frozen_operating_points["dev_low_fpr_2pct"]
+    jja_info = frozen_operating_points["dev_jja_aware"]
+
+    ev_jja = np.isin(eval_dates.month, [6, 7, 8])
+    ev_r2 = eval_regimes == 2
+    strata = [
+        ("All-Year 2024", np.ones(len(y_eval), dtype=bool), lf_info, "dev_low_fpr_2pct"),
+        ("JJA (Summer)", ev_jja, jja_info, "dev_jja_aware"),
+        ("R2 (All-Year)", ev_r2, lf_info, "dev_low_fpr_2pct"),
+        ("R2 & JJA", ev_r2 & ev_jja, jja_info, "dev_jja_aware"),
+        ("Non-R2 Remaining", ~ev_r2, lf_info, "dev_low_fpr_2pct"),
+    ]
+    rows: list[dict[str, Any]] = []
+    for s_name, mask, pol_info, pol_name in strata:
+        n_s = int(np.sum(mask))
+        pol_feasible = bool(pol_info.get("feasible", False))
+        pol_thr = float(pol_info["threshold"]) if (pol_feasible and pol_info.get("threshold") is not None) else None
+        if n_s == 0:
+            rows.append(
+                {
+                    "stratum": s_name,
+                    "n": 0,
+                    "pos": 0,
+                    "neg": 0,
+                    "global_thr_2023": global_thr_2023,
+                    "policy_name": pol_name,
+                    "policy_feasible": pol_feasible,
+                    "policy_thr_2023": pol_thr,
+                    "global_recall": None,
+                    "global_fpr": None,
+                    "op_policy_recall": None,
+                    "op_policy_fpr": None,
+                    "unavailable_reason": "empty_stratum",
+                }
+            )
+            continue
+        ys, ps = y_eval[mask], eval_prob[mask]
+        pos, neg = int(np.sum(ys == 1)), int(np.sum(ys == 0))
+        pg = (ps >= global_thr_2023).astype(np.int64)
+        gl_rec = float(np.sum((pg == 1) & (ys == 1)) / pos) if pos > 0 else None
+        gl_fpr = float(np.sum((pg == 1) & (ys == 0)) / neg) if neg > 0 else None
+
+        reasons: list[str] = []
+        if pos == 0:
+            reasons.append("no_positive_samples")
+        if neg == 0:
+            reasons.append("no_negative_samples")
+
+        if pol_thr is not None:
+            pp = (ps >= pol_thr).astype(np.int64)
+            op_rec = float(np.sum((pp == 1) & (ys == 1)) / pos) if pos > 0 else None
+            op_fpr = float(np.sum((pp == 1) & (ys == 0)) / neg) if neg > 0 else None
+        else:
+            op_rec, op_fpr = None, None
+            if pol_info.get("infeasible_reason"):
+                reasons.append(str(pol_info["infeasible_reason"]))
+
+        rows.append(
+            {
+                "stratum": s_name,
+                "n": n_s,
+                "pos": pos,
+                "neg": neg,
+                "global_thr_2023": global_thr_2023,
+                "policy_name": pol_name,
+                "policy_feasible": pol_feasible,
+                "policy_thr_2023": pol_thr,
+                "global_recall": gl_rec,
+                "global_fpr": gl_fpr,
+                "op_policy_recall": op_rec,
+                "op_policy_fpr": op_fpr,
+                "unavailable_reason": "; ".join(reasons) if reasons else None,
+            }
+        )
+    return rows
+
+
 def _compute_operating_point_results(
     *,
     eval_dates: pd.DatetimeIndex,
@@ -1234,79 +1396,22 @@ def _compute_operating_point_results(
     eval_prob: np.ndarray,
     global_thr_2023: float,
 ) -> list[dict[str, Any]]:
-    """Evaluate fixed 2023 thresholds & 2023-derived low-FPR operating point across All-Year, JJA, and R2 strata."""
-    # Select 2023 low-FPR <= 2% threshold maximising F1/recall strictly on 2023 dev
-    cands = np.linspace(0.05, 0.95, 91)
-    low_fpr_thr = global_thr_2023
-    best_rec_lf = -1.0
-    for c_thr in cands:
-        pr_d = (dev_prob >= c_thr).astype(np.int64)
-        fp_d = int(np.sum((pr_d == 1) & (y_dev == 0)))
-        neg_d = max(1, int(np.sum(y_dev == 0)))
-        if (fp_d / neg_d) <= 0.02:
-            tp_d = int(np.sum((pr_d == 1) & (y_dev == 1)))
-            pos_d = max(1, int(np.sum(y_dev == 1)))
-            rec_d = tp_d / pos_d
-            if rec_d > best_rec_lf:
-                best_rec_lf = rec_d
-                low_fpr_thr = float(c_thr)
-
-    jja_mask_dv = np.isin(dev_dates.month, [6, 7, 8])
-    jja_thr = global_thr_2023
-    if int(np.sum(jja_mask_dv & (y_dev == 1))) >= 20:
-        jja_thr = float(_select_best_threshold_dev(y_dev[jja_mask_dv], dev_prob[jja_mask_dv]))
-
-    ev_jja = np.isin(eval_dates.month, [6, 7, 8])
-    ev_r2 = eval_regimes == 2
-    strata = [
-        ("All-Year 2024", np.ones(len(y_eval), dtype=bool), low_fpr_thr, "dev_low_fpr_2pct"),
-        ("JJA (Summer)", ev_jja, jja_thr, "dev_jja_aware"),
-        ("R2 (All-Year)", ev_r2, low_fpr_thr, "dev_low_fpr_2pct"),
-        ("R2 & JJA", ev_r2 & ev_jja, jja_thr, "dev_jja_aware"),
-        ("Non-R2 Remaining", ~ev_r2, low_fpr_thr, "dev_low_fpr_2pct"),
-    ]
-    rows: list[dict[str, Any]] = []
-    for s_name, mask, pol_thr, pol_name in strata:
-        n_s = int(np.sum(mask))
-        if n_s == 0:
-            rows.append(
-                {
-                    "stratum": s_name,
-                    "n": 0,
-                    "pos": 0,
-                    "neg": 0,
-                    "global_thr_2023": float(global_thr_2023),
-                    "policy_name": pol_name,
-                    "policy_thr_2023": float(pol_thr),
-                    "global_recall": 0.0,
-                    "global_fpr": 0.0,
-                    "op_policy_recall": 0.0,
-                    "op_policy_fpr": 0.0,
-                    "unavailable_reason": "empty_stratum",
-                }
-            )
-            continue
-        ys, ps = y_eval[mask], eval_prob[mask]
-        pos, neg = int(np.sum(ys == 1)), int(np.sum(ys == 0))
-        pg = (ps >= global_thr_2023).astype(np.int64)
-        pp = (ps >= pol_thr).astype(np.int64)
-        rows.append(
-            {
-                "stratum": s_name,
-                "n": n_s,
-                "pos": pos,
-                "neg": neg,
-                "global_thr_2023": float(global_thr_2023),
-                "policy_name": pol_name,
-                "policy_thr_2023": float(pol_thr),
-                "global_recall": float(np.sum((pg == 1) & (ys == 1)) / max(1, pos)) if pos > 0 else 0.0,
-                "global_fpr": float(np.sum((pg == 1) & (ys == 0)) / max(1, neg)) if neg > 0 else 0.0,
-                "op_policy_recall": float(np.sum((pp == 1) & (ys == 1)) / max(1, pos)) if pos > 0 else 0.0,
-                "op_policy_fpr": float(np.sum((pp == 1) & (ys == 0)) / max(1, neg)) if neg > 0 else 0.0,
-                "unavailable_reason": None if pos > 0 and neg > 0 else "single_class_stratum",
-            }
-        )
-    return rows
+    """Backward-compatible helper delegating fit (2023) -> frozen apply (2024)."""
+    frozen_ops = _fit_2023_operating_points(
+        y_dev=y_dev,
+        dev_prob=dev_prob,
+        dev_dates=dev_dates,
+        global_thr_2023=global_thr_2023,
+        cal_platt_thr_2023=global_thr_2023,
+        cal_isotonic_thr_2023=global_thr_2023,
+    )
+    return _apply_frozen_operating_points(
+        frozen_operating_points=frozen_ops,
+        eval_dates=eval_dates,
+        eval_regimes=eval_regimes,
+        y_eval=y_eval,
+        eval_prob=eval_prob,
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -1407,7 +1512,56 @@ def run_transformer_experiments(
         figs = generate_task14_figures(pa_vis, fig_dir, selected_figures=list(TASK14_FIGURE_FILES[:14]))
         return {"mode": "verify_only", "phase_a": phase_a, "figures": figs}
 
-    # Load verified 2015–2024 dataset + temporal features + aligned targets
+    manifest_path = reports_dir / "frozen-selection-manifest.json"
+    manifest_sha_path = reports_dir / "frozen-selection-manifest.sha256"
+    prep_state_path = artifacts_dir / "preprocessing_state.json"
+    frozen_manifest: dict[str, Any] | None = None
+    if eval_only:
+        if not manifest_path.exists():
+            raise FileNotFoundError(f"eval_only requires frozen manifest at {manifest_path}")
+        if not manifest_sha_path.exists():
+            raise FileNotFoundError(f"eval_only requires frozen manifest checksum at {manifest_sha_path}")
+        expected_man_sha = manifest_sha_path.read_text(encoding="utf-8").strip().split()[0]
+        actual_man_sha = _sha256_file(manifest_path)
+        if actual_man_sha != expected_man_sha:
+            raise ValueError(
+                f"Frozen manifest corruption: actual SHA-256 {actual_man_sha} != {expected_man_sha} ({manifest_path})"
+            )
+        dev_prov_path = reports_dir / "development-provenance.json"
+        if dev_prov_path.exists():
+            dev_prov = json.loads(dev_prov_path.read_text(encoding="utf-8"))
+            if dev_prov.get("manifest_sha256") != actual_man_sha:
+                raise ValueError("Frozen manifest SHA-256 mismatch against development-provenance.json.")
+        frozen_manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        for req_m_key in (
+            "experiment_args",
+            "dataset_identity",
+            "normalizer_config_fingerprint",
+            "temporal_cache_fingerprint",
+            "target_fingerprints",
+            "origin_fingerprints",
+            "preprocessing_state_sha256",
+            "calibrator_sha256",
+            "dev_operating_points",
+            "candidates",
+            "refs",
+            "seed_replicas",
+            "custom_subset_benchmark",
+        ):
+            if req_m_key not in frozen_manifest:
+                raise ValueError(f"Mandatory frozen manifest section '{req_m_key}' missing in {manifest_path}")
+        exp_args = frozen_manifest["experiment_args"]
+        if (
+            bool(exp_args.get("quick")) != bool(quick)
+            or bool(exp_args.get("synthetic_only")) != bool(synthetic_only)
+            or int(exp_args.get("seed")) != int(seed)
+        ):
+            raise ValueError(
+                f"Incompatible CLI args for frozen manifest: expected {exp_args}, "
+                f"got quick={quick}, synthetic_only={synthetic_only}, seed={seed}."
+            )
+
+    # Load verified 2015–2024 dataset + temporal features + aligned targets (zero fit when eval_only=True)
     ds = _load_task13_datasets(
         zarr_path=zarr_path,
         normalizer_path=normalizer_path,
@@ -1416,6 +1570,10 @@ def run_transformer_experiments(
         quick=quick,
         synthetic_only=synthetic_only,
         seed=seed,
+        eval_only=eval_only,
+        preprocessing_state_path=prep_state_path if eval_only else None,
+        expected_preprocessing_sha256=str(frozen_manifest["preprocessing_state_sha256"]) if eval_only and frozen_manifest else None,
+        save_preprocessing_state_path=None if eval_only else prep_state_path,
     )
     hourly_ts = pd.DatetimeIndex(ds["temporal"]["timestamps"])
     cal_hourly = compute_cyclic_calendar_encoding(hourly_ts)
@@ -1603,8 +1761,8 @@ def run_transformer_experiments(
         )
         t140_c_thr = float(_select_best_threshold_dev(y_cls_dv, t140_c.predict_proba(ds["reps_dev"]["D_140"])))
         t140_c.threshold = t140_c_thr
-        _, t140_r_npz = t140_r.save_checkpoint(refs_dir / "t140_reg_mlp", dataset_identity=base_meta["dataset_identity"])
-        _, t140_c_npz = t140_c.save_checkpoint(refs_dir / "t140_cls_mlp", dataset_identity=base_meta["dataset_identity"])
+        t140_r_meta, t140_r_npz = t140_r.save_checkpoint(refs_dir / "t140_reg_mlp", dataset_identity=base_meta["dataset_identity"])
+        t140_c_meta, t140_c_npz = t140_c.save_checkpoint(refs_dir / "t140_cls_mlp", dataset_identity=base_meta["dataset_identity"])
 
         # Select winning Transformer & Hybrid solely on 2023 dev!
         tr_reg_ids = [s.candidate_id for s in specs if s.task == "regression" and s.arch_kind == "transformer"]
@@ -1621,6 +1779,19 @@ def run_transformer_experiments(
         pl_thr = float(_select_best_threshold_dev(y_cls_dv.astype(np.int64), dev_pl))
         iso_thr = float(_select_best_threshold_dev(y_cls_dv.astype(np.int64), dev_iso))
         cal_bundle = serialize_calibrator_bundle(pl_st, iso_st, platt_threshold_2023=pl_thr, isotonic_threshold_2023=iso_thr)
+        cal_bundle_path = artifacts_dir / "calibrator_bundle.json"
+        _write_json(cal_bundle_path, cal_bundle)
+        calibrator_sha256 = _sha256_file(cal_bundle_path)
+
+        # Freeze ALL 2023 operating points before evaluation (zero selection in eval_only!)
+        dev_operating_points = _fit_2023_operating_points(
+            y_dev=y_cls_dv.astype(np.int64),
+            dev_prob=trained_cache[best_tr_cls_id]["dev_pred"],
+            dev_dates=ds["dev_origins"],
+            global_thr_2023=float(trained_cache[best_tr_cls_id]["threshold_2023"]),
+            cal_platt_thr_2023=pl_thr,
+            cal_isotonic_thr_2023=iso_thr,
+        )
 
         # Seed stability replicas (42, 123, 777) BEFORE eval
         seed_manifest: dict[str, Any] = {}
@@ -1681,17 +1852,24 @@ def run_transformer_experiments(
         t_ci0 = time.perf_counter()
         cust_dv_p = cust_reg.predict(x_c_dv, baseline=ds["temp_now_dev"][:n_sub_d])
         cust_infer_ms = ((time.perf_counter() - t_ci0) * 1000.0) / max(1e-6, len(x_c_dv) / 1000.0)
-        cust_reg.save_checkpoint(refs_dir / "custom_np_tr_subset", git_commit=prov["commit"], dataset_identity=base_meta["dataset_identity"])
+        cust_meta_p, cust_npz_p = cust_reg.save_checkpoint(refs_dir / "custom_np_tr_subset", git_commit=prov["commit"], dataset_identity=base_meta["dataset_identity"])
 
         pd.DataFrame(search_rows).to_csv(reports_dir / "hyperparameter-search-results.csv", index=False)
         pd.DataFrame(history_rows).to_csv(reports_dir / "training-history.csv", index=False)
 
         frozen_manifest = {
-            "manifest_version": "task14_frozen_v1",
+            "manifest_version": "task14_frozen_v2",
             "experiment_args": {"quick": bool(quick), "synthetic_only": bool(synthetic_only), "seed": int(seed)},
             "dataset_identity": base_meta["dataset_identity"],
             "normalizer_period": base_meta["normalizer_period"],
             "normalizer_config_fingerprint": norm_cfg_fp,
+            "temporal_cache_fingerprint": base_meta["temporal_cache_fingerprint"],
+            "target_fingerprints": base_meta["target_fingerprints"],
+            "origin_fingerprints": base_meta["origin_fingerprints"],
+            "training_scope": base_meta["training_scope"],
+            "preprocessing_state_sha256": ds["preprocessing_state_sha256"],
+            "calibrator_sha256": calibrator_sha256,
+            "dev_operating_points": dev_operating_points,
             "selection_metric_reg": "2023_rmse",
             "selection_metric_cls": "2023_average_precision",
             "best_tr_reg_id": best_tr_reg_id,
@@ -1729,11 +1907,11 @@ def run_transformer_experiments(
                 for s in specs
             },
             "refs": {
-                "reg_ar_ridge_24h": {"ckpt_rel": "refs/reg_ar_ridge_24h", "weights_sha256": ridge_sha, "feature_ordering": sum_37_names, "fit_sec": ridge_fit_s},
-                "reg_lgbm_summary_24h": {"ckpt_rel": "refs/reg_lgbm_summary_24h", "weights_sha256": lgbm_r_sha, "feature_ordering": sum_37_names, "fit_sec": lgbm_r_fit_s},
-                "cls_lgbm_summary_24h": {"ckpt_rel": "refs/cls_lgbm_summary_24h", "weights_sha256": lgbm_c_sha, "feature_ordering": sum_37_names, "threshold_2023": lgbm_c_thr, "fit_sec": lgbm_c_fit_s},
-                "t140_reg_mlp": {"ckpt_rel": "refs/t140_reg_mlp", "weights_sha256": _sha256_file(t140_r_npz), "n_params": int(t140_r.parameter_count())},
-                "t140_cls_mlp": {"ckpt_rel": "refs/t140_cls_mlp", "weights_sha256": _sha256_file(t140_c_npz), "threshold_2023": t140_c_thr, "n_params": int(t140_c.parameter_count())},
+                "reg_ar_ridge_24h": {"ckpt_rel": "refs/reg_ar_ridge_24h", "weights_sha256": ridge_sha, "metadata_sha256": _sha256_file(ridge_dir / "metadata.json"), "feature_ordering": sum_37_names, "fit_sec": ridge_fit_s},
+                "reg_lgbm_summary_24h": {"ckpt_rel": "refs/reg_lgbm_summary_24h", "weights_sha256": lgbm_r_sha, "metadata_sha256": _sha256_file(refs_dir / "reg_lgbm_summary_24h" / "metadata.json"), "feature_ordering": sum_37_names, "fit_sec": lgbm_r_fit_s},
+                "cls_lgbm_summary_24h": {"ckpt_rel": "refs/cls_lgbm_summary_24h", "weights_sha256": lgbm_c_sha, "metadata_sha256": _sha256_file(refs_dir / "cls_lgbm_summary_24h" / "metadata.json"), "feature_ordering": sum_37_names, "threshold_2023": lgbm_c_thr, "fit_sec": lgbm_c_fit_s},
+                "t140_reg_mlp": {"ckpt_rel": "refs/t140_reg_mlp", "weights_sha256": _sha256_file(t140_r_npz), "metadata_sha256": _sha256_file(t140_r_meta), "n_params": int(t140_r.parameter_count())},
+                "t140_cls_mlp": {"ckpt_rel": "refs/t140_cls_mlp", "weights_sha256": _sha256_file(t140_c_npz), "metadata_sha256": _sha256_file(t140_c_meta), "threshold_2023": t140_c_thr, "n_params": int(t140_c.parameter_count())},
             },
             "seed_replicas": seed_manifest,
             "custom_subset_benchmark": {
@@ -1744,22 +1922,35 @@ def run_transformer_experiments(
                 "tracemalloc_peak_mb": float(cust_tm_peak / (1024.0**2)),
                 "dev_rmse": float(root_mean_squared_error(y_reg_dv[:n_sub_d], cust_dv_p)),
                 "ckpt_rel": "refs/custom_np_tr_subset",
+                "weights_sha256": _sha256_file(cust_npz_p),
+                "metadata_sha256": _sha256_file(cust_meta_p),
             },
         }
         _write_json(manifest_path, frozen_manifest)
-        _write_json(reports_dir / "development-provenance.json", {**prov, "manifest_sha256": _sha256_file(manifest_path)})
+        man_sha = _sha256_file(manifest_path)
+        manifest_sha_path.write_text(man_sha + "\n", encoding="utf-8")
+        _write_json(reports_dir / "development-provenance.json", {**prov, "manifest_sha256": man_sha})
         if dev_only:
             return {"mode": "dev_only", "manifest": frozen_manifest}
     else:
-        if not manifest_path.exists():
-            raise FileNotFoundError(f"eval_only requires frozen manifest at {manifest_path}")
-        frozen_manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-        # Fail closed on incompatible dataset or CLI args
+        assert frozen_manifest is not None
+        # Fail closed comparing ACTUAL loaded dataset, normalizer, cache, target, origin, and calibrator identities!
         if frozen_manifest["dataset_identity"]["dataset_fingerprint"] != ds["dataset_fingerprint"]:
             raise ValueError("Dataset fingerprint mismatch in frozen evaluation.")
-        exp_args = frozen_manifest.get("experiment_args", {})
-        if bool(exp_args.get("quick")) != bool(quick) or bool(exp_args.get("synthetic_only")) != bool(synthetic_only):
-            raise ValueError(f"Incompatible CLI args for frozen manifest: expected {exp_args}, got quick={quick}, synthetic_only={synthetic_only}.")
+        if frozen_manifest["normalizer_config_fingerprint"] != norm_cfg_fp:
+            raise ValueError("Normalizer configuration fingerprint mismatch in frozen evaluation.")
+        if frozen_manifest["temporal_cache_fingerprint"] != base_meta["temporal_cache_fingerprint"]:
+            raise ValueError("Temporal cache fingerprint mismatch in frozen evaluation.")
+        if frozen_manifest["target_fingerprints"] != base_meta["target_fingerprints"]:
+            raise ValueError("Target fingerprint mismatch in frozen evaluation.")
+        if frozen_manifest["origin_fingerprints"] != base_meta["origin_fingerprints"]:
+            raise ValueError("Origin fingerprint mismatch in frozen evaluation.")
+        cal_bundle_path = resolve_permitted_artifact_path(artifacts_dir / "calibrator_bundle.json", permitted_root=artifacts_dir)
+        if not cal_bundle_path.exists():
+            raise FileNotFoundError(f"Frozen calibrator artifact missing at {cal_bundle_path}")
+        actual_cal_sha = _sha256_file(cal_bundle_path)
+        if actual_cal_sha != frozen_manifest["calibrator_sha256"]:
+            raise ValueError(f"Calibrator bundle corruption: {actual_cal_sha} != {frozen_manifest['calibrator_sha256']}")
 
     # --- STRICT ZERO-FIT FROZEN 2024 EVALUATION PHASE ---
     specs_eval = [TransformerCandidateSpec(**{k: tuple(v) if k == "seed_replicas" else v for k, v in frozen_manifest["candidates"][cid]["spec"].items()}) for cid in frozen_manifest["candidates"]]
@@ -1781,6 +1972,7 @@ def run_transformer_experiments(
             expected_target_definition="target_temperature_24h" if s.task == "regression" else "target_rain_24h",
             expected_dataset_fingerprint=frozen_manifest["dataset_identity"]["dataset_fingerprint"],
             expected_normalization_identity=frozen_manifest["normalizer_config_fingerprint"],
+            expected_training_scope=frozen_manifest["training_scope"],
             expected_model_config=cinfo["spec_dict"],
             permitted_artifacts_root=artifacts_dir,
         )
@@ -1886,6 +2078,7 @@ def run_transformer_experiments(
     ridge_w, _ = _load_linear_json_artifact(
         resolve_permitted_artifact_path(artifacts_dir / ridge_info["ckpt_rel"], permitted_root=artifacts_dir),
         expected_sha256=ridge_info["weights_sha256"],
+        expected_metadata_sha256=ridge_info["metadata_sha256"],
         expected_dataset_fingerprint=frozen_manifest["dataset_identity"]["dataset_fingerprint"],
     )
     ridge_ev = ev_sum_37 @ np.asarray(ridge_w["coef"], dtype=np.float64).reshape(-1) + float(np.asarray(ridge_w["intercept"]).reshape(-1)[0]) + ds["temp_now_eval"]
@@ -1902,8 +2095,10 @@ def run_transformer_experiments(
     lg_r_m, _ = load_verified_lightgbm_artifact(
         resolve_permitted_artifact_path(artifacts_dir / lg_r_info["ckpt_rel"], permitted_root=artifacts_dir),
         expected_sha256=lg_r_info["weights_sha256"],
+        expected_metadata_sha256=lg_r_info["metadata_sha256"],
         expected_feature_ordering=lg_r_info["feature_ordering"],
         expected_dataset_fingerprint=frozen_manifest["dataset_identity"]["dataset_fingerprint"],
+        expected_training_scope=frozen_manifest["training_scope"],
         permitted_artifacts_root=artifacts_dir,
     )
     lg_r_ev = lg_r_m.predict(ev_sum_37)
@@ -1920,8 +2115,10 @@ def run_transformer_experiments(
     lg_c_m, _ = load_verified_lightgbm_artifact(
         resolve_permitted_artifact_path(artifacts_dir / lg_c_info["ckpt_rel"], permitted_root=artifacts_dir),
         expected_sha256=lg_c_info["weights_sha256"],
+        expected_metadata_sha256=lg_c_info["metadata_sha256"],
         expected_feature_ordering=lg_c_info["feature_ordering"],
         expected_dataset_fingerprint=frozen_manifest["dataset_identity"]["dataset_fingerprint"],
+        expected_training_scope=frozen_manifest["training_scope"],
         permitted_artifacts_root=artifacts_dir,
     )
     lg_c_ev = np.asarray(lg_c_m.predict(ev_sum_37), dtype=np.float64).reshape(-1)
@@ -1936,7 +2133,24 @@ def run_transformer_experiments(
         }
     )
 
-    t140_r_m, _ = MLPRegressor.load_checkpoint(resolve_permitted_artifact_path(artifacts_dir / refs_meta["t140_reg_mlp"]["ckpt_rel"], permitted_root=artifacts_dir))
+    def _verify_npz_pair(base_p: Path, weights_sha: str, meta_sha: str, label: str) -> Path:
+        npz_p = resolve_permitted_artifact_path(Path(f"{base_p}.weights.npz"), permitted_root=artifacts_dir)
+        meta_p = resolve_permitted_artifact_path(Path(f"{base_p}.meta.json"), permitted_root=artifacts_dir)
+        if not npz_p.exists() or not meta_p.exists():
+            raise FileNotFoundError(f"Missing {label} artifact files at {base_p}")
+        if _sha256_file(npz_p) != weights_sha:
+            raise ValueError(f"{label} weights checksum mismatch ({npz_p})")
+        if _sha256_file(meta_p) != meta_sha:
+            raise ValueError(f"{label} metadata checksum mismatch ({meta_p})")
+        return base_p
+
+    t140_r_base = _verify_npz_pair(
+        resolve_permitted_artifact_path(artifacts_dir / refs_meta["t140_reg_mlp"]["ckpt_rel"], permitted_root=artifacts_dir),
+        refs_meta["t140_reg_mlp"]["weights_sha256"],
+        refs_meta["t140_reg_mlp"]["metadata_sha256"],
+        "t140_reg_mlp",
+    )
+    t140_r_m, _ = MLPRegressor.load_checkpoint(t140_r_base)
     t140_r_ev = t140_r_m.predict(ds["reps_eval"]["D_140"])
     m_t140_r = evaluate_predictions(y_reg_ev, t140_r_ev)
     reg_rows.append(
@@ -1947,7 +2161,13 @@ def run_transformer_experiments(
         }
     )
 
-    t140_c_m, _ = MLPClassifier.load_checkpoint(resolve_permitted_artifact_path(artifacts_dir / refs_meta["t140_cls_mlp"]["ckpt_rel"], permitted_root=artifacts_dir))
+    t140_c_base = _verify_npz_pair(
+        resolve_permitted_artifact_path(artifacts_dir / refs_meta["t140_cls_mlp"]["ckpt_rel"], permitted_root=artifacts_dir),
+        refs_meta["t140_cls_mlp"]["weights_sha256"],
+        refs_meta["t140_cls_mlp"]["metadata_sha256"],
+        "t140_cls_mlp",
+    )
+    t140_c_m, _ = MLPClassifier.load_checkpoint(t140_c_base)
     t140_c_ev = t140_c_m.predict_proba(ds["reps_eval"]["D_140"])
     t140_c_thr = float(refs_meta["t140_cls_mlp"]["threshold_2023"])
     m_t140_c = evaluate_classification(y_cls_ev.astype(np.int64), (t140_c_ev >= t140_c_thr).astype(np.int64), y_prob=t140_c_ev)
@@ -2057,6 +2277,9 @@ def run_transformer_experiments(
                 expected_feature_ordering=frozen_manifest["candidates"][cid]["feature_ordering"],
                 expected_target_definition="target_temperature_24h" if s_c.task == "regression" else "target_rain_24h",
                 expected_dataset_fingerprint=frozen_manifest["dataset_identity"]["dataset_fingerprint"],
+                expected_normalization_identity=frozen_manifest["normalizer_config_fingerprint"],
+                expected_training_scope=frozen_manifest["training_scope"],
+                expected_model_config=frozen_manifest["candidates"][cid]["spec_dict"],
                 permitted_artifacts_root=artifacts_dir,
             )
             p_s, _ = _predict_torch_model(
@@ -2111,15 +2334,12 @@ def run_transformer_experiments(
     pd.DataFrame(regime_rows).to_csv(reports_dir / "weather-regime-errors.csv", index=False)
     pd.DataFrame(summer_rows).to_csv(reports_dir / "summer-rain-analysis.csv", index=False)
 
-    op_rows = _compute_operating_point_results(
+    op_rows = _apply_frozen_operating_points(
+        frozen_operating_points=frozen_manifest["dev_operating_points"],
         eval_dates=ds["eval_origins"],
         eval_regimes=ds["regime_eval_labels"],
-        y_dev=y_cls_dv.astype(np.int64),
-        dev_prob=dev_preds[best_tr_cls_id],
-        dev_dates=ds["dev_origins"],
         y_eval=y_cls_ev.astype(np.int64),
         eval_prob=cls_ev_best,
-        global_thr_2023=float(frozen_manifest["candidates"][best_tr_cls_id]["threshold_2023"]),
     )
     pd.DataFrame(op_rows).to_csv(reports_dir / "operating-point-analysis.csv", index=False)
 
@@ -2138,11 +2358,15 @@ def run_transformer_experiments(
     ]
     pd.DataFrame(bootstrap_comparisons).to_csv(reports_dir / "paired-bootstrap-comparisons.csv", index=False)
 
-    # Custom NumPy Transformer subset checkpoint verification (eval_only loads & checks max_diff without fitting!)
+    # Custom NumPy Transformer subset checkpoint verification (eval_only loads & checks SHA-256 + max_diff without fitting!)
     cust_meta = frozen_manifest["custom_subset_benchmark"]
-    cust_loaded, _ = TransformerRegressor.load_checkpoint(
-        resolve_permitted_artifact_path(artifacts_dir / cust_meta["ckpt_rel"], permitted_root=artifacts_dir)
+    cust_base = _verify_npz_pair(
+        resolve_permitted_artifact_path(artifacts_dir / cust_meta["ckpt_rel"], permitted_root=artifacts_dir),
+        cust_meta["weights_sha256"],
+        cust_meta["metadata_sha256"],
+        "custom_np_tr_subset",
     )
+    cust_loaded, _ = TransformerRegressor.load_checkpoint(cust_base)
     x_c_ev = slice_causal_sequences(h37, ev_pos[: min(128, len(ev_pos))], 12, dtype=np.float64)
     p_cust_ev = cust_loaded.predict(x_c_ev, baseline=ds["temp_now_eval"][: len(x_c_ev)])
     cust_ev_rmse = float(root_mean_squared_error(y_reg_ev[: len(x_c_ev)], p_cust_ev))

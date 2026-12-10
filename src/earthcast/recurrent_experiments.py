@@ -84,12 +84,15 @@ from earthcast.regional.normalization import RegionalChannelNormalizer
 from earthcast.regional.storage import open_regional_zarr_arrays
 from earthcast.regional.temporal import (
     REGIONAL_SUMMARY_FEATURES,
+    SequenceFeatureScaler,
     TorchSequenceDataset,
+    TrainHourlySpatialPCA,
     build_regional_temporal_representations,
     load_temporal_feature_cache,
     map_origins_to_hourly_indices,
     save_temporal_feature_cache,
     slice_causal_sequences,
+    transform_regional_temporal_representations_frozen,
     validate_hourly_continuity_and_holdout,
 )
 from earthcast.regional.validation import run_regional_experiment_preflight
@@ -504,8 +507,26 @@ def _load_task13_datasets(
     quick: bool,
     synthetic_only: bool,
     seed: int,
+    eval_only: bool = False,
+    preprocessing_state_path: Path | None = None,
+    expected_preprocessing_sha256: str | None = None,
+    save_preprocessing_state_path: Path | None = None,
 ) -> dict[str, Any]:
     """Load strictly guarded 2015–2024 hourly temporal features and aligned targets without overlap duplication."""
+    prep_payload_in: dict[str, Any] | None = None
+    if eval_only:
+        if preprocessing_state_path is None:
+            raise ValueError("eval_only=True requires preprocessing_state_path (no fitting permitted).")
+        if not preprocessing_state_path.exists():
+            raise FileNotFoundError(f"Frozen preprocessing state artifact missing at {preprocessing_state_path}")
+        if expected_preprocessing_sha256 is not None:
+            actual_p_sha = _sha256_file(preprocessing_state_path)
+            if actual_p_sha != expected_preprocessing_sha256:
+                raise ValueError(
+                    f"Preprocessing state corruption: actual SHA-256 {actual_p_sha} != expected {expected_preprocessing_sha256}"
+                )
+        prep_payload_in = json.loads(preprocessing_state_path.read_text(encoding="utf-8"))
+
     tab = _load_guarded_datasets(
         reg_train_path=DEFAULT_TRAIN_PATH,
         reg_val_path=DEFAULT_VAL_PATH,
@@ -518,6 +539,8 @@ def _load_task13_datasets(
         synthetic_only=synthetic_only,
         seed=seed,
         require_canonical_paths=not synthetic_only,
+        eval_only=eval_only,
+        preprocessing_state=prep_payload_in["tabular"] if prep_payload_in is not None else None,
     )
 
     if synthetic_only:
@@ -542,10 +565,42 @@ def _load_task13_datasets(
         # Inject lagged precursor 6 hours earlier for genuine temporal signal
         raw[pad_hist - 6 : n_total - 6, 4, :, :] += 1.2 * all_sig[:, None, None]
 
-        norm = RegionalChannelNormalizer().fit_from_array(raw, ts, dataset_fingerprint="synthetic_v2_fp")
-        rep = build_regional_temporal_representations(
-            raw, ts, norm, dataset_fingerprint="synthetic_v2_fp"
-        )
+        if eval_only:
+            assert prep_payload_in is not None
+            if prep_payload_in.get("dataset_fingerprint") != "synthetic_v2_fp":
+                raise ValueError("Preprocessing state dataset_fingerprint mismatch for synthetic dataset.")
+            norm = RegionalChannelNormalizer.from_dict(prep_payload_in["regional_normalizer"])
+            sum_sc = SequenceFeatureScaler.from_dict(prep_payload_in["summary_scaler"])
+            pca_proj = TrainHourlySpatialPCA.from_state(prep_payload_in["pca_proj"])
+            rep = transform_regional_temporal_representations_frozen(
+                raw, ts, norm, sum_sc, pca_proj, dataset_fingerprint="synthetic_v2_fp"
+            )
+            prep_payload_out = prep_payload_in
+        else:
+            norm = RegionalChannelNormalizer().fit_from_array(raw, ts, dataset_fingerprint="synthetic_v2_fp")
+            rep = build_regional_temporal_representations(
+                raw, ts, norm, dataset_fingerprint="synthetic_v2_fp"
+            )
+            prep_payload_out = {
+                "version": "prep_state_v1",
+                "data_source": "synthetic_hourly_9x9_and_140f",
+                "dataset_fingerprint": "synthetic_v2_fp",
+                "normalizer_config_fingerprint": rep["channel_normalizer_fingerprint"],
+                "tabular": tab["preprocessing_state"],
+                "regional_normalizer": norm.to_dict(),
+                "summary_scaler": rep["summary_scaler_state"],
+                "pca_proj": rep["pca_proj_state"],
+            }
+        prep_sha_out: str | None = None
+        if save_preprocessing_state_path is not None and not eval_only:
+            tmp_p = save_preprocessing_state_path.with_name(f".{save_preprocessing_state_path.name}.tmp.{os.getpid()}")
+            tmp_p.parent.mkdir(parents=True, exist_ok=True)
+            tmp_p.write_text(json.dumps(_sanitize_json(prep_payload_out), indent=2, allow_nan=False) + "\n", encoding="utf-8")
+            os.replace(tmp_p, save_preprocessing_state_path)
+            prep_sha_out = _sha256_file(save_preprocessing_state_path)
+        elif preprocessing_state_path is not None and preprocessing_state_path.exists():
+            prep_sha_out = _sha256_file(preprocessing_state_path)
+
         tr_pos = np.arange(pad_hist, pad_hist + n_tr, dtype=np.int64)
         dv_pos = np.arange(pad_hist + n_tr, pad_hist + n_tr + n_dv, dtype=np.int64)
         ev_pos = np.arange(pad_hist + n_tr + n_dv, n_total, dtype=np.int64)
@@ -564,6 +619,8 @@ def _load_task13_datasets(
             "eval_pos": ev_pos,
             "dataset_fingerprint": "synthetic_v2_fp",
             "normalizer_state": norm.to_dict(),
+            "preprocessing_state": prep_payload_out,
+            "preprocessing_state_sha256": prep_sha_out,
             "preflight": preflight,
         }
 
@@ -595,25 +652,65 @@ def _load_task13_datasets(
     norm_cfg_fp = hashlib.sha256(
         json.dumps(normalizer.to_dict(), sort_keys=True, allow_nan=False).encode("utf-8")
     ).hexdigest()
-    if (cache_dir / "metadata.json").exists():
-        try:
-            rep = load_temporal_feature_cache(
-                cache_dir,
-                expected_dataset_fingerprint=store_fp,
-                expected_timestamps_sha256=ts_sha,
-                expected_normalizer_fingerprint=norm_cfg_fp,
-            )
-        except Exception:
-            rep = None
-    else:
-        rep = None
-
-    if rep is None:
-        raw_full = np.asarray(w_zarr[:], dtype=np.float32)
-        rep = build_regional_temporal_representations(
-            raw_full, ts_idx, normalizer, dataset_fingerprint=store_fp
+    if eval_only:
+        assert prep_payload_in is not None
+        if prep_payload_in.get("dataset_fingerprint") != store_fp:
+            raise ValueError("Frozen preprocessing state dataset_fingerprint mismatch against regional store.")
+        if prep_payload_in.get("normalizer_config_fingerprint") != norm_cfg_fp:
+            raise ValueError("Frozen preprocessing state normalizer_config_fingerprint mismatch against store normalizer.")
+        if not (cache_dir / "metadata.json").exists():
+            raise FileNotFoundError(f"eval_only requires existing verified temporal feature cache at {cache_dir}")
+        rep = load_temporal_feature_cache(
+            cache_dir,
+            expected_dataset_fingerprint=store_fp,
+            expected_timestamps_sha256=ts_sha,
+            expected_normalizer_fingerprint=norm_cfg_fp,
         )
-        save_temporal_feature_cache(cache_dir, rep)
+        prep_payload_out = prep_payload_in
+    else:
+        if (cache_dir / "metadata.json").exists():
+            try:
+                rep = load_temporal_feature_cache(
+                    cache_dir,
+                    expected_dataset_fingerprint=store_fp,
+                    expected_timestamps_sha256=ts_sha,
+                    expected_normalizer_fingerprint=norm_cfg_fp,
+                )
+            except Exception:
+                rep = None
+        else:
+            rep = None
+
+        if rep is None:
+            raw_full = np.asarray(w_zarr[:], dtype=np.float32)
+            rep = build_regional_temporal_representations(
+                raw_full, ts_idx, normalizer, dataset_fingerprint=store_fp
+            )
+            save_temporal_feature_cache(cache_dir, rep)
+
+        prep_payload_out = {
+            "version": "prep_state_v1",
+            "data_source": "real_era5_9x9_and_140f",
+            "dataset_fingerprint": store_fp,
+            "normalizer_config_fingerprint": norm_cfg_fp,
+            "tabular": tab["preprocessing_state"],
+            "regional_normalizer": normalizer.to_dict(),
+            "cache_meta": {
+                "timestamps_sha256": rep.get("timestamps_sha256"),
+                "channel_normalizer_fingerprint": rep.get("channel_normalizer_fingerprint"),
+                "pca_state_fingerprint": rep.get("pca_state_fingerprint"),
+                "summary_definition_fingerprint": rep.get("summary_definition_fingerprint"),
+            },
+        }
+    prep_sha_out = None
+    if save_preprocessing_state_path is not None and not eval_only:
+        tmp_p = save_preprocessing_state_path.with_name(f".{save_preprocessing_state_path.name}.tmp.{os.getpid()}")
+        tmp_p.parent.mkdir(parents=True, exist_ok=True)
+        tmp_p.write_text(json.dumps(_sanitize_json(prep_payload_out), indent=2, allow_nan=False) + "\n", encoding="utf-8")
+        os.replace(tmp_p, save_preprocessing_state_path)
+        prep_sha_out = _sha256_file(save_preprocessing_state_path)
+    elif preprocessing_state_path is not None and preprocessing_state_path.exists():
+        prep_sha_out = _sha256_file(preprocessing_state_path)
 
     tr_df, _ = load_trusted_aligned_targets(split="train", include_tabular=False, require_canonical_paths=True)
     dv_df, _ = load_trusted_aligned_targets(split="dev", include_tabular=False, require_canonical_paths=True)
@@ -648,6 +745,8 @@ def _load_task13_datasets(
         "eval_pos": ev_pos,
         "dataset_fingerprint": store_fp,
         "normalizer_state": normalizer.to_dict(),
+        "preprocessing_state": prep_payload_out,
+        "preprocessing_state_sha256": prep_sha_out,
         "preflight": preflight,
     }
 
@@ -1019,12 +1118,17 @@ def _load_linear_json_artifact(
     ckpt_dir: Path,
     *,
     expected_sha256: str | None = None,
+    expected_metadata_sha256: str | None = None,
     expected_dataset_fingerprint: str | None = None,
 ) -> tuple[dict[str, np.ndarray], dict[str, Any]]:
     coef_p = ckpt_dir / "linear_weights.json"
     meta_p = ckpt_dir / "metadata.json"
     if not coef_p.exists() or not meta_p.exists():
         raise FileNotFoundError(f"Linear artifact incomplete at {ckpt_dir}")
+    if expected_metadata_sha256 is not None:
+        actual_meta = _sha256_file(meta_p)
+        if actual_meta != expected_metadata_sha256:
+            raise ValueError(f"Linear metadata checksum mismatch in {ckpt_dir}: {actual_meta} != {expected_metadata_sha256}")
     meta = json.loads(meta_p.read_text(encoding="utf-8"))
     actual = _sha256_file(coef_p)
     if actual != meta.get("weights_sha256") or (expected_sha256 is not None and actual != expected_sha256):
