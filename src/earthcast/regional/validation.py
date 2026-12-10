@@ -15,7 +15,7 @@ from earthcast.regional.config import (
     validate_permitted_timestamps,
 )
 from earthcast.regional.grid import RegionalGridConfig
-from earthcast.regional.storage import open_regional_xarray
+from earthcast.regional.storage import compute_zarr_full_content_fingerprint, open_regional_xarray
 
 
 def validate_regional_store(
@@ -23,9 +23,10 @@ def validate_regional_store(
     *,
     grid: RegionalGridConfig | None = None,
     reports_dir: Path | None = None,
+    allow_partial: bool = False,
 ) -> dict[str, Any]:
     """Run hard integrity checks and soft meteorological diagnostics on a regional Zarr store."""
-    ds = open_regional_xarray(store_path)
+    ds = open_regional_xarray(store_path, allow_partial=allow_partial)
     try:
         g = grid or RegionalGridConfig.from_dict(json.loads(ds.attrs["grid_config_json"]))
 
@@ -147,10 +148,19 @@ def validate_regional_store(
             if degenerate_channels:
                 hard_failures.append(f"Spatially constant (cloned cell) channels: {degenerate_channels}")
 
+        recomputed_fp = compute_zarr_full_content_fingerprint(store_path)
+        stored_fp = ds.attrs.get("full_content_fingerprint_sha256")
+        if stored_fp is not None and recomputed_fp != stored_fp:
+            hard_failures.append(
+                f"Full-content Zarr fingerprint mismatch: recomputed {recomputed_fp} != stored {stored_fp}"
+            )
+
         report = {
             "store_path": str(store_path),
             "validation_passed": len(hard_failures) == 0,
             "holdout_2025_accessed": False,
+            "dataset_complete_for_planned_span": bool(ds.attrs.get("dataset_complete_for_planned_span", True)),
+            "full_content_fingerprint_sha256": recomputed_fp,
             "temporal_qa": {
                 "n_timesteps": int(len(ts_utc)),
                 "expected_hourly_steps": int(expected_steps),

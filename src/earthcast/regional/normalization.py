@@ -15,7 +15,7 @@ from earthcast.regional.config import (
     PARTITION_RANGES_UTC,
     validate_permitted_timestamps,
 )
-from earthcast.regional.storage import open_regional_zarr_arrays
+from earthcast.regional.storage import compute_zarr_full_content_fingerprint, open_regional_zarr_arrays
 
 BOUNDED_DIRECTIONAL_CHANNELS: tuple[str, ...] = ("wind_direction_sin", "wind_direction_cos")
 
@@ -120,9 +120,10 @@ class RegionalChannelNormalizer:
         *,
         train_end_exclusive_utc: pd.Timestamp | None = None,
         chunk_size: int = 1000,
+        allow_partial: bool = False,
     ) -> "RegionalChannelNormalizer":
         """Stream train-only (2015-2022) statistics directly from a regional Zarr store."""
-        weather_arr, _, ts_utc, _ = open_regional_zarr_arrays(store_path)
+        weather_arr, _, ts_utc, attrs = open_regional_zarr_arrays(store_path, allow_partial=allow_partial)
         cutoff = train_end_exclusive_utc or pd.Timestamp("2023-01-01 00:00:00", tz="UTC")
         if cutoff > pd.Timestamp("2023-01-01 00:00:00", tz="UTC"):
             raise PermissionError(f"Normalization fit cutoff {cutoff} cannot include dev/eval years >= 2023")
@@ -172,13 +173,7 @@ class RegionalChannelNormalizer:
                     sum_x2 += np.sum(blk ** 2, axis=0)
                     total_count += int(blk.shape[0])
 
-        storage_fp = None
-        sr_candidate = Path("reports/data/task11/storage-report.json")
-        if sr_candidate.exists():
-            try:
-                storage_fp = json.loads(sr_candidate.read_text(encoding="utf-8")).get("store_fingerprint_sha256")
-            except Exception:
-                storage_fp = None
+        storage_fp = attrs.get("full_content_fingerprint_sha256") or compute_zarr_full_content_fingerprint(store_path)
 
         return self._finalize_stats(
             sum_x=sum_x,
