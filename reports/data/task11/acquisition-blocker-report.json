@@ -36,5 +36,22 @@
     "copernicus_cds": "Unauthenticated in environment (~/.cdsapirc / CDSAPI_KEY / cdsapi missing; interactive account and license acceptance required)",
     "open_meteo_archive": "HTTP 429 Daily API request limit exceeded after 10 semi-annual 81-cell partitions (Retry-After=35739s, window=86400.0s)"
   },
+  "historical_partial_status": "PARTIAL / BLOCKED (2026-12-09, 10/20 partitions, 43,824h)",
+  "resolution": {
+    "status": "RESOLVED",
+    "resolved_date_utc": "2026-12-10T02:05:45+00:00",
+    "resumed_without_force": true,
+    "reused_task11_partitions": 10,
+    "newly_downloaded_task11_1_partitions": 10,
+    "intermediate_hourly_quota_pause": "2022_H2 hit hourly limit Retry-After=1399s at 2026-12-10T01:37:24Z; resumed cleanly at 2026-12-10T02:01:24Z",
+    "final_completed_partitions": 20,
+    "final_completed_hours": 87672,
+    "final_date_range_utc": {
+      "start": "2015-01-01T00:00:00+00:00",
+      "end": "2024-12-31T23:00:00+00:00"
+    },
+    "full_content_fingerprint_sha256": "6b4a7ea668f57bb68aec0ea0a64339d28019b22bdc36817cf6a7540ab84082fd",
+    "cds_land_sea_mask_status": "Remains unavailable without interactive CDS auth; not fabricated"
+  },
   "holdout_2025_accessed": false
 }

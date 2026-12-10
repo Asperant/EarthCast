@@ -7,21 +7,23 @@
 - **Strict 2025 Holdout Policy**: `holdout_2025_accessed = False`. Acquisition and validation hard-reject dates `>= 2025-01-01` prior to any provider access.
 
 ## 2. Storage, Coverage & Data Quality Verification
-- **Dataset Completion Status**: `PARTIAL DUE TO PROVIDER DAILY QUOTA (43,824 / 87,672 planned hours; pending 2020–2024 resumes cleanly after quota reset)`.
-- **Verified Acquired Temporal Span**: `2015-01-01T00:00:00+00:00` to `2019-12-31T23:00:00+00:00` (`43,824` hourly steps, `0` gaps, `81/81` unique spatial cells).
-- **Storage Format**: Chunked Xarray/Zarr v2 (`float32`, chunks `[168, 11, 9, 9]`, `blosc_zstd`), compressed size `60.81 MiB` vs `148.95 MiB` uncompressed.
-- **Static Features**: `static_features.shape = (3, 9, 9)` (`latitude`, `longitude`, `elevation_m`). Fractional CDS `land_sea_mask` is explicitly marked unavailable without CDS authentication.
-- **Benchmark Target Alignment**: Matched on exact `forecast_origin` (`train=43,656/69,936`, `dev=0/8,736`, `eval=0/8,760`, `full_coverage=False`).
+- **Dataset Completion Status**: `COMPLETE (2015–2024)`.
+- **Verified Acquired Temporal Span**: `2015-01-01T00:00:00+00:00` to `2024-12-31T23:00:00+00:00` (`87,672` hourly steps, `0` gaps, `81/81` unique spatial cells).
+- **Storage Format**: Chunked Xarray/Zarr v2 (`float32`, chunks `[168, 11, 9, 9]`, `blosc_zstd`), compressed size `121.57 MiB` vs `297.99 MiB` uncompressed.
+- **Full-Content Dataset Fingerprint (SHA-256)**: `6b4a7ea668f57bb68aec0ea0a64339d28019b22bdc36817cf6a7540ab84082fd`.
+- **Static Features**: `static_features.shape = (3, 9, 9)` (`latitude`, `longitude`, `elevation_m`). Fractional CDS `land_sea_mask` is explicitly marked unavailable without CDS authentication; elevation groups report `near-zero-elevation` (`26` cells) vs `elevated` (`55` cells).
+- **Benchmark Target Alignment**: Matched on exact `forecast_origin` (`train=69,936/69,936`, `dev=8,736/8,736`, `eval=8,760/8,760`, `full_coverage=True`).
 
-## 3. Acquired Training-Period (`2015–2019`) Spatial Diagnostics
-- **Mean Temperature Range Across Grid**: `10.50 °C` to `21.28 °C` (elevation vs mean temp `r = -0.9909`).
-- **Annual Precipitation Range**: `346.0` to `1256.8 mm/yr`.
-- **Regional Precursor Signal (`2015–2019` `target_rain_24h`)**: Positive origins mean coverage `37.1%` vs negative origins `4.6%`.
+## 3. Acquired Training-Period (`2015–2022`) Spatial Diagnostics
+- **Mean Temperature Range Across Grid**: `10.62 °C` to `21.31 °C` (elevation vs mean temp `r = -0.9907`).
+- **Annual Precipitation Range**: `323.2` to `1178.8 mm/yr`.
+- **Regional Precursor Signal (`2015–2022` `target_rain_24h`)**: Positive origins mean coverage `37.2%` vs negative origins `4.7%`.
 
-## 4. Measured Lazy DataLoader Performance
-- **NumPy Zarr (`L=24h, bs=32, normalized`)**: `1159.7 samples/s`
-- **PyTorch DataLoader (`L=24h, bs=32, nw=0`)**: `1105.2 samples/s`
-- **PyTorch DataLoader (`L=24h, bs=32, nw=2`)**: `1349.5 samples/s`
+## 4. Measured Lazy DataLoader & CNN Readiness Verification
+- **NumPy Zarr (`L=24h, bs=32, normalized`)**: `1020.5 samples/s`
+- **PyTorch DataLoader (`L=24h, bs=32, nw=0`)**: `1256.0 samples/s`
+- **PyTorch DataLoader (`L=24h, bs=32, nw=2`)**: `1419.1 samples/s`
+- **CNN Readiness**: `cnn_ready=True` (`30` split/mode/loader checks).
 
 ## 5. Visualizations (`22/22` Figures)
 All spatial maps and diagnostics under `reports/data/task11/figures/` are generated directly from verified regional observations without fabricated boundaries or placeholder metrics.

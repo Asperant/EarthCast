@@ -1,0 +1,1039 @@
+{
+  "store_path": "data/regional/era5_9x9_2015_2024.zarr",
+  "dataset_fingerprint_sha256": "6b4a7ea668f57bb68aec0ea0a64339d28019b22bdc36817cf6a7540ab84082fd",
+  "dataset_complete_for_planned_span": true,
+  "full_coverage_verified": true,
+  "dev_eval_chronological_order_enforced": true,
+  "all_shape_and_finiteness_checks_passed": true,
+  "holdout_2025_accessed": false,
+  "cnn_ready": true,
+  "checks_count": 30,
+  "checks": [
+    {
+      "split": "train",
+      "mode_label": "spatial",
+      "target_mode": "regression",
+      "n_samples_in_split": 69936,
+      "expected_batch_shape": [
+        16,
+        11,
+        9,
+        9
+      ],
+      "numpy_batch_shape": [
+        16,
+        11,
+        9,
+        9
+      ],
+      "pytorch_batch_shape": [
+        16,
+        11,
+        9,
+        9
+      ],
+      "target_shape": [
+        16
+      ],
+      "numpy_batch_sec": 0.023459654999896884,
+      "pytorch_batch_sec": 0.014494756003841758,
+      "passed": true
+    },
+    {
+      "split": "train",
+      "mode_label": "spatial",
+      "target_mode": "classification",
+      "n_samples_in_split": 69936,
+      "expected_batch_shape": [
+        16,
+        11,
+        9,
+        9
+      ],
+      "numpy_batch_shape": [
+        16,
+        11,
+        9,
+        9
+      ],
+      "pytorch_batch_shape": [
+        16,
+        11,
+        9,
+        9
+      ],
+      "target_shape": [
+        16
+      ],
+      "numpy_batch_sec": 0.01969843100232538,
+      "pytorch_batch_sec": 0.015183258001343347,
+      "passed": true
+    },
+    {
+      "split": "train",
+      "mode_label": "spatial_with_static",
+      "target_mode": "regression",
+      "n_samples_in_split": 69936,
+      "expected_batch_shape": [
+        16,
+        14,
+        9,
+        9
+      ],
+      "numpy_batch_shape": [
+        16,
+        14,
+        9,
+        9
+      ],
+      "pytorch_batch_shape": [
+        16,
+        14,
+        9,
+        9
+      ],
+      "target_shape": [
+        16
+      ],
+      "numpy_batch_sec": 0.014926012001524214,
+      "pytorch_batch_sec": 0.013738804002059624,
+      "passed": true
+    },
+    {
+      "split": "train",
+      "mode_label": "spatial_with_static",
+      "target_mode": "classification",
+      "n_samples_in_split": 69936,
+      "expected_batch_shape": [
+        16,
+        14,
+        9,
+        9
+      ],
+      "numpy_batch_shape": [
+        16,
+        14,
+        9,
+        9
+      ],
+      "pytorch_batch_shape": [
+        16,
+        14,
+        9,
+        9
+      ],
+      "target_shape": [
+        16
+      ],
+      "numpy_batch_sec": 0.021651782997651026,
+      "pytorch_batch_sec": 0.01811691799957771,
+      "passed": true
+    },
+    {
+      "split": "train",
+      "mode_label": "temporal",
+      "target_mode": "regression",
+      "n_samples_in_split": 69936,
+      "expected_batch_shape": [
+        16,
+        24,
+        11
+      ],
+      "numpy_batch_shape": [
+        16,
+        24,
+        11
+      ],
+      "pytorch_batch_shape": [
+        16,
+        24,
+        11
+      ],
+      "target_shape": [
+        16
+      ],
+      "numpy_batch_sec": 0.02023266900505405,
+      "pytorch_batch_sec": 0.01917458499519853,
+      "passed": true
+    },
+    {
+      "split": "train",
+      "mode_label": "temporal",
+      "target_mode": "classification",
+      "n_samples_in_split": 69936,
+      "expected_batch_shape": [
+        16,
+        24,
+        11
+      ],
+      "numpy_batch_shape": [
+        16,
+        24,
+        11
+      ],
+      "pytorch_batch_shape": [
+        16,
+        24,
+        11
+      ],
+      "target_shape": [
+        16
+      ],
+      "numpy_batch_sec": 0.020608817001630086,
+      "pytorch_batch_sec": 0.018054173997370526,
+      "passed": true
+    },
+    {
+      "split": "train",
+      "mode_label": "spatiotemporal",
+      "target_mode": "regression",
+      "n_samples_in_split": 69936,
+      "expected_batch_shape": [
+        16,
+        24,
+        11,
+        9,
+        9
+      ],
+      "numpy_batch_shape": [
+        16,
+        24,
+        11,
+        9,
+        9
+      ],
+      "pytorch_batch_shape": [
+        16,
+        24,
+        11,
+        9,
+        9
+      ],
+      "target_shape": [
+        16
+      ],
+      "numpy_batch_sec": 0.01966688399988925,
+      "pytorch_batch_sec": 0.017761178001819644,
+      "passed": true
+    },
+    {
+      "split": "train",
+      "mode_label": "spatiotemporal",
+      "target_mode": "classification",
+      "n_samples_in_split": 69936,
+      "expected_batch_shape": [
+        16,
+        24,
+        11,
+        9,
+        9
+      ],
+      "numpy_batch_shape": [
+        16,
+        24,
+        11,
+        9,
+        9
+      ],
+      "pytorch_batch_shape": [
+        16,
+        24,
+        11,
+        9,
+        9
+      ],
+      "target_shape": [
+        16
+      ],
+      "numpy_batch_sec": 0.023167634004494175,
+      "pytorch_batch_sec": 0.018553351001173723,
+      "passed": true
+    },
+    {
+      "split": "train",
+      "mode_label": "hybrid",
+      "target_mode": "regression",
+      "n_samples_in_split": 69936,
+      "expected_batch_shape": [
+        [
+          16,
+          24,
+          11,
+          9,
+          9
+        ],
+        [
+          16,
+          140
+        ]
+      ],
+      "numpy_batch_shape": [
+        [
+          16,
+          24,
+          11,
+          9,
+          9
+        ],
+        [
+          16,
+          140
+        ]
+      ],
+      "pytorch_batch_shape": [
+        [
+          16,
+          24,
+          11,
+          9,
+          9
+        ],
+        [
+          16,
+          140
+        ]
+      ],
+      "target_shape": [
+        16
+      ],
+      "numpy_batch_sec": 0.02066572200419614,
+      "pytorch_batch_sec": 0.01961295699584298,
+      "passed": true
+    },
+    {
+      "split": "train",
+      "mode_label": "hybrid",
+      "target_mode": "classification",
+      "n_samples_in_split": 69936,
+      "expected_batch_shape": [
+        [
+          16,
+          24,
+          11,
+          9,
+          9
+        ],
+        [
+          16,
+          140
+        ]
+      ],
+      "numpy_batch_shape": [
+        [
+          16,
+          24,
+          11,
+          9,
+          9
+        ],
+        [
+          16,
+          140
+        ]
+      ],
+      "pytorch_batch_shape": [
+        [
+          16,
+          24,
+          11,
+          9,
+          9
+        ],
+        [
+          16,
+          140
+        ]
+      ],
+      "target_shape": [
+        16
+      ],
+      "numpy_batch_sec": 0.021176456997636706,
+      "pytorch_batch_sec": 0.020197493002342526,
+      "passed": true
+    },
+    {
+      "split": "dev",
+      "mode_label": "spatial",
+      "target_mode": "regression",
+      "n_samples_in_split": 8736,
+      "expected_batch_shape": [
+        16,
+        11,
+        9,
+        9
+      ],
+      "numpy_batch_shape": [
+        16,
+        11,
+        9,
+        9
+      ],
+      "pytorch_batch_shape": [
+        16,
+        11,
+        9,
+        9
+      ],
+      "target_shape": [
+        16
+      ],
+      "numpy_batch_sec": 0.023657231002289336,
+      "pytorch_batch_sec": 0.013471647995174862,
+      "passed": true
+    },
+    {
+      "split": "dev",
+      "mode_label": "spatial",
+      "target_mode": "classification",
+      "n_samples_in_split": 8736,
+      "expected_batch_shape": [
+        16,
+        11,
+        9,
+        9
+      ],
+      "numpy_batch_shape": [
+        16,
+        11,
+        9,
+        9
+      ],
+      "pytorch_batch_shape": [
+        16,
+        11,
+        9,
+        9
+      ],
+      "target_shape": [
+        16
+      ],
+      "numpy_batch_sec": 0.018758689002424944,
+      "pytorch_batch_sec": 0.009529798997391481,
+      "passed": true
+    },
+    {
+      "split": "dev",
+      "mode_label": "spatial_with_static",
+      "target_mode": "regression",
+      "n_samples_in_split": 8736,
+      "expected_batch_shape": [
+        16,
+        14,
+        9,
+        9
+      ],
+      "numpy_batch_shape": [
+        16,
+        14,
+        9,
+        9
+      ],
+      "pytorch_batch_shape": [
+        16,
+        14,
+        9,
+        9
+      ],
+      "target_shape": [
+        16
+      ],
+      "numpy_batch_sec": 0.01648821299750125,
+      "pytorch_batch_sec": 0.00856501900125295,
+      "passed": true
+    },
+    {
+      "split": "dev",
+      "mode_label": "spatial_with_static",
+      "target_mode": "classification",
+      "n_samples_in_split": 8736,
+      "expected_batch_shape": [
+        16,
+        14,
+        9,
+        9
+      ],
+      "numpy_batch_shape": [
+        16,
+        14,
+        9,
+        9
+      ],
+      "pytorch_batch_shape": [
+        16,
+        14,
+        9,
+        9
+      ],
+      "target_shape": [
+        16
+      ],
+      "numpy_batch_sec": 0.01373672099725809,
+      "pytorch_batch_sec": 0.006791583000449464,
+      "passed": true
+    },
+    {
+      "split": "dev",
+      "mode_label": "temporal",
+      "target_mode": "regression",
+      "n_samples_in_split": 8736,
+      "expected_batch_shape": [
+        16,
+        24,
+        11
+      ],
+      "numpy_batch_shape": [
+        16,
+        24,
+        11
+      ],
+      "pytorch_batch_shape": [
+        16,
+        24,
+        11
+      ],
+      "target_shape": [
+        16
+      ],
+      "numpy_batch_sec": 0.017816530998970848,
+      "pytorch_batch_sec": 0.008284370000183117,
+      "passed": true
+    },
+    {
+      "split": "dev",
+      "mode_label": "temporal",
+      "target_mode": "classification",
+      "n_samples_in_split": 8736,
+      "expected_batch_shape": [
+        16,
+        24,
+        11
+      ],
+      "numpy_batch_shape": [
+        16,
+        24,
+        11
+      ],
+      "pytorch_batch_shape": [
+        16,
+        24,
+        11
+      ],
+      "target_shape": [
+        16
+      ],
+      "numpy_batch_sec": 0.021154270005354192,
+      "pytorch_batch_sec": 0.009023026999784634,
+      "passed": true
+    },
+    {
+      "split": "dev",
+      "mode_label": "spatiotemporal",
+      "target_mode": "regression",
+      "n_samples_in_split": 8736,
+      "expected_batch_shape": [
+        16,
+        24,
+        11,
+        9,
+        9
+      ],
+      "numpy_batch_shape": [
+        16,
+        24,
+        11,
+        9,
+        9
+      ],
+      "pytorch_batch_shape": [
+        16,
+        24,
+        11,
+        9,
+        9
+      ],
+      "target_shape": [
+        16
+      ],
+      "numpy_batch_sec": 0.018926548000308685,
+      "pytorch_batch_sec": 0.010590578996925615,
+      "passed": true
+    },
+    {
+      "split": "dev",
+      "mode_label": "spatiotemporal",
+      "target_mode": "classification",
+      "n_samples_in_split": 8736,
+      "expected_batch_shape": [
+        16,
+        24,
+        11,
+        9,
+        9
+      ],
+      "numpy_batch_shape": [
+        16,
+        24,
+        11,
+        9,
+        9
+      ],
+      "pytorch_batch_shape": [
+        16,
+        24,
+        11,
+        9,
+        9
+      ],
+      "target_shape": [
+        16
+      ],
+      "numpy_batch_sec": 0.018977642997924704,
+      "pytorch_batch_sec": 0.008806532998278271,
+      "passed": true
+    },
+    {
+      "split": "dev",
+      "mode_label": "hybrid",
+      "target_mode": "regression",
+      "n_samples_in_split": 8736,
+      "expected_batch_shape": [
+        [
+          16,
+          24,
+          11,
+          9,
+          9
+        ],
+        [
+          16,
+          140
+        ]
+      ],
+      "numpy_batch_shape": [
+        [
+          16,
+          24,
+          11,
+          9,
+          9
+        ],
+        [
+          16,
+          140
+        ]
+      ],
+      "pytorch_batch_shape": [
+        [
+          16,
+          24,
+          11,
+          9,
+          9
+        ],
+        [
+          16,
+          140
+        ]
+      ],
+      "target_shape": [
+        16
+      ],
+      "numpy_batch_sec": 0.02053190999868093,
+      "pytorch_batch_sec": 0.012985813998966478,
+      "passed": true
+    },
+    {
+      "split": "dev",
+      "mode_label": "hybrid",
+      "target_mode": "classification",
+      "n_samples_in_split": 8736,
+      "expected_batch_shape": [
+        [
+          16,
+          24,
+          11,
+          9,
+          9
+        ],
+        [
+          16,
+          140
+        ]
+      ],
+      "numpy_batch_shape": [
+        [
+          16,
+          24,
+          11,
+          9,
+          9
+        ],
+        [
+          16,
+          140
+        ]
+      ],
+      "pytorch_batch_shape": [
+        [
+          16,
+          24,
+          11,
+          9,
+          9
+        ],
+        [
+          16,
+          140
+        ]
+      ],
+      "target_shape": [
+        16
+      ],
+      "numpy_batch_sec": 0.022529516005306505,
+      "pytorch_batch_sec": 0.017609751004783902,
+      "passed": true
+    },
+    {
+      "split": "eval",
+      "mode_label": "spatial",
+      "target_mode": "regression",
+      "n_samples_in_split": 8760,
+      "expected_batch_shape": [
+        16,
+        11,
+        9,
+        9
+      ],
+      "numpy_batch_shape": [
+        16,
+        11,
+        9,
+        9
+      ],
+      "pytorch_batch_shape": [
+        16,
+        11,
+        9,
+        9
+      ],
+      "target_shape": [
+        16
+      ],
+      "numpy_batch_sec": 0.019108166001387872,
+      "pytorch_batch_sec": 0.007173317004344426,
+      "passed": true
+    },
+    {
+      "split": "eval",
+      "mode_label": "spatial",
+      "target_mode": "classification",
+      "n_samples_in_split": 8760,
+      "expected_batch_shape": [
+        16,
+        11,
+        9,
+        9
+      ],
+      "numpy_batch_shape": [
+        16,
+        11,
+        9,
+        9
+      ],
+      "pytorch_batch_shape": [
+        16,
+        11,
+        9,
+        9
+      ],
+      "target_shape": [
+        16
+      ],
+      "numpy_batch_sec": 0.015305464999983087,
+      "pytorch_batch_sec": 0.007359559000178706,
+      "passed": true
+    },
+    {
+      "split": "eval",
+      "mode_label": "spatial_with_static",
+      "target_mode": "regression",
+      "n_samples_in_split": 8760,
+      "expected_batch_shape": [
+        16,
+        14,
+        9,
+        9
+      ],
+      "numpy_batch_shape": [
+        16,
+        14,
+        9,
+        9
+      ],
+      "pytorch_batch_shape": [
+        16,
+        14,
+        9,
+        9
+      ],
+      "target_shape": [
+        16
+      ],
+      "numpy_batch_sec": 0.01913757500005886,
+      "pytorch_batch_sec": 0.006493581000540871,
+      "passed": true
+    },
+    {
+      "split": "eval",
+      "mode_label": "spatial_with_static",
+      "target_mode": "classification",
+      "n_samples_in_split": 8760,
+      "expected_batch_shape": [
+        16,
+        14,
+        9,
+        9
+      ],
+      "numpy_batch_shape": [
+        16,
+        14,
+        9,
+        9
+      ],
+      "pytorch_batch_shape": [
+        16,
+        14,
+        9,
+        9
+      ],
+      "target_shape": [
+        16
+      ],
+      "numpy_batch_sec": 0.024523427004169207,
+      "pytorch_batch_sec": 0.008993616997031495,
+      "passed": true
+    },
+    {
+      "split": "eval",
+      "mode_label": "temporal",
+      "target_mode": "regression",
+      "n_samples_in_split": 8760,
+      "expected_batch_shape": [
+        16,
+        24,
+        11
+      ],
+      "numpy_batch_shape": [
+        16,
+        24,
+        11
+      ],
+      "pytorch_batch_shape": [
+        16,
+        24,
+        11
+      ],
+      "target_shape": [
+        16
+      ],
+      "numpy_batch_sec": 0.018644840994966216,
+      "pytorch_batch_sec": 0.0076746449994971044,
+      "passed": true
+    },
+    {
+      "split": "eval",
+      "mode_label": "temporal",
+      "target_mode": "classification",
+      "n_samples_in_split": 8760,
+      "expected_batch_shape": [
+        16,
+        24,
+        11
+      ],
+      "numpy_batch_shape": [
+        16,
+        24,
+        11
+      ],
+      "pytorch_batch_shape": [
+        16,
+        24,
+        11
+      ],
+      "target_shape": [
+        16
+      ],
+      "numpy_batch_sec": 0.019619893995695747,
+      "pytorch_batch_sec": 0.008592129001044668,
+      "passed": true
+    },
+    {
+      "split": "eval",
+      "mode_label": "spatiotemporal",
+      "target_mode": "regression",
+      "n_samples_in_split": 8760,
+      "expected_batch_shape": [
+        16,
+        24,
+        11,
+        9,
+        9
+      ],
+      "numpy_batch_shape": [
+        16,
+        24,
+        11,
+        9,
+        9
+      ],
+      "pytorch_batch_shape": [
+        16,
+        24,
+        11,
+        9,
+        9
+      ],
+      "target_shape": [
+        16
+      ],
+      "numpy_batch_sec": 0.017194997999467887,
+      "pytorch_batch_sec": 0.00755070400191471,
+      "passed": true
+    },
+    {
+      "split": "eval",
+      "mode_label": "spatiotemporal",
+      "target_mode": "classification",
+      "n_samples_in_split": 8760,
+      "expected_batch_shape": [
+        16,
+        24,
+        11,
+        9,
+        9
+      ],
+      "numpy_batch_shape": [
+        16,
+        24,
+        11,
+        9,
+        9
+      ],
+      "pytorch_batch_shape": [
+        16,
+        24,
+        11,
+        9,
+        9
+      ],
+      "target_shape": [
+        16
+      ],
+      "numpy_batch_sec": 0.021411621004517656,
+      "pytorch_batch_sec": 0.012115949000872206,
+      "passed": true
+    },
+    {
+      "split": "eval",
+      "mode_label": "hybrid",
+      "target_mode": "regression",
+      "n_samples_in_split": 8760,
+      "expected_batch_shape": [
+        [
+          16,
+          24,
+          11,
+          9,
+          9
+        ],
+        [
+          16,
+          140
+        ]
+      ],
+      "numpy_batch_shape": [
+        [
+          16,
+          24,
+          11,
+          9,
+          9
+        ],
+        [
+          16,
+          140
+        ]
+      ],
+      "pytorch_batch_shape": [
+        [
+          16,
+          24,
+          11,
+          9,
+          9
+        ],
+        [
+          16,
+          140
+        ]
+      ],
+      "target_shape": [
+        16
+      ],
+      "numpy_batch_sec": 0.020375004001834895,
+      "pytorch_batch_sec": 0.01135807299579028,
+      "passed": true
+    },
+    {
+      "split": "eval",
+      "mode_label": "hybrid",
+      "target_mode": "classification",
+      "n_samples_in_split": 8760,
+      "expected_batch_shape": [
+        [
+          16,
+          24,
+          11,
+          9,
+          9
+        ],
+        [
+          16,
+          140
+        ]
+      ],
+      "numpy_batch_shape": [
+        [
+          16,
+          24,
+          11,
+          9,
+          9
+        ],
+        [
+          16,
+          140
+        ]
+      ],
+      "pytorch_batch_shape": [
+        [
+          16,
+          24,
+          11,
+          9,
+          9
+        ],
+        [
+          16,
+          140
+        ]
+      ],
+      "target_shape": [
+        16
+      ],
+      "numpy_batch_sec": 0.02221258399367798,
+      "pytorch_batch_sec": 0.011722142000508029,
+      "passed": true
+    }
+  ]
+}

@@ -2,11 +2,13 @@
   "store_path": "data/regional/era5_9x9_2015_2024.zarr",
   "validation_passed": true,
   "holdout_2025_accessed": false,
+  "dataset_complete_for_planned_span": true,
+  "full_content_fingerprint_sha256": "6b4a7ea668f57bb68aec0ea0a64339d28019b22bdc36817cf6a7540ab84082fd",
   "temporal_qa": {
-    "n_timesteps": 43824,
-    "expected_hourly_steps": 43824,
+    "n_timesteps": 87672,
+    "expected_hourly_steps": 87672,
     "first_timestamp_utc": "2015-01-01T00:00:00+00:00",
-    "last_timestamp_utc": "2019-12-31T23:00:00+00:00",
+    "last_timestamp_utc": "2024-12-31T23:00:00+00:00",
     "has_duplicates": false,
     "is_monotonic_increasing": true,
     "missing_hourly_gaps": 0

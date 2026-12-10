@@ -2,7 +2,7 @@
   "store_path": "data/regional/era5_9x9_2015_2024.zarr",
   "format": "zarr_v2_xarray",
   "dims": {
-    "time": 43824,
+    "time": 87672,
     "channel": 11,
     "latitude": 9,
     "longitude": 9
@@ -34,24 +34,27 @@
   },
   "compressor": "blosc_zstd_level5_bitshuffle",
   "dtype": "float32",
-  "uncompressed_bytes": 156189708,
-  "compressed_disk_bytes": 63761491,
-  "compression_ratio": 2.4495930937374095,
-  "write_seconds": 2.172305141000834,
-  "store_fingerprint_sha256": "a811fc8da12a19ced7efc62b3bc61ee9b9f8354f564afc76dca891b2a60e1462",
+  "uncompressed_bytes": 312463980,
+  "compressed_disk_bytes": 127473210,
+  "compression_ratio": 2.451212925445276,
+  "write_seconds": 3.9961786700005177,
+  "fingerprint_type": "full_content_streaming_sha256",
+  "full_content_fingerprint_sha256": "6b4a7ea668f57bb68aec0ea0a64339d28019b22bdc36817cf6a7540ab84082fd",
+  "legacy_sampled_fingerprint_note": "Task 11.1 full-content streaming SHA-256 covers 100% of dynamic weather values, static features, timestamps, coordinates, shapes, and ordering; distinct from and not equivalent to Task 11's first/last-24h sampled digest.",
+  "dataset_complete_for_planned_span": true,
   "quantization_f64_to_f32": {
     "overall_max_abs_error": 4.8828125045474735e-05,
-    "overall_mean_abs_error": 2.8161566486725735e-06,
+    "overall_mean_abs_error": 2.8120553289885682e-06,
     "per_channel": {
       "temperature_2m": {
         "max_abs_error": 1.5258789076710855e-06,
-        "mean_abs_error": 3.222967863461349e-07,
-        "rmse_error": 4.261880362433351e-07
+        "mean_abs_error": 3.2641491433501536e-07,
+        "rmse_error": 4.31740800474205e-07
       },
       "dew_point_2m": {
         "max_abs_error": 1.5258789076710855e-06,
-        "mean_abs_error": 1.994573953390539e-07,
-        "rmse_error": 2.875143770133649e-07
+        "mean_abs_error": 1.9934231077753387e-07,
+        "rmse_error": 2.8698627163678193e-07
       },
       "relative_humidity_2m": {
         "max_abs_error": 0.0,
@@ -60,33 +63,33 @@
       },
       "precipitation": {
         "max_abs_error": 3.8146972691777137e-07,
-        "mean_abs_error": 1.7711832002313524e-09,
-        "rmse_error": 9.855386224555489e-09
+        "mean_abs_error": 1.680692705050794e-09,
+        "rmse_error": 9.58424301094002e-09
       },
       "surface_pressure": {
         "max_abs_error": 4.8828125045474735e-05,
-        "mean_abs_error": 1.4820899861491826e-05,
-        "rmse_error": 1.7576733693885115e-05
+        "mean_abs_error": 1.4802264231210423e-05,
+        "rmse_error": 1.753890678103323e-05
       },
       "pressure_msl": {
         "max_abs_error": 4.8828125045474735e-05,
-        "mean_abs_error": 1.542684557110145e-05,
-        "rmse_error": 1.859749190341483e-05
+        "mean_abs_error": 1.5393945208212853e-05,
+        "rmse_error": 1.8533526938322956e-05
       },
       "wind_speed_10m": {
         "max_abs_error": 3.051757815342171e-06,
-        "mean_abs_error": 1.8352247485135588e-07,
-        "rmse_error": 2.801889922814603e-07
+        "mean_abs_error": 1.8590463030923688e-07,
+        "rmse_error": 2.829550839348853e-07
       },
       "wind_direction_sin": {
         "max_abs_error": 2.9468782192232368e-08,
-        "mean_abs_error": 1.050520233301221e-08,
-        "rmse_error": 1.3638906095095958e-08
+        "mean_abs_error": 1.0534166880890489e-08,
+        "rmse_error": 1.3667815425761206e-08
       },
       "wind_direction_cos": {
         "max_abs_error": 2.9468782192232368e-08,
-        "mean_abs_error": 1.2424660735247443e-08,
-        "rmse_error": 1.5415700382012174e-08
+        "mean_abs_error": 1.252246444324992e-08,
+        "rmse_error": 1.5493855772494908e-08
       },
       "cloud_cover": {
         "max_abs_error": 0.0,
@@ -101,8 +104,7 @@
     }
   },
   "first_timestamp_utc": "2015-01-01T00:00:00+00:00",
-  "last_timestamp_utc": "2019-12-31T23:00:00+00:00",
-  "dataset_complete_for_planned_span": false,
+  "last_timestamp_utc": "2024-12-31T23:00:00+00:00",
   "expected_full_steps": 87672,
   "completed_partition_ids": [
     "2015_H1",
@@ -114,6 +116,17 @@
     "2018_H1",
     "2018_H2",
     "2019_H1",
-    "2019_H2"
-  ]
+    "2019_H2",
+    "2020_H1",
+    "2020_H2",
+    "2021_H1",
+    "2021_H2",
+    "2022_H1",
+    "2022_H2",
+    "2023_H1",
+    "2023_H2",
+    "2024_H1",
+    "2024_H2"
+  ],
+  "missing_partition_ids": []
 }

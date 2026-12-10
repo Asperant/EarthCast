@@ -1,8 +1,8 @@
 {
   "store_path": "data/regional/era5_9x9_2015_2024.zarr",
-  "n_total_origins_train": 43656,
-  "materialized_all_24h_windows_estimated_gb": 3.73,
-  "lazy_index_ram_kib": 12767.5458984375,
+  "n_total_origins_train": 69936,
+  "materialized_all_24h_windows_estimated_gb": 5.98,
+  "lazy_index_ram_kib": 22623.1162109375,
   "python_version": "3.10.12",
   "cpu_count": 12,
   "records": [
@@ -14,12 +14,12 @@
       "normalized": false,
       "num_workers": 0,
       "n_samples_measured": 8,
-      "first_batch_cold_sec": 0.009923109000737895,
-      "warm_total_sec": 0.0066108969986089505,
-      "samples_per_sec": 1210.1232255900131,
+      "first_batch_cold_sec": 0.010217137998552062,
+      "warm_total_sec": 0.006456060997152235,
+      "samples_per_sec": 1239.1456653722441,
       "batch_shape": "[1, 11, 9, 9]",
-      "index_peak_kib": 12767.453125,
-      "batch_peak_mib": 1.163686752319336
+      "index_peak_kib": 22623.1162109375,
+      "batch_peak_mib": 1.3643732070922852
     },
     {
       "backend": "numpy_zarr",
@@ -29,12 +29,12 @@
       "normalized": false,
       "num_workers": 0,
       "n_samples_measured": 128,
-      "first_batch_cold_sec": 0.006821553000918357,
-      "warm_total_sec": 0.08065114199962409,
-      "samples_per_sec": 1587.082300714311,
+      "first_batch_cold_sec": 0.0067018079935223795,
+      "warm_total_sec": 0.07927289199869847,
+      "samples_per_sec": 1614.6755438429261,
       "batch_shape": "[16, 11, 9, 9]",
-      "index_peak_kib": 12767.453125,
-      "batch_peak_mib": 1.3837013244628906
+      "index_peak_kib": 22623.1162109375,
+      "batch_peak_mib": 1.5830106735229492
     },
     {
       "backend": "numpy_zarr",
@@ -44,12 +44,12 @@
       "normalized": false,
       "num_workers": 0,
       "n_samples_measured": 256,
-      "first_batch_cold_sec": 0.015840063999348786,
-      "warm_total_sec": 0.13808493499891483,
-      "samples_per_sec": 1853.9314227291472,
+      "first_batch_cold_sec": 0.013731525003095157,
+      "warm_total_sec": 0.14128763399639865,
+      "samples_per_sec": 1811.906624514112,
       "batch_shape": "[32, 11, 9, 9]",
-      "index_peak_kib": 12767.453125,
-      "batch_peak_mib": 1.6152019500732422
+      "index_peak_kib": 22623.1162109375,
+      "batch_peak_mib": 1.8127565383911133
     },
     {
       "backend": "numpy_zarr",
@@ -59,12 +59,12 @@
       "normalized": false,
       "num_workers": 0,
       "n_samples_measured": 512,
-      "first_batch_cold_sec": 0.019441137999820057,
-      "warm_total_sec": 0.2303406430000905,
-      "samples_per_sec": 2222.794871679675,
+      "first_batch_cold_sec": 0.027578283996263053,
+      "warm_total_sec": 0.258335069003806,
+      "samples_per_sec": 1981.922167882119,
       "batch_shape": "[64, 11, 9, 9]",
-      "index_peak_kib": 12767.453125,
-      "batch_peak_mib": 1.853261947631836
+      "index_peak_kib": 22623.1162109375,
+      "batch_peak_mib": 2.0471267700195312
     },
     {
       "backend": "numpy_zarr",
@@ -74,12 +74,12 @@
       "normalized": false,
       "num_workers": 0,
       "n_samples_measured": 1024,
-      "first_batch_cold_sec": 0.04165591499986476,
-      "warm_total_sec": 0.5372757490004005,
-      "samples_per_sec": 1905.9114465991588,
+      "first_batch_cold_sec": 0.043084395001642406,
+      "warm_total_sec": 0.5953445799968904,
+      "samples_per_sec": 1720.0122994406845,
       "batch_shape": "[128, 11, 9, 9]",
-      "index_peak_kib": 12767.453125,
-      "batch_peak_mib": 2.548966407775879
+      "index_peak_kib": 22623.1162109375,
+      "batch_peak_mib": 2.752063751220703
     },
     {
       "backend": "numpy_zarr",
@@ -89,12 +89,12 @@
       "normalized": true,
       "num_workers": 0,
       "n_samples_measured": 256,
-      "first_batch_cold_sec": 0.019179255999915767,
-      "warm_total_sec": 0.16122586900019087,
-      "samples_per_sec": 1587.8345180431122,
+      "first_batch_cold_sec": 0.024963637006294448,
+      "warm_total_sec": 0.17082135399687104,
+      "samples_per_sec": 1498.6416745337892,
       "batch_shape": "[32, 11, 9, 9]",
-      "index_peak_kib": 12766.529296875,
-      "batch_peak_mib": 1.6257638931274414
+      "index_peak_kib": 22616.9794921875,
+      "batch_peak_mib": 1.8226852416992188
     },
     {
       "backend": "numpy_zarr",
@@ -104,12 +104,12 @@
       "normalized": true,
       "num_workers": 0,
       "n_samples_measured": 512,
-      "first_batch_cold_sec": 0.03038826599913591,
-      "warm_total_sec": 0.3278054680013156,
-      "samples_per_sec": 1561.9019509398336,
+      "first_batch_cold_sec": 0.03002027999900747,
+      "warm_total_sec": 0.32024615599948447,
+      "samples_per_sec": 1598.7701660369787,
       "batch_shape": "[64, 11, 9, 9]",
-      "index_peak_kib": 12766.529296875,
-      "batch_peak_mib": 1.8913278579711914
+      "index_peak_kib": 22616.9794921875,
+      "batch_peak_mib": 2.0882034301757812
     },
     {
       "backend": "numpy_zarr",
@@ -119,12 +119,12 @@
       "normalized": false,
       "num_workers": 0,
       "n_samples_measured": 128,
-      "first_batch_cold_sec": 0.021593497000139905,
-      "warm_total_sec": 0.09071251699970162,
-      "samples_per_sec": 1411.0511342158109,
+      "first_batch_cold_sec": 0.02443521600071108,
+      "warm_total_sec": 0.0987499859984382,
+      "samples_per_sec": 1296.202715431518,
       "batch_shape": "[16, 24, 11, 9, 9]",
-      "index_peak_kib": 12763.025390625,
-      "batch_peak_mib": 5.269807815551758
+      "index_peak_kib": 22619.8427734375,
+      "batch_peak_mib": 5.5276641845703125
     },
     {
       "backend": "numpy_zarr",
@@ -134,12 +134,12 @@
       "normalized": false,
       "num_workers": 0,
       "n_samples_measured": 256,
-      "first_batch_cold_sec": 0.031329630999607616,
-      "warm_total_sec": 0.2640514679987973,
-      "samples_per_sec": 969.5079597177851,
+      "first_batch_cold_sec": 0.025435897005081642,
+      "warm_total_sec": 0.19416882000223268,
+      "samples_per_sec": 1318.4403139343194,
       "batch_shape": "[32, 24, 11, 9, 9]",
-      "index_peak_kib": 12763.025390625,
-      "batch_peak_mib": 9.346604347229004
+      "index_peak_kib": 22619.8427734375,
+      "batch_peak_mib": 9.49079704284668
     },
     {
       "backend": "numpy_zarr",
@@ -149,12 +149,12 @@
       "normalized": false,
       "num_workers": 0,
       "n_samples_measured": 512,
-      "first_batch_cold_sec": 0.03604231200006325,
-      "warm_total_sec": 0.3136716989993147,
-      "samples_per_sec": 1632.2798697918827,
+      "first_batch_cold_sec": 0.04937748900556471,
+      "warm_total_sec": 0.3580828189951717,
+      "samples_per_sec": 1429.8368222098466,
       "batch_shape": "[64, 24, 11, 9, 9]",
-      "index_peak_kib": 12763.025390625,
-      "batch_peak_mib": 16.998291015625
+      "index_peak_kib": 22619.8427734375,
+      "batch_peak_mib": 17.2742280960083
     },
     {
       "backend": "numpy_zarr",
@@ -164,12 +164,12 @@
       "normalized": false,
       "num_workers": 0,
       "n_samples_measured": 1024,
-      "first_batch_cold_sec": 0.05078534400126955,
-      "warm_total_sec": 0.6863665710006899,
-      "samples_per_sec": 1491.9141509282083,
+      "first_batch_cold_sec": 0.05384986399440095,
+      "warm_total_sec": 0.6991374100034591,
+      "samples_per_sec": 1464.6620039899362,
       "batch_shape": "[128, 24, 11, 9, 9]",
-      "index_peak_kib": 12763.025390625,
-      "batch_peak_mib": 32.68629550933838
+      "index_peak_kib": 22619.8427734375,
+      "batch_peak_mib": 32.96094226837158
     },
     {
       "backend": "numpy_zarr",
@@ -179,12 +179,12 @@
       "normalized": true,
       "num_workers": 0,
       "n_samples_measured": 256,
-      "first_batch_cold_sec": 0.04373667399886472,
-      "warm_total_sec": 0.22074682600032247,
-      "samples_per_sec": 1159.6995736628442,
+      "first_batch_cold_sec": 0.044740285993611906,
+      "warm_total_sec": 0.25085335099720396,
+      "samples_per_sec": 1020.5165646874433,
       "batch_shape": "[32, 24, 11, 9, 9]",
-      "index_peak_kib": 12759.7802734375,
-      "batch_peak_mib": 9.231618881225586
+      "index_peak_kib": 22618.51953125,
+      "batch_peak_mib": 9.496180534362793
     },
     {
       "backend": "numpy_zarr",
@@ -194,12 +194,12 @@
       "normalized": true,
       "num_workers": 0,
       "n_samples_measured": 512,
-      "first_batch_cold_sec": 0.04656803000034415,
-      "warm_total_sec": 0.4368076459995791,
-      "samples_per_sec": 1172.1406543339065,
+      "first_batch_cold_sec": 0.06217232999915723,
+      "warm_total_sec": 0.4826872179983184,
+      "samples_per_sec": 1060.7283162028618,
       "batch_shape": "[64, 24, 11, 9, 9]",
-      "index_peak_kib": 12759.7802734375,
-      "batch_peak_mib": 16.9984130859375
+      "index_peak_kib": 22618.51953125,
+      "batch_peak_mib": 17.311474800109863
     },
     {
       "backend": "numpy_zarr",
@@ -209,12 +209,12 @@
       "normalized": true,
       "num_workers": 0,
       "n_samples_measured": 128,
-      "first_batch_cold_sec": 0.04074958700039133,
-      "warm_total_sec": 0.13104957199902856,
-      "samples_per_sec": 976.7296302268644,
+      "first_batch_cold_sec": 0.041136234998703,
+      "warm_total_sec": 0.20473991699691396,
+      "samples_per_sec": 625.1834125825563,
       "batch_shape": "[16, 72, 11, 9, 9]",
-      "index_peak_kib": 12767.5458984375,
-      "batch_peak_mib": 14.187652587890625
+      "index_peak_kib": 22617.1845703125,
+      "batch_peak_mib": 14.388595581054688
     },
     {
       "backend": "numpy_zarr",
@@ -224,12 +224,12 @@
       "normalized": true,
       "num_workers": 0,
       "n_samples_measured": 256,
-      "first_batch_cold_sec": 0.031107494000025326,
-      "warm_total_sec": 0.2716189940001641,
-      "samples_per_sec": 942.4966797419379,
+      "first_batch_cold_sec": 0.04988501600018935,
+      "warm_total_sec": 0.3850591730006272,
+      "samples_per_sec": 664.8328827101673,
       "batch_shape": "[32, 72, 11, 9, 9]",
-      "index_peak_kib": 12767.5458984375,
-      "batch_peak_mib": 25.99114990234375
+      "index_peak_kib": 22617.1845703125,
+      "batch_peak_mib": 26.1907958984375
     },
     {
       "backend": "numpy_zarr",
@@ -239,12 +239,12 @@
       "normalized": true,
       "num_workers": 0,
       "n_samples_measured": 512,
-      "first_batch_cold_sec": 0.06083342599958996,
-      "warm_total_sec": 0.6849998210000194,
-      "samples_per_sec": 747.4454507922936,
+      "first_batch_cold_sec": 0.09349276799912332,
+      "warm_total_sec": 0.715157200997055,
+      "samples_per_sec": 715.9265113826468,
       "batch_shape": "[64, 72, 11, 9, 9]",
-      "index_peak_kib": 12767.5458984375,
-      "batch_peak_mib": 49.39295196533203
+      "index_peak_kib": 22617.1845703125,
+      "batch_peak_mib": 49.59387969970703
     },
     {
       "backend": "numpy_zarr",
@@ -254,12 +254,12 @@
       "normalized": true,
       "num_workers": 0,
       "n_samples_measured": 128,
-      "first_batch_cold_sec": 0.05069037000066601,
-      "warm_total_sec": 0.3963851650005381,
-      "samples_per_sec": 322.9182403933463,
+      "first_batch_cold_sec": 0.045000717997027095,
+      "warm_total_sec": 0.35187668700382346,
+      "samples_per_sec": 363.7637977380671,
       "batch_shape": "[16, 168, 11, 9, 9]",
-      "index_peak_kib": 12763.4326171875,
-      "batch_peak_mib": 32.47560119628906
+      "index_peak_kib": 22619.892578125,
+      "batch_peak_mib": 32.67632293701172
     },
     {
       "backend": "numpy_zarr",
@@ -269,12 +269,12 @@
       "normalized": true,
       "num_workers": 0,
       "n_samples_measured": 256,
-      "first_batch_cold_sec": 0.09877712100023928,
-      "warm_total_sec": 0.6698066799999651,
-      "samples_per_sec": 382.19983115130077,
+      "first_batch_cold_sec": 0.08644908100541215,
+      "warm_total_sec": 0.742893163995177,
+      "samples_per_sec": 344.59867502786983,
       "batch_shape": "[32, 168, 11, 9, 9]",
-      "index_peak_kib": 12763.4326171875,
-      "batch_peak_mib": 59.91331481933594
+      "index_peak_kib": 22619.892578125,
+      "batch_peak_mib": 60.113365173339844
     },
     {
       "backend": "pytorch_dataloader",
@@ -284,11 +284,11 @@
       "normalized": true,
       "num_workers": 0,
       "n_samples_measured": 256,
-      "first_batch_cold_sec": 0.04086715499943239,
-      "warm_total_sec": 0.2316274559998419,
-      "samples_per_sec": 1105.2230353908249,
+      "first_batch_cold_sec": 0.0482186110020848,
+      "warm_total_sec": 0.20382580399746075,
+      "samples_per_sec": 1255.9744398368189,
       "batch_shape": "[32, 24, 11, 9, 9]",
-      "index_peak_kib": 341.0625,
+      "index_peak_kib": 546.375,
       "batch_peak_mib": 2.6103515625
     },
     {
@@ -299,11 +299,11 @@
       "normalized": true,
       "num_workers": 2,
       "n_samples_measured": 256,
-      "first_batch_cold_sec": 0.057527815999492304,
-      "warm_total_sec": 0.18969371000093815,
-      "samples_per_sec": 1349.5439569331736,
+      "first_batch_cold_sec": 0.06377674500254216,
+      "warm_total_sec": 0.18039585399674252,
+      "samples_per_sec": 1419.1013503260597,
       "batch_shape": "[32, 24, 11, 9, 9]",
-      "index_peak_kib": 341.0625,
+      "index_peak_kib": 546.375,
       "batch_peak_mib": 2.6103515625
     }
   ]
