@@ -275,3 +275,53 @@ def test_completed_run_index_strict_resume_and_runtime_provenance(tmp_path: Path
     save_completed_run_entry(idx_path, spec.candidate_id, bad_entry)
     with pytest.raises(ValueError, match="zero/non-positive original_fit_sec"):
         verify_completed_run_entry(idx_path, spec.candidate_id, ckpt_dir, {**entry}, require_source_match=False)
+
+
+def test_timestamp_bootstrap_empty_stratum_nulls_and_task14_registry() -> None:
+    import pandas as pd
+    from earthcast.benchmark_registry import load_historical_benchmark_registry
+    from earthcast.ensemble_analysis import paired_block_bootstrap
+
+    # 1. Timestamp-aware paired block bootstrap rejects non-contiguous samples & succeeds on contiguous 1h series
+    rng = np.random.default_rng(7)
+    y = rng.normal(15.0, 2.0, size=200)
+    pa = y + rng.normal(0.0, 0.5, size=200)
+    pb = y + rng.normal(0.0, 0.8, size=200)
+    ts_ok = pd.date_range("2024-01-01T00:00:00Z", periods=200, freq="1h")
+    res_ok = paired_block_bootstrap(y, pa, pb, metric="rmse", block_length=24, n_replicates=30, seed=42, timestamps=ts_ok)
+    assert res_ok["timestamp_verified"] is True
+    assert res_ok["contiguous_block_starts"] == 200 - 24 + 1
+
+    ts_gap = pd.date_range("2024-01-01T00:00:00Z", periods=200, freq="6h")
+    with pytest.raises(ValueError, match="non-contiguous"):
+        paired_block_bootstrap(y, pa, pb, metric="rmse", block_length=24, n_replicates=10, seed=42, timestamps=ts_gap)
+
+    # 2. Empty / single-class strata report null recall/FPR instead of 0.0
+    frozen_ops = {
+        "global_f1_thr_2023": 0.5,
+        "dev_low_fpr_2pct": {"threshold": 0.6, "feasible": True, "infeasible_reason": None},
+        "dev_jja_aware": {"threshold": 0.4, "feasible": True, "infeasible_reason": None},
+    }
+    eval_dates = pd.date_range("2024-07-01T00:00:00Z", periods=6, freq="1h")
+    eval_reg = np.array([1, 1, 1, 2, 2, 2], dtype=np.int64)
+    y_all_neg = np.zeros(6, dtype=np.int64)
+    probs = np.array([0.1, 0.2, 0.8, 0.2, 0.3, 0.7], dtype=np.float64)
+    op_rows = te._apply_frozen_operating_points(
+        frozen_operating_points=frozen_ops, eval_dates=eval_dates, eval_regimes=eval_reg, y_eval=y_all_neg, eval_prob=probs
+    )
+    by_stratum = {r["stratum"]: r for r in op_rows}
+    assert by_stratum["All-Year 2024"]["pos"] == 0
+    assert by_stratum["All-Year 2024"]["global_recall"] is None
+    assert by_stratum["All-Year 2024"]["op_policy_recall"] is None
+    assert "no_positive_samples" in str(by_stratum["All-Year 2024"]["unavailable_reason"])
+
+    # 3. Historical registry with include_task14=True parses persisted Task 14 CSV/manifest without duplicates
+    reg13 = load_historical_benchmark_registry(include_task13=True, include_task14=False)
+    reg14 = load_historical_benchmark_registry(include_task13=True, include_task14=True)
+    t14_reg = [r for r in reg14["regression"] if r["original_task"] == "Task 14"]
+    t14_cls = [r for r in reg14["classification"] if r["original_task"] == "Task 14"]
+    assert len(t14_reg) >= 4 and len(t14_cls) >= 4
+    assert len([r for r in reg13["regression"] if r["original_task"] == "Task 14"]) == 0
+    assert "reports/modeling/task14/temperature-model-comparison.csv" in reg14["source_report_sha256"]
+    assert len({r["model_id"] for r in reg14["regression"]}) == len(reg14["regression"])
+    assert len({r["model_id"] for r in reg14["classification"]}) == len(reg14["classification"])

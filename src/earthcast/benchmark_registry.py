@@ -536,8 +536,8 @@ def _val_or_none(v: Any) -> float | None:
     return float(v)
 
 
-def load_historical_benchmark_registry(*, include_task13: bool = False) -> dict[str, Any]:
-    """Load verified Task 07, Task 10, Task 12, and optionally Task 13 benchmarks directly from persisted reports."""
+def load_historical_benchmark_registry(*, include_task13: bool = False, include_task14: bool = False) -> dict[str, Any]:
+    """Load verified Task 07, Task 10, Task 12, and optionally Task 13/14 benchmarks directly from persisted reports."""
     reg_entries: list[dict[str, Any]] = []
     cls_entries: list[dict[str, Any]] = []
     source_checksums: dict[str, str] = {}
@@ -843,6 +843,94 @@ def load_historical_benchmark_registry(*, include_task13: bool = False) -> dict[
                         "eval_2024_ece": _val_or_none(r.get("eval_2024_ece")),
                         "n_params": int(r["n_params"]) if pd.notna(r.get("n_params")) else None,
                         "source": "task13_persisted_report",
+                    }
+                )
+
+    if include_task14:
+        t14_man_p = Path("reports/modeling/task14/frozen-selection-manifest.json")
+        t14_selected: set[str] = set()
+        if t14_man_p.exists():
+            _track(t14_man_p)
+            m14 = json.loads(t14_man_p.read_text(encoding="utf-8"))
+            for mk in ("best_tr_reg_id", "best_hyb_reg_id", "best_tr_cls_id", "best_hyb_cls_id"):
+                if m14.get(mk):
+                    t14_selected.add(str(m14[mk]))
+
+        t14_reg_p = Path("reports/modeling/task14/temperature-model-comparison.csv")
+        if t14_reg_p.exists():
+            sha = _track(t14_reg_p)
+            for mid, disp in (
+                ("reg_tr_24h_cal41", "Task 14 Selected Transformer (24h, +Cal 41ch)"),
+                ("reg_hybrid_tr_140f", "Task 14 Hybrid Transformer + 140F"),
+                ("reg_hybrid_tr_19f", "Task 14 Selected Hybrid Transformer + 19F"),
+                ("reg_matched_tr_24h_37ch", "Task 14 Matched Transformer (24h, 37ch)"),
+                ("reg_matched_gru_24h_37ch", "Task 14 Matched GRU (24h, 37ch)"),
+                ("reg_matched_flatseq_24h_37ch", "Task 14 Matched FlatSeqMLP (24h, 37ch)"),
+            ):
+                r = _read_csv_row(t14_reg_p, "candidate_id", mid)
+                reg_entries.append(
+                    {
+                        "original_task": "Task 14",
+                        "source_report": str(t14_reg_p),
+                        "source_report_sha256": sha,
+                        "model_id": disp,
+                        "raw_model_id": mid,
+                        "model_family": "Task14TransformerRef",
+                        "info_scope": f"L={int(r['lookback'])}h ({r['representation']})",
+                        "evaluation_period": "2024_internal_comparison",
+                        "dataset_identity": "data/regional/era5_9x9_2015_2024.zarr",
+                        "target_identity": "target_temperature_24h",
+                        "forecast_origin_scope": str(r.get("origin_scope", "canonical_8760")),
+                        "dev_selected": mid in t14_selected,
+                        "dev_2023_rmse": _val_or_none(r.get("dev_2023_rmse")),
+                        "eval_2024_rmse": _val_or_none(r.get("eval_2024_rmse")),
+                        "eval_2024_mae": _val_or_none(r.get("eval_2024_mae")),
+                        "eval_2024_r2": _val_or_none(r.get("eval_2024_r2")),
+                        "eval_2024_mbe": _val_or_none(r.get("eval_2024_mbe")),
+                        "n_params": int(float(r["n_params"])) if pd.notna(r.get("n_params")) else None,
+                        "source": "task14_persisted_report",
+                    }
+                )
+
+        t14_cls_p = Path("reports/modeling/task14/precipitation-model-comparison.csv")
+        if t14_cls_p.exists():
+            sha = _track(t14_cls_p)
+            for mid, disp in (
+                ("cls_tr_24h_cal41", "Task 14 Selected Transformer (24h, +Cal 41ch)"),
+                ("cls_gru_last_mean_24h_37ch", "Task 14 GRU last+mean (24h, 37ch)"),
+                ("cls_hybrid_tr_87f", "Task 14 Selected Hybrid Transformer + 87F"),
+                ("cls_hybrid_tr_19f", "Task 14 Hybrid Transformer + 19F"),
+                ("cls_matched_tr_24h_37ch", "Task 14 Matched Transformer (24h, 37ch)"),
+                ("cls_matched_gru_24h_37ch", "Task 14 Matched GRU (24h, 37ch)"),
+                ("cls_matched_flatseq_24h_37ch", "Task 14 Matched FlatSeqMLP (24h, 37ch)"),
+            ):
+                r = _read_csv_row(t14_cls_p, "candidate_id", mid)
+                cls_entries.append(
+                    {
+                        "original_task": "Task 14",
+                        "source_report": str(t14_cls_p),
+                        "source_report_sha256": sha,
+                        "model_id": disp,
+                        "raw_model_id": mid,
+                        "model_family": "Task14TransformerRef",
+                        "info_scope": f"L={int(r['lookback'])}h ({r['representation']})",
+                        "evaluation_period": "2024_internal_comparison",
+                        "dataset_identity": "data/regional/era5_9x9_2015_2024.zarr",
+                        "target_identity": "target_rain_24h",
+                        "forecast_origin_scope": str(r.get("origin_scope", "canonical_8760")),
+                        "dev_selected": mid in t14_selected,
+                        "threshold_2023": _val_or_none(r.get("threshold_2023")),
+                        "dev_2023_ap": _val_or_none(r.get("dev_2023_ap")),
+                        "eval_2024_ap": _val_or_none(r.get("eval_2024_ap")),
+                        "eval_2024_roc_auc": _val_or_none(r.get("eval_2024_roc_auc")),
+                        "eval_2024_f1_tuned": _val_or_none(r.get("eval_2024_f1")),
+                        "eval_2024_precision": _val_or_none(r.get("eval_2024_precision")),
+                        "eval_2024_recall": _val_or_none(r.get("eval_2024_recall")),
+                        "eval_2024_brier": _val_or_none(r.get("eval_2024_brier")),
+                        "eval_2024_log_loss": _val_or_none(r.get("eval_2024_log_loss")),
+                        "eval_2024_ece": _val_or_none(r.get("eval_2024_ece")),
+                        "n_params": int(float(r["n_params"])) if pd.notna(r.get("n_params")) else None,
+                        "source": "task14_persisted_report",
                     }
                 )
 

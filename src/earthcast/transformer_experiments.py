@@ -2230,11 +2230,58 @@ def run_transformer_experiments(
     p_mp, p_fp = _bin_pts(pl_probs)
     i_mp, i_fp = _bin_pts(iso_probs)
     calibration_series = [
-        {"name": "Raw Transformer", "mean_pred": r_mp, "frac_pos": r_fp, "ece": float(uncal_m["ece"]), "brier": float(uncal_m["brier_score"])},
-        {"name": "Platt (2023 Fit)", "mean_pred": p_mp, "frac_pos": p_fp, "ece": float(platt_m["ece"]), "brier": float(platt_m["brier_score"])},
-        {"name": "Isotonic (2023 Fit)", "mean_pred": i_mp, "frac_pos": i_fp, "ece": float(iso_m["ece"]), "brier": float(iso_m["brier_score"])},
+        {
+            "name": "Raw Transformer",
+            "mean_pred": r_mp,
+            "frac_pos": r_fp,
+            "threshold_2023": raw_thr_b,
+            "average_precision": float(uncal_m["average_precision"]),
+            "roc_auc": float(uncal_m["roc_auc"]),
+            "f1": float(uncal_m["f1"]),
+            "brier": float(uncal_m["brier_score"]),
+            "brier_score": float(uncal_m["brier_score"]),
+            "log_loss": float(uncal_m["log_loss"]),
+            "ece": float(uncal_m["ece"]),
+        },
+        {
+            "name": "Platt (2023 Fit)",
+            "mean_pred": p_mp,
+            "frac_pos": p_fp,
+            "threshold_2023": pl_thr_b,
+            "average_precision": float(platt_m["average_precision"]),
+            "roc_auc": float(platt_m["roc_auc"]),
+            "f1": float(platt_m["f1"]),
+            "brier": float(platt_m["brier_score"]),
+            "brier_score": float(platt_m["brier_score"]),
+            "log_loss": float(platt_m["log_loss"]),
+            "ece": float(platt_m["ece"]),
+        },
+        {
+            "name": "Isotonic (2023 Fit)",
+            "mean_pred": i_mp,
+            "frac_pos": i_fp,
+            "threshold_2023": iso_thr_b,
+            "average_precision": float(iso_m["average_precision"]),
+            "roc_auc": float(iso_m["roc_auc"]),
+            "f1": float(iso_m["f1"]),
+            "brier": float(iso_m["brier_score"]),
+            "brier_score": float(iso_m["brier_score"]),
+            "log_loss": float(iso_m["log_loss"]),
+            "ece": float(iso_m["ece"]),
+        },
     ]
-    _write_json(reports_dir / "calibration-summary.json", {"selected_classifier": best_tr_cls_id, "series": calibration_series})
+    _write_json(
+        reports_dir / "calibration-summary.json",
+        {
+            "selected_classifier": best_tr_cls_id,
+            "calibration_note": (
+                "Non-parametric isotonic calibration pools adjacent bins into piecewise-constant steps that "
+                "introduce probability ties and can alter ranking metrics (AP, ROC-AUC); raw, Platt, and isotonic "
+                "ranking and probability metrics are therefore reported separately."
+            ),
+            "series": calibration_series,
+        },
+    )
 
     # Attention Diagnostics & Explainability on selected Transformers (no fitting!)
     tr_r_mdl, tr_r_info = loaded_models[best_tr_reg_id]
@@ -2343,18 +2390,67 @@ def run_transformer_experiments(
     )
     pd.DataFrame(op_rows).to_csv(reports_dir / "operating-point-analysis.csv", index=False)
 
-    # Paired temporal block bootstrap comparisons (matched + hybrid)
-    def _boot(lbl: str, y_t: np.ndarray, pa: np.ndarray, pb: np.ndarray, met: str) -> dict[str, Any]:
-        b = paired_block_bootstrap(y_t, pa, pb, metric=met, block_length=24 if len(y_t) < 2000 else 168, n_replicates=100 if quick else 300, seed=seed)
-        return {"label": lbl, "metric": met, **b}
+    # Paired temporal block bootstrap comparisons (24h and 168h blocks, timestamp-verified)
+    eval_ts = ds["eval_origins"]
+
+    def _boot(lbl: str, y_t: np.ndarray, pa: np.ndarray, pb: np.ndarray, met: str, blk: int) -> dict[str, Any]:
+        if len(y_t) < blk:
+            pt_a = float(root_mean_squared_error(y_t, pa)) if met == "rmse" else float(average_precision_score(y_t, pa))
+            pt_b = float(root_mean_squared_error(y_t, pb)) if met == "rmse" else float(average_precision_score(y_t, pb))
+            return {
+                "label": f"{lbl} ({blk}h)",
+                "metric": met,
+                "block_length_hours": blk,
+                "timestamp_verified": False,
+                "contiguous_block_starts": 0,
+                "model_a_point": pt_a,
+                "model_b_point": pt_b,
+                "point_diff_a_minus_b": pt_a - pt_b,
+                "ci_95_low": None,
+                "ci_95_high": None,
+                "unavailable_reason": f"series_shorter_than_{blk}h",
+            }
+        try:
+            b = paired_block_bootstrap(
+                y_t,
+                pa,
+                pb,
+                metric=met,
+                block_length=blk,
+                n_replicates=100 if quick else 300,
+                seed=seed,
+                timestamps=eval_ts,
+                require_contiguous_hourly=True,
+            )
+            return {"label": f"{lbl} ({blk}h)", "metric": met, "unavailable_reason": None, **b}
+        except ValueError as exc:
+            pt_a = float(root_mean_squared_error(y_t, pa)) if met == "rmse" else float(average_precision_score(y_t, pa))
+            pt_b = float(root_mean_squared_error(y_t, pb)) if met == "rmse" else float(average_precision_score(y_t, pb))
+            return {
+                "label": f"{lbl} ({blk}h)",
+                "metric": met,
+                "block_length_hours": blk,
+                "timestamp_verified": False,
+                "contiguous_block_starts": 0,
+                "model_a_point": pt_a,
+                "model_b_point": pt_b,
+                "point_diff_a_minus_b": pt_a - pt_b,
+                "ci_95_low": None,
+                "ci_95_high": None,
+                "unavailable_reason": str(exc),
+            }
 
     bootstrap_comparisons = [
-        _boot("Matched Trans - FlatSeqMLP (RMSE)", y_reg_ev, eval_preds["reg_matched_tr_24h_37ch"], eval_preds["reg_matched_flatseq_24h_37ch"], "rmse"),
-        _boot("Matched Trans - GRU (RMSE)", y_reg_ev, eval_preds["reg_matched_tr_24h_37ch"], eval_preds["reg_matched_gru_24h_37ch"], "rmse"),
-        _boot("Hybrid Trans+140F - Tabular 140F (RMSE)", y_reg_ev, eval_preds["reg_hybrid_tr_140f"], t140_r_ev, "rmse"),
-        _boot("Matched Trans - FlatSeqMLP (AP)", y_cls_ev.astype(np.int64), eval_preds["cls_matched_tr_24h_37ch"], eval_preds["cls_matched_flatseq_24h_37ch"], "ap"),
-        _boot("Matched Trans - GRU (AP)", y_cls_ev.astype(np.int64), eval_preds["cls_matched_tr_24h_37ch"], eval_preds["cls_matched_gru_24h_37ch"], "ap"),
-        _boot("Hybrid Trans+140F - Tabular 140F (AP)", y_cls_ev.astype(np.int64), eval_preds["cls_hybrid_tr_140f"], t140_c_ev, "ap"),
+        _boot(lbl, y_t, pa, pb, met, blk)
+        for lbl, y_t, pa, pb, met in (
+            ("Matched Trans - FlatSeqMLP (RMSE)", y_reg_ev, eval_preds["reg_matched_tr_24h_37ch"], eval_preds["reg_matched_flatseq_24h_37ch"], "rmse"),
+            ("Matched Trans - GRU (RMSE)", y_reg_ev, eval_preds["reg_matched_tr_24h_37ch"], eval_preds["reg_matched_gru_24h_37ch"], "rmse"),
+            ("Hybrid Trans+140F - Tabular 140F (RMSE)", y_reg_ev, eval_preds["reg_hybrid_tr_140f"], t140_r_ev, "rmse"),
+            ("Matched Trans - FlatSeqMLP (AP)", y_cls_ev.astype(np.int64), eval_preds["cls_matched_tr_24h_37ch"], eval_preds["cls_matched_flatseq_24h_37ch"], "ap"),
+            ("Matched Trans - GRU (AP)", y_cls_ev.astype(np.int64), eval_preds["cls_matched_tr_24h_37ch"], eval_preds["cls_matched_gru_24h_37ch"], "ap"),
+            ("Hybrid Trans+140F - Tabular 140F (AP)", y_cls_ev.astype(np.int64), eval_preds["cls_hybrid_tr_140f"], t140_c_ev, "ap"),
+        )
+        for blk in (24, 168)
     ]
     pd.DataFrame(bootstrap_comparisons).to_csv(reports_dir / "paired-bootstrap-comparisons.csv", index=False)
 

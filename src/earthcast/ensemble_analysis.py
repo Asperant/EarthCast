@@ -276,6 +276,9 @@ def paired_block_bootstrap(
     block_length: int,
     n_replicates: int = 300,
     seed: int = 42,
+    timestamps: pd.DatetimeIndex | np.ndarray | list[Any] | None = None,
+    require_contiguous_hourly: bool = True,
+    expected_step_hours: float = 1.0,
 ) -> dict[str, Any]:
     """Paired moving-block bootstrap for metric difference (Model A - Model B) on hourly series."""
     n = len(y_true)
@@ -283,6 +286,31 @@ def paired_block_bootstrap(
         raise ValueError(f"Series length ({n}) must be >= block_length ({block_length}).")
     if metric not in {"rmse", "mae", "ap", "brier"}:
         raise ValueError(f"Unsupported bootstrap metric '{metric}'.")
+
+    timestamp_verified = False
+    valid_starts: np.ndarray | None = None
+    if timestamps is not None:
+        ts_idx = pd.DatetimeIndex(pd.to_datetime(timestamps, utc=True))
+        if len(ts_idx) != n:
+            raise ValueError(f"timestamps length ({len(ts_idx)}) must match y_true length ({n}).")
+        if block_length == 1:
+            valid_starts = np.arange(n, dtype=np.int64)
+            timestamp_verified = True
+        else:
+            step_h = np.diff(ts_idx.view("int64")) / 3.6e12
+            step_ok = np.abs(step_h - float(expected_step_hours)) <= 1e-6
+            cs = np.concatenate([[0], np.cumsum(step_ok.astype(np.int64))])
+            need = block_length - 1
+            valid_mask = (cs[need : len(step_ok) + 1] - cs[: len(step_ok) - need + 1]) == need
+            valid_starts = np.nonzero(valid_mask)[0].astype(np.int64)
+            if len(valid_starts) == 0:
+                if require_contiguous_hourly:
+                    raise ValueError(
+                        f"Timestamps are non-contiguous at {expected_step_hours}h resolution; "
+                        f"zero contiguous {block_length}h blocks exist (refusing to treat row gaps as contiguous hours)."
+                    )
+            else:
+                timestamp_verified = True
 
     def _eval_metric(yt: np.ndarray, yp: np.ndarray) -> float:
         if metric == "rmse":
@@ -303,7 +331,10 @@ def paired_block_bootstrap(
 
     diffs = []
     for _ in range(n_replicates):
-        starts = rng.integers(0, max_start + 1, size=n_blocks, dtype=np.int64)
+        if valid_starts is not None and len(valid_starts) > 0:
+            starts = rng.choice(valid_starts, size=n_blocks, replace=True)
+        else:
+            starts = rng.integers(0, max_start + 1, size=n_blocks, dtype=np.int64)
         idx = np.concatenate([np.arange(s, s + block_length) for s in starts])[:n]
         yt_s = y_true[idx]
         if metric == "ap" and len(np.unique(yt_s)) < 2:
@@ -316,6 +347,8 @@ def paired_block_bootstrap(
     return {
         "metric": metric,
         "block_length_hours": int(block_length),
+        "timestamp_verified": bool(timestamp_verified),
+        "contiguous_block_starts": int(len(valid_starts)) if valid_starts is not None else int(max_start + 1),
         "n_replicates_requested": int(n_replicates),
         "n_replicates_valid": int(len(diffs_arr)),
         "model_a_point": float(val_a),

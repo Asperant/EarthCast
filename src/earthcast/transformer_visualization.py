@@ -750,7 +750,9 @@ def generate_task14_figures(
 
     # 36: Paired temporal block bootstrap uncertainty
     if _want(35):
-        boots = payload["bootstrap_comparisons"]
+        boots = [b for b in payload["bootstrap_comparisons"] if b.get("ci_95_low") is not None and b.get("ci_95_high") is not None]
+        if not boots:
+            boots = [{"label": "No contiguous blocks", "point_diff_a_minus_b": 0.0, "ci_95_low": 0.0, "ci_95_high": 0.0}]
         y = np.arange(len(boots))
         pts = [float(b["point_diff_a_minus_b"]) for b in boots]
         lo = [float(b["point_diff_a_minus_b"]) - float(b["ci_95_low"]) for b in boots]
@@ -772,10 +774,11 @@ def generate_task14_figures(
         names = [r["model"] for r in rt]
         fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10.8, max(4.2, 0.36 * len(rt))))
         y = np.arange(len(rt))
-        ax1.barh(y, [float(r["fit_sec"] or 0.0) for r in rt], color="#2b6cb0")
+        fit_vals = [float(r["fit_sec"]) if (r.get("fit_sec") is not None and np.isfinite(float(r["fit_sec"]))) else 0.0 for r in rt]
+        ax1.barh(y, fit_vals, color="#2b6cb0")
         ax1.set_yticks(y)
         ax1.set_yticklabels(names, fontsize=8.0)
-        ax1.set_xlabel("Training Wall Time (s)")
+        ax1.set_xlabel("Training Wall Time (s; 0 bar if N/A)")
         ax1.set_title("Measured Training Runtime")
         ax1.grid(axis="x", alpha=0.3)
         ax2.barh(y, [float(r["infer_ms_per_1k"] or 0.0) for r in rt], color="#dd6b20")
