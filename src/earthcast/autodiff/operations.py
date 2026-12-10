@@ -545,3 +545,80 @@ def concatenate(tensors: Any, axis: int = 0) -> Tensor:
             offset += sz
 
     return _make_node(out_data, ts, "concatenate", _backward)
+
+
+def _normalize_softmax_axis(axis: int, ndim: int) -> int:
+    if isinstance(axis, bool) or not isinstance(axis, (int, np.integer)):
+        raise TypeError(f"axis must be an integer, got {axis!r}.")
+    if ndim == 0:
+        raise ValueError("softmax requires a tensor of rank >= 1.")
+    ax = int(axis)
+    if ax < -ndim or ax >= ndim:
+        raise ValueError(f"axis {axis} out of bounds for rank {ndim}.")
+    return ax % ndim
+
+
+def softmax(x: Any, axis: int = -1, mask: np.ndarray | Any | None = None) -> Tensor:
+    """Numerically stable differentiable softmax along ``axis``.
+
+    Optional boolean ``mask`` follows ``True = allowed, False = excluded``.
+    Excluded entries produce exact 0.0 probability and zero gradient without introducing -inf/NaN.
+    Fully masked rows raise ``ValueError`` (fail-closed policy).
+    """
+    t = ensure_tensor(x)
+    ax = _normalize_softmax_axis(axis, t.ndim)
+    arr = t._data
+    mask_b: np.ndarray | None = None
+    if mask is not None:
+        m_raw = mask._data if isinstance(mask, Tensor) else mask
+        mask_arr = np.asarray(m_raw, dtype=bool)
+        mask_b = np.broadcast_to(mask_arr, t.shape).copy()
+        if not np.all(np.any(mask_b, axis=ax)):
+            raise ValueError(
+                "Fully masked row encountered in softmax; each slice along the softmax axis must have >= 1 True entry."
+            )
+        masked_vals = np.where(mask_b, arr, -np.inf)
+        max_v = np.max(masked_vals, axis=ax, keepdims=True)
+        safe_diff = np.where(mask_b, arr - max_v, 0.0)
+        ex = np.where(mask_b, np.exp(safe_diff), 0.0)
+    else:
+        max_v = np.max(arr, axis=ax, keepdims=True)
+        ex = np.exp(arr - max_v)
+    denom = np.sum(ex, axis=ax, keepdims=True, dtype=np.float64)
+    probs = _check_finite_forward(ex / denom, "softmax")
+
+    def _backward(g: np.ndarray, bufs: dict[int, np.ndarray]) -> None:
+        g_arr = np.asarray(g, dtype=np.float64)
+        if mask_b is not None:
+            g_arr = np.where(mask_b, g_arr, 0.0)
+        dot = np.sum(g_arr * probs, axis=ax, keepdims=True, dtype=np.float64)
+        gx = probs * (g_arr - dot)
+        if mask_b is not None:
+            gx = np.where(mask_b, gx, 0.0)
+        _accumulate_grad(bufs, t, gx)
+
+    return _make_node(probs, (t,), "softmax", _backward)
+
+
+def masked_softmax(x: Any, mask: np.ndarray | Any, axis: int = -1) -> Tensor:
+    """Boolean-masked softmax alias (``True = allowed, False = excluded``)."""
+    return softmax(x, axis=axis, mask=mask)
+
+
+def log_softmax(x: Any, axis: int = -1) -> Tensor:
+    """Numerically stable differentiable log-softmax along ``axis``."""
+    t = ensure_tensor(x)
+    ax = _normalize_softmax_axis(axis, t.ndim)
+    arr = t._data
+    max_v = np.max(arr, axis=ax, keepdims=True)
+    shifted = arr - max_v
+    lse = np.log(np.sum(np.exp(shifted), axis=ax, keepdims=True, dtype=np.float64))
+    out_data = _check_finite_forward(shifted - lse, "log_softmax")
+    probs = np.exp(out_data)
+
+    def _backward(g: np.ndarray, bufs: dict[int, np.ndarray]) -> None:
+        g_arr = np.asarray(g, dtype=np.float64)
+        gx = g_arr - probs * np.sum(g_arr, axis=ax, keepdims=True, dtype=np.float64)
+        _accumulate_grad(bufs, t, gx)
+
+    return _make_node(out_data, (t,), "log_softmax", _backward)
