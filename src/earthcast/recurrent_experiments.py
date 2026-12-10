@@ -849,24 +849,22 @@ def _train_torch_sequence_candidate(
     )
 
     if spec.is_summary_mlp:
-        # Summary representation has small width (F*6) -> materialize compact 2D summary table
-        tr_sum = np.concatenate(
-            [
-                _temporal_summary_from_seq(slice_causal_sequences(hourly_arr, tr_pos[i : i + 2048], spec.lookback))
-                for i in range(0, len(tr_pos), 2048)
-            ],
-            axis=0,
+        tr_sum_t: torch.Tensor | None = torch.from_numpy(
+            np.concatenate(
+                [
+                    _temporal_summary_from_seq(slice_causal_sequences(hourly_arr, tr_pos[i : i + 2048], spec.lookback))
+                    for i in range(0, len(tr_pos), 2048)
+                ],
+                axis=0,
+            )
         )
-        tr_loader: Any = DataLoader(TensorDataset(torch.from_numpy(tr_sum), torch.from_numpy(y_opt)), batch_size=spec.batch_size, shuffle=True, num_workers=0)
     else:
-        tr_ds = TorchSequenceDataset(
-            hourly_arr,
-            tr_pos,
-            y_opt,
-            lookback_hours=spec.lookback,
-            tabular_features=x_tab_tr,
-        )
-        tr_loader = DataLoader(tr_ds, batch_size=spec.batch_size, shuffle=True, num_workers=0)
+        tr_sum_t = None
+
+    train_rng = np.random.default_rng(seed)
+    n_tr = len(tr_pos)
+    y_opt_t = torch.from_numpy(y_opt)
+    x_tab_t = torch.from_numpy(np.ascontiguousarray(x_tab_tr, dtype=np.float32)) if x_tab_tr is not None else None
 
     best_metric = float("inf") if spec.task == "regression" else -1.0
     best_epoch = 1
@@ -878,14 +876,21 @@ def _train_torch_sequence_candidate(
         model.train(True)
         tot_loss = 0.0
         n_seen = 0
-        for batch in tr_loader:
+        perm = train_rng.permutation(n_tr)
+        for i0 in range(0, n_tr, spec.batch_size):
+            sl = perm[i0 : i0 + spec.batch_size]
             opt.zero_grad()
-            if spec.is_hybrid:
-                xb_s, xb_t, yb = batch
-                out = model(xb_s, xb_t).reshape(-1)
+            yb = y_opt_t[sl]
+            if spec.is_summary_mlp:
+                assert tr_sum_t is not None
+                out = model(tr_sum_t[sl]).reshape(-1)
             else:
-                xb, yb = batch
-                out = model(xb).reshape(-1)
+                seq_b = torch.from_numpy(slice_causal_sequences(hourly_arr, tr_pos[sl], spec.lookback, dtype=np.float32))
+                if spec.is_hybrid:
+                    assert x_tab_t is not None
+                    out = model(seq_b, x_tab_t[sl]).reshape(-1)
+                else:
+                    out = model(seq_b).reshape(-1)
             loss = crit(out, yb)
             loss.backward()
             torch_nn.utils.clip_grad_norm_(model.parameters(), 2.0)
@@ -1024,7 +1029,7 @@ def _load_linear_json_artifact(
 
 def _build_experiment_matrix(quick: bool) -> list[TemporalCandidateSpec]:
     ep_rec = 4 if quick else 12
-    ep_long = 4 if quick else 10
+    ep_long = 4 if quick else 8
     pat = 3 if quick else 4
     bs = 128 if quick else 512
     specs: list[TemporalCandidateSpec] = [
@@ -1040,13 +1045,13 @@ def _build_experiment_matrix(quick: bool) -> list[TemporalCandidateSpec]:
         TemporalCandidateSpec("reg_gru_L24_center", "regression", "RecurrentGRU", "gru", "center_11", 24, 64, 1, "last_mean", 32, 0.1, True, 2e-3, 1e-4, bs, ep_rec, pat, "L=24 Center GRU (11ch)"),
         TemporalCandidateSpec("reg_gru_L48_center", "regression", "RecurrentGRU", "gru", "center_11", 48, 64, 1, "last_mean", 32, 0.1, True, 1.5e-3, 1e-4, bs, ep_long, pat, "L=48 Center GRU (11ch)"),
         TemporalCandidateSpec("reg_gru_L72_center", "regression", "RecurrentGRU", "gru", "center_11", 72, 64, 1, "last_mean", 32, 0.1, True, 1.5e-3, 1e-4, bs, ep_long, pat, "L=72 Center GRU (11ch)"),
-        TemporalCandidateSpec("reg_gru_L168_center", "regression", "RecurrentGRU", "gru", "center_11", 168, 64, 1, "last_mean", 32, 0.1, True, 1.2e-3, 1e-4, 256 if not quick else bs, ep_long, pat, "L=168 Center GRU (11ch)"),
+        TemporalCandidateSpec("reg_gru_L168_center", "regression", "RecurrentGRU", "gru", "center_11", 168, 64, 1, "last_mean", 32, 0.1, True, 1.2e-3, 1e-4, bs, ep_long, pat, "L=168 Center GRU (11ch)"),
         TemporalCandidateSpec("reg_rnn_L24_center", "regression", "RecurrentRNN", "rnn", "center_11", 24, 64, 1, "last_mean", 32, 0.1, True, 1.5e-3, 1e-4, bs, ep_rec, pat, "L=24 Center RNN (11ch)"),
         TemporalCandidateSpec("reg_lstm_L24_center", "regression", "RecurrentLSTM", "lstm", "center_11", 24, 64, 1, "last_mean", 32, 0.1, True, 2e-3, 1e-4, bs, ep_rec, pat, "L=24 Center LSTM (11ch)"),
         TemporalCandidateSpec("reg_lstm_L72_center", "regression", "RecurrentLSTM", "lstm", "center_11", 72, 64, 1, "last_mean", 32, 0.1, True, 1.5e-3, 1e-4, bs, ep_long, pat, "L=72 Center LSTM (11ch)"),
         TemporalCandidateSpec("reg_gru_L24_agg_last", "regression", "RecurrentGRU", "gru", "center_11", 24, 64, 1, "last", 32, 0.1, True, 2e-3, 1e-4, bs, ep_rec, pat, "L=24 GRU Last (11ch)"),
         TemporalCandidateSpec("reg_gru_L24_agg_mean", "regression", "RecurrentGRU", "gru", "center_11", 24, 64, 1, "mean", 32, 0.1, True, 2e-3, 1e-4, bs, ep_rec, pat, "L=24 GRU Mean (11ch)"),
-        TemporalCandidateSpec("reg_gru_L24_2layer", "regression", "RecurrentGRU", "gru", "center_11", 24, 64, 2, "last_mean", 32, 0.15, True, 1.5e-3, 1e-4, bs, ep_rec, pat, "L=24 2-Layer GRU (11ch)"),
+        TemporalCandidateSpec("reg_gru_L24_2layer", "regression", "RecurrentGRU", "gru", "center_11", 24, 64, 2, "last_mean", 32, 0.15, True, 1.5e-3, 1e-4, bs, ep_long, pat, "L=24 2-Layer GRU (11ch)"),
         TemporalCandidateSpec("reg_gru_L24_sum26", "regression", "RecurrentGRU", "gru", "regional_summary_26", 24, 64, 1, "last_mean", 32, 0.1, True, 1.8e-3, 1e-4, bs, ep_rec, pat, "L=24 Regional Summary (26ch)"),
         TemporalCandidateSpec("reg_gru_L24_center_plus_sum", "regression", "RecurrentGRU", "gru", "center_plus_summary_37", 24, 64, 1, "last_mean", 32, 0.1, True, 1.5e-3, 1e-4, bs, ep_rec, pat, "L=24 Center+Summary (37ch)"),
         TemporalCandidateSpec("reg_gru_L24_pca16", "regression", "RecurrentGRU", "gru", "spatial_pca_16", 24, 64, 1, "last_mean", 32, 0.1, True, 1.8e-3, 1e-4, bs, ep_rec, pat, "L=24 3x3 Spatial PCA (16ch)"),
@@ -1067,7 +1072,7 @@ def _build_experiment_matrix(quick: bool) -> list[TemporalCandidateSpec]:
         TemporalCandidateSpec("cls_gru_L24_center", "classification", "RecurrentGRU", "gru", "center_11", 24, 64, 1, "last_mean", 32, 0.1, True, 2e-3, 1e-4, bs, ep_rec, pat, "L=24 Center GRU (11ch)"),
         TemporalCandidateSpec("cls_gru_L48_center", "classification", "RecurrentGRU", "gru", "center_11", 48, 64, 1, "last_mean", 32, 0.1, True, 1.5e-3, 1e-4, bs, ep_long, pat, "L=48 Center GRU (11ch)"),
         TemporalCandidateSpec("cls_gru_L72_center", "classification", "RecurrentGRU", "gru", "center_11", 72, 64, 1, "last_mean", 32, 0.1, True, 1.5e-3, 1e-4, bs, ep_long, pat, "L=72 Center GRU (11ch)"),
-        TemporalCandidateSpec("cls_gru_L168_center", "classification", "RecurrentGRU", "gru", "center_11", 168, 64, 1, "last_mean", 32, 0.1, True, 1.2e-3, 1e-4, 256 if not quick else bs, ep_long, pat, "L=168 Center GRU (11ch)"),
+        TemporalCandidateSpec("cls_gru_L168_center", "classification", "RecurrentGRU", "gru", "center_11", 168, 64, 1, "last_mean", 32, 0.1, True, 1.2e-3, 1e-4, bs, ep_long, pat, "L=168 Center GRU (11ch)"),
         TemporalCandidateSpec("cls_rnn_L24_center", "classification", "RecurrentRNN", "rnn", "center_11", 24, 64, 1, "last_mean", 32, 0.1, True, 1.5e-3, 1e-4, bs, ep_rec, pat, "L=24 Center RNN (11ch)"),
         TemporalCandidateSpec("cls_lstm_L24_center", "classification", "RecurrentLSTM", "lstm", "center_11", 24, 64, 1, "last_mean", 32, 0.1, True, 2e-3, 1e-4, bs, ep_rec, pat, "L=24 Center LSTM (11ch)"),
         TemporalCandidateSpec("cls_lstm_L72_center", "classification", "RecurrentLSTM", "lstm", "center_11", 72, 64, 1, "last_mean", 32, 0.1, True, 1.5e-3, 1e-4, bs, ep_long, pat, "L=72 Center LSTM (11ch)"),
