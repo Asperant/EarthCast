@@ -208,19 +208,63 @@
     "profiles": [
       {
         "lookback": 6,
-        "samples_per_sec": 66947.01164927808
+        "lookback_hours": 6,
+        "crop_size": 9,
+        "channels": 14,
+        "batch_size": 256,
+        "repeats": 5,
+        "samples_measured": 1024,
+        "elapsed_sec": 0.028529357980005443,
+        "samples_per_sec": 35892.85117168292,
+        "samples_per_sec_min": 28361.20902387154,
+        "samples_per_sec_max": 41092.84169255621,
+        "tracemalloc_peak_mib": 18.533042907714844,
+        "measured_directly": true
       },
       {
         "lookback": 12,
-        "samples_per_sec": 33473.50582463904
+        "lookback_hours": 12,
+        "crop_size": 9,
+        "channels": 14,
+        "batch_size": 256,
+        "repeats": 5,
+        "samples_measured": 1024,
+        "elapsed_sec": 0.040851811005268246,
+        "samples_per_sec": 25066.208199875033,
+        "samples_per_sec_min": 16764.53921775753,
+        "samples_per_sec_max": 26098.391851170712,
+        "tracemalloc_peak_mib": 37.05457305908203,
+        "measured_directly": true
       },
       {
         "lookback": 24,
-        "samples_per_sec": 16736.75291231952
+        "lookback_hours": 24,
+        "crop_size": 9,
+        "channels": 14,
+        "batch_size": 256,
+        "repeats": 5,
+        "samples_measured": 1024,
+        "elapsed_sec": 0.10698441401473247,
+        "samples_per_sec": 9571.487673512784,
+        "samples_per_sec_min": 4798.618095421037,
+        "samples_per_sec_max": 10881.55227344591,
+        "tracemalloc_peak_mib": 74.09761047363281,
+        "measured_directly": true
       },
       {
         "lookback": 48,
-        "samples_per_sec": 8368.37645615976
+        "lookback_hours": 48,
+        "crop_size": 9,
+        "channels": 14,
+        "batch_size": 256,
+        "repeats": 5,
+        "samples_measured": 1024,
+        "elapsed_sec": 0.2963564659876283,
+        "samples_per_sec": 3455.298323211709,
+        "samples_per_sec_min": 2107.6432955426044,
+        "samples_per_sec_max": 4842.092598734142,
+        "tracemalloc_peak_mib": 148.18373107910156,
+        "measured_directly": true
       }
     ],
     "shared_hourly_gib": 0.29100385308265686,
@@ -231,12 +275,13 @@
       "channels": 14,
       "batch_size": 256,
       "samples_measured": 1024,
-      "elapsed_sec": 0.030591357994126156,
-      "samples_per_sec": 33473.50582463904,
-      "tracemalloc_peak_mib": 37.05513000488281,
+      "elapsed_sec": 0.061081308987922966,
+      "samples_per_sec": 16764.53921775753,
+      "tracemalloc_peak_mib": 37.05455017089844,
       "shared_hourly_array_mib": 297.9879455566406,
       "theoretical_full_train_materialized_gib": 3.545318126678467
-    }
+    },
+    "extrapolated": false
   },
   "matched_temp": [
     {

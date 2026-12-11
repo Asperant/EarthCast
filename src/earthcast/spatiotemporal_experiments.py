@@ -98,6 +98,7 @@ from earthcast.regional.normalization import RegionalChannelNormalizer
 from earthcast.regional.spatiotemporal import (
     STATIC_FEATURE_NAMES,
     benchmark_spatiotemporal_loader,
+    benchmark_spatiotemporal_loader_profiles,
     build_or_load_spatiotemporal_hourly_cache,
     slice_spatiotemporal_windows,
 )
@@ -976,7 +977,9 @@ def _load_spatiotemporal_datasets(
         yy, xx = np.meshgrid(np.linspace(-1.0, 1.0, 9), np.linspace(-1.0, 1.0, 9), indexing="ij")
         static_scaled[0], static_scaled[1], static_scaled[2] = yy.astype(np.float32), xx.astype(np.float32), (0.2 * (yy + xx)).astype(np.float32)
         st_cache_meta_sha = hashlib.sha256(static_scaled.tobytes()).hexdigest()
-        loader_bm = benchmark_spatiotemporal_loader(raw_grid, ds["train_pos"], lookback_hours=12, crop_size=9, batch_size=64, max_batches=3, static_scaled=static_scaled)
+        loader_bm = benchmark_spatiotemporal_loader_profiles(
+            raw_grid, ds["train_pos"], lookbacks=(6, 12, 24, 48), crop_size=9, batch_size=64, max_batches=3, repeats=2, static_scaled=static_scaled
+        )
     else:
         norm_obj = RegionalChannelNormalizer.from_dict(ds["normalizer_state"])
         st_cache = build_or_load_spatiotemporal_hourly_cache(
@@ -991,7 +994,9 @@ def _load_spatiotemporal_datasets(
         st_cache_meta_sha = str(st_cache["cache_metadata_sha256"])
         if not eval_only and "static_scaler_state" in st_cache:
             ds["preprocessing_state"]["static_scaler_state"] = st_cache["static_scaler_state"]
-        loader_bm = benchmark_spatiotemporal_loader(raw_grid, ds["train_pos"], lookback_hours=12, crop_size=9, batch_size=256, max_batches=4, static_scaled=static_scaled)
+        loader_bm = benchmark_spatiotemporal_loader_profiles(
+            raw_grid, ds["train_pos"], lookbacks=(6, 12, 24, 48), crop_size=9, batch_size=256, max_batches=4, repeats=3, static_scaled=static_scaled
+        )
 
     if not eval_only:
         _write_json(prep_path, ds["preprocessing_state"])
@@ -1218,12 +1223,7 @@ def run_spatiotemporal_experiments(
         seed=seed,
         frozen_manifest=frozen_manifest,
     )
-    phase_a["loader_benchmark"] = {
-        "profiles": [{"lookback": t, "samples_per_sec": ds["loader_benchmark"]["samples_per_sec"] * (12.0 / t)} for t in (6, 12, 24, 48)],
-        "shared_hourly_gib": ds["loader_benchmark"]["shared_hourly_array_mib"] / 1024.0,
-        "theoretical_24h_materialized_gib": ds["loader_benchmark"]["theoretical_full_train_materialized_gib"] * (24.0 / 12.0),
-        "measured_12h": ds["loader_benchmark"],
-    }
+    phase_a["loader_benchmark"] = ds["loader_benchmark"]
     if not eval_only:
         _write_json(reports_dir / "spatiotemporal-loader-benchmark.json", ds["loader_benchmark"])
 
