@@ -57,6 +57,7 @@ earthcast-train-cnn = "earthcast.spatial_experiments:main"
 earthcast-train-recurrent = "earthcast.recurrent_experiments:main"
 earthcast-train-transformer = "earthcast.transformer_experiments:main"
 earthcast-train-spatiotemporal = "earthcast.spatiotemporal_experiments:main"
+earthcast-final-benchmark = "earthcast.benchmark.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
