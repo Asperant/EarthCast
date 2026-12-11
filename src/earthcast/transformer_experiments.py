@@ -1735,7 +1735,7 @@ def run_transformer_experiments(
         # 2) LGBM 24h 37ch summary references
         t_lg_r0 = time.perf_counter()
         lgbm_r = LGBMRegressor(n_estimators=180 if quick else 350, learning_rate=0.05, num_leaves=31, subsample=0.8, colsample_bytree=0.8, n_jobs=used_threads, random_state=seed, verbose=-1)
-        lgbm_r.fit(tr_sum_37, y_reg_tr, eval_set=[(dv_sum_37, y_reg_dv)])
+        lgbm_r.fit(tr_sum_37, y_reg_tr, eval_X=dv_sum_37, eval_y=y_reg_dv)
         lgbm_r_fit_s = time.perf_counter() - t_lg_r0
         lgbm_r_sha = save_verified_lightgbm_artifact(
             lgbm_r,
@@ -1744,7 +1744,7 @@ def run_transformer_experiments(
         )
         t_lg_c0 = time.perf_counter()
         lgbm_c = LGBMClassifier(n_estimators=180 if quick else 350, learning_rate=0.05, num_leaves=31, subsample=0.8, colsample_bytree=0.8, n_jobs=used_threads, random_state=seed, verbose=-1)
-        lgbm_c.fit(tr_sum_37, y_cls_tr, eval_set=[(dv_sum_37, y_cls_dv)])
+        lgbm_c.fit(tr_sum_37, y_cls_tr, eval_X=dv_sum_37, eval_y=y_cls_dv)
         lgbm_c_fit_s = time.perf_counter() - t_lg_c0
         lgbm_c_thr = float(_select_best_threshold_dev(y_cls_dv, lgbm_c.predict_proba(dv_sum_37)[:, 1]))
         lgbm_c_sha = save_verified_lightgbm_artifact(

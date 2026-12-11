@@ -1616,7 +1616,7 @@ def run_spatial_experiments(
                         random_state=seed,
                         verbose=-1,
                     )
-                    mdl.fit(x_flt_tr, y_t, eval_set=[(x_flt_dv, y_d)], callbacks=[lgb.early_stopping(20, verbose=False)])
+                    mdl.fit(x_flt_tr, y_t, eval_X=x_flt_dv, eval_y=y_d, callbacks=[lgb.early_stopping(20, verbose=False)])
                     dev_out = mdl.predict(x_flt_dv)
                     dev_met = float(root_mean_squared_error(y_d, dev_out))
                     thr_l = None
@@ -1629,7 +1629,7 @@ def run_spatial_experiments(
                         random_state=seed,
                         verbose=-1,
                     )
-                    mdl.fit(x_flt_tr, y_t, eval_set=[(x_flt_dv, y_d)], callbacks=[lgb.early_stopping(20, verbose=False)])
+                    mdl.fit(x_flt_tr, y_t, eval_X=x_flt_dv, eval_y=y_d, callbacks=[lgb.early_stopping(20, verbose=False)])
                     dev_out = mdl.predict_proba(x_flt_dv)[:, 1]
                     dev_met = float(average_precision_score(y_d.astype(np.int64), dev_out))
                     thr_l = float(_select_best_threshold_dev(y_d.astype(np.int64), dev_out))
@@ -1771,7 +1771,7 @@ def run_spatial_experiments(
                 n_jobs=used_threads,
                 random_state=seed,
                 verbose=-1,
-            ).fit(x140_tr, y_reg_tr, eval_set=[(x140_dv, y_reg_dv)], callbacks=[lgb.early_stopping(20, verbose=False)])
+            ).fit(x140_tr, y_reg_tr, eval_X=x140_dv, eval_y=y_reg_dv, callbacks=[lgb.early_stopping(20, verbose=False)])
             lc_m = lgb.LGBMClassifier(
                 n_estimators=150 if not quick else 40,
                 learning_rate=0.05,
@@ -1779,7 +1779,7 @@ def run_spatial_experiments(
                 n_jobs=used_threads,
                 random_state=seed,
                 verbose=-1,
-            ).fit(x140_tr, y_cls_tr, eval_set=[(x140_dv, y_cls_dv)], callbacks=[lgb.early_stopping(20, verbose=False)])
+            ).fit(x140_tr, y_cls_tr, eval_X=x140_dv, eval_y=y_cls_dv, callbacks=[lgb.early_stopping(20, verbose=False)])
             lc_dv_p = lc_m.predict_proba(x140_dv)[:, 1]
             lgb_thr_2023 = float(_select_best_threshold_dev(y_cls_dv, lc_dv_p))
             lgb_reg_dir = artifacts_dir / "refs" / "lgb_140f_reg"

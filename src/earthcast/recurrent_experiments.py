@@ -1716,13 +1716,13 @@ def run_recurrent_experiments(
 
                     if s.task == "regression":
                         mdl_c = lgb.LGBMRegressor(n_estimators=120 if not quick else 40, learning_rate=0.05, num_leaves=31, n_jobs=used_threads, random_state=seed, verbose=-1)
-                        mdl_c.fit(x_tr_sum, y_t, eval_set=[(x_dv_sum, y_d)], callbacks=[lgb.early_stopping(20, verbose=False)])
+                        mdl_c.fit(x_tr_sum, y_t, eval_X=x_dv_sum, eval_y=y_d, callbacks=[lgb.early_stopping(20, verbose=False)])
                         dv_out = mdl_c.predict(x_dv_sum)
                         dv_met = float(root_mean_squared_error(y_d, dv_out))
                         thr_c = None
                     else:
                         mdl_c = lgb.LGBMClassifier(n_estimators=120 if not quick else 40, learning_rate=0.05, num_leaves=31, n_jobs=used_threads, random_state=seed, verbose=-1)
-                        mdl_c.fit(x_tr_sum, y_t, eval_set=[(x_dv_sum, y_d)], callbacks=[lgb.early_stopping(20, verbose=False)])
+                        mdl_c.fit(x_tr_sum, y_t, eval_X=x_dv_sum, eval_y=y_d, callbacks=[lgb.early_stopping(20, verbose=False)])
                         dv_out = mdl_c.predict_proba(x_dv_sum)[:, 1]
                         dv_met = float(average_precision_score(y_d.astype(np.int64), dv_out))
                         thr_c = float(_select_best_threshold_dev(y_d.astype(np.int64), dv_out))
