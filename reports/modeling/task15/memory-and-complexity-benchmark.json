@@ -1,0 +1,40 @@
+{
+  "batch_size_theoretical": 32,
+  "heads": 4,
+  "spatial_grid": "9x9",
+  "note": "Theoretical dense score memory scales O((T*H*W)^2); T=24 yields 1944 tokens (~1.80 GiB for float32 scores alone) vs ~0.075 GiB factorized.",
+  "rows": [
+    {
+      "T": 6,
+      "dense_tokens": 486,
+      "dense_score_mib": 115.330078125,
+      "factorized_score_mib": 19.2392578125,
+      "factorized_fwd_bwd_ms": 16.758871992351487,
+      "tracemalloc_peak_mib": 0.0050525665283203125
+    },
+    {
+      "T": 12,
+      "dense_tokens": 972,
+      "dense_score_mib": 461.3203125,
+      "factorized_score_mib": 38.513671875,
+      "factorized_fwd_bwd_ms": 21.176604001084343,
+      "tracemalloc_peak_mib": 0.0050525665283203125
+    },
+    {
+      "T": 24,
+      "dense_tokens": 1944,
+      "dense_score_mib": 1845.28125,
+      "factorized_score_mib": 77.16796875,
+      "factorized_fwd_bwd_ms": 25.95714399649296,
+      "tracemalloc_peak_mib": 0.0050525665283203125
+    },
+    {
+      "T": 48,
+      "dense_tokens": 3888,
+      "dense_score_mib": 7381.125,
+      "factorized_score_mib": 154.8984375,
+      "factorized_fwd_bwd_ms": 52.300868002930656,
+      "tracemalloc_peak_mib": 0.0050525665283203125
+    }
+  ]
+}

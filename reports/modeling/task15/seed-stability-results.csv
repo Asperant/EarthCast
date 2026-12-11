@@ -1,0 +1,13 @@
+candidate_id,task,seed,dev_2023_metric,eval_2024_metric
+reg_st_matched_cnngru_12h_9x9,regression,42,1.6949593728151848,1.7324515354498358
+reg_st_matched_cnngru_12h_9x9,regression,123,1.680377864446878,1.7268948496044423
+reg_st_matched_cnngru_12h_9x9,regression,777,1.65545809791988,1.7496118975231731
+reg_st_matched_cnntrans_12h_9x9,regression,42,1.701488576824183,1.7836415126555396
+reg_st_matched_cnntrans_12h_9x9,regression,123,1.6739614022739473,1.7478162145674574
+reg_st_matched_cnntrans_12h_9x9,regression,777,1.6735460619214306,1.7280110127257657
+cls_st_matched_cnngru_12h_9x9,classification,42,0.8715953519510753,0.8587778740047667
+cls_st_matched_cnngru_12h_9x9,classification,123,0.8768547804535097,0.8686230020222484
+cls_st_matched_cnngru_12h_9x9,classification,777,0.8685508923262939,0.8704736231961634
+cls_st_matched_cnntrans_12h_9x9,classification,42,0.8772328929780067,0.8671830311013631
+cls_st_matched_cnntrans_12h_9x9,classification,123,0.8797663659146624,0.8642259188270933
+cls_st_matched_cnntrans_12h_9x9,classification,777,0.8755854014295318,0.8675735696016124

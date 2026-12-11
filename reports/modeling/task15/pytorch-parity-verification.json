@@ -1,0 +1,66 @@
+{
+  "conv3d": {
+    "max_diff_naive": 1.7763568394002505e-15,
+    "max_diff_fwd": 3.552713678800501e-15,
+    "max_diff_grad_x": 2.7755575615628914e-17,
+    "max_diff_grad_w": 1.6653345369377348e-16,
+    "max_diff_grad_b": 2.7755575615628914e-17
+  },
+  "convlstm": {
+    "max_diff_seq": 2.220446049250313e-16,
+    "max_diff_hn": 2.220446049250313e-16,
+    "max_diff_cn": 4.440892098500626e-16,
+    "max_diff_grad_x": 7.589415207398531e-19,
+    "max_diff_grad_h0": 6.505213034913027e-19,
+    "max_diff_grad_w": 2.0816681711721685e-17
+  },
+  "composite_models": [
+    {
+      "model": "SharedSpatialEncoder",
+      "max_diff_fwd": 1.3322676295501878e-15,
+      "max_diff_grad_x": 6.938893903907228e-17
+    },
+    {
+      "model": "Small3DCNN",
+      "max_diff_fwd": 1.1102230246251565e-16,
+      "max_diff_grad_x": 3.469446951953614e-17
+    },
+    {
+      "model": "CNN-GRU",
+      "max_diff_fwd": 8.881784197001252e-16,
+      "max_diff_grad_x": 8.881784197001252e-16
+    },
+    {
+      "model": "CNN-LSTM",
+      "max_diff_fwd": 4.440892098500626e-16,
+      "max_diff_grad_x": 1.6653345369377348e-16
+    },
+    {
+      "model": "CNN-Transformer",
+      "max_diff_fwd": 6.661338147750939e-16,
+      "max_diff_grad_x": 1.9984014443252818e-15
+    },
+    {
+      "model": "ConvLSTMForecast",
+      "max_diff_fwd": 9.020562075079397e-17,
+      "max_diff_grad_x": 3.984442983884229e-18
+    },
+    {
+      "model": "FactorizedAttn",
+      "max_diff_fwd": 2.1094237467877974e-15,
+      "max_diff_grad_x": 4.773959005888173e-15
+    },
+    {
+      "model": "Hybrid+Tabular",
+      "max_diff_fwd": 2.220446049250313e-16,
+      "max_diff_grad_x": 1.3877787807814457e-16
+    },
+    {
+      "model": "MultiTask-ST",
+      "max_diff_fwd": 8.881784197001252e-16,
+      "max_diff_grad_x": 1.5265566588595902e-16
+    }
+  ],
+  "max_diff_overall": 4.773959005888173e-15,
+  "all_passed_1e_11": true
+}

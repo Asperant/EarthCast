@@ -1,0 +1,87 @@
+{
+  "regression": {
+    "member_names": [
+      "reg_st_matched_cnngru_12h_9x9",
+      "reg_st_matched_cnntrans_12h_9x9",
+      "reg_st_factorized_12h_9x9",
+      "reg_st_hybrid_cnngru_140f"
+    ],
+    "equal_weights": {
+      "reg_st_matched_cnngru_12h_9x9": 0.25,
+      "reg_st_matched_cnntrans_12h_9x9": 0.25,
+      "reg_st_factorized_12h_9x9": 0.25,
+      "reg_st_hybrid_cnngru_140f": 0.25
+    },
+    "constrained_weights": {
+      "reg_st_matched_cnngru_12h_9x9": 0.1843113302502467,
+      "reg_st_matched_cnntrans_12h_9x9": 0.11011343493049805,
+      "reg_st_factorized_12h_9x9": 0.24424735308074697,
+      "reg_st_hybrid_cnngru_140f": 0.46132788173850825
+    },
+    "dev_2023_equal_rmse": 1.6225342989469744,
+    "dev_2023_weighted_rmse": 1.6160631587980734
+  },
+  "classification": {
+    "member_names": [
+      "cls_st_matched_cnngru_12h_9x9",
+      "cls_st_matched_cnntrans_12h_9x9",
+      "cls_st_factorized_12h_9x9",
+      "cls_st_hybrid_cnngru_140f"
+    ],
+    "equal_weights": {
+      "cls_st_matched_cnngru_12h_9x9": 0.25,
+      "cls_st_matched_cnntrans_12h_9x9": 0.25,
+      "cls_st_factorized_12h_9x9": 0.25,
+      "cls_st_hybrid_cnngru_140f": 0.25
+    },
+    "constrained_weights": {
+      "cls_st_matched_cnngru_12h_9x9": 0.11244640866842412,
+      "cls_st_matched_cnntrans_12h_9x9": 0.32675640220312563,
+      "cls_st_factorized_12h_9x9": 0.30878860210490744,
+      "cls_st_hybrid_cnngru_140f": 0.25200858702354284
+    },
+    "equal_prob_thr_2023": 0.4,
+    "equal_logit_thr_2023": 0.375,
+    "weighted_prob_thr_2023": 0.4,
+    "dev_2023_equal_prob_ap": 0.8885686899719474,
+    "dev_2023_equal_logit_ap": 0.8885862427374677,
+    "dev_2023_weighted_prob_ap": 0.8885625815049845
+  },
+  "comparison_rows": [
+    {
+      "label": "Best Single (CNN-GRU +Cal)",
+      "task": "regression",
+      "eval_2024_metric": 1.7856697847456915
+    },
+    {
+      "label": "Equal-Wt ST Ensemble",
+      "task": "regression",
+      "eval_2024_metric": 1.691176083305809
+    },
+    {
+      "label": "2023-Simplex ST Ensemble",
+      "task": "regression",
+      "eval_2024_metric": 1.6893150687420257
+    },
+    {
+      "label": "Best Single (FlatSTMLP 12h)",
+      "task": "classification",
+      "eval_2024_metric": 0.860206659509249
+    },
+    {
+      "label": "Equal-Prob ST Ensemble",
+      "task": "classification",
+      "eval_2024_metric": 0.8714863629676171
+    },
+    {
+      "label": "Equal-Logit ST Ensemble",
+      "task": "classification",
+      "eval_2024_metric": 0.8708307156858978
+    },
+    {
+      "label": "2023-Simplex ST Ensemble",
+      "task": "classification",
+      "eval_2024_metric": 0.871341991725434
+    }
+  ]
+}

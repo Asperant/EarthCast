@@ -1,0 +1,64 @@
+{
+  "base_rmse_diag": 2.63770547924307,
+  "spatial_ring_occlusion": [
+    {
+      "ring": "Center 1x1",
+      "delta_rmse": 0.6758376771124026
+    },
+    {
+      "ring": "Inner 3x3",
+      "delta_rmse": 1.8140346802631435
+    },
+    {
+      "ring": "Full 9x9 Zeroed",
+      "delta_rmse": 1.322013314761333
+    }
+  ],
+  "top_channels": [
+    {
+      "channel": "temperature_2m",
+      "grad_norm": 0.017516199499368668
+    },
+    {
+      "channel": "dew_point_2m",
+      "grad_norm": 0.012672553770244122
+    },
+    {
+      "channel": "relative_humidity_2m",
+      "grad_norm": 0.011648098938167095
+    },
+    {
+      "channel": "wind_direction_cos",
+      "grad_norm": 0.007603554520756006
+    },
+    {
+      "channel": "wind_direction_sin",
+      "grad_norm": 0.007334624882787466
+    },
+    {
+      "channel": "precipitation",
+      "grad_norm": 0.007000661920756102
+    },
+    {
+      "channel": "surface_pressure",
+      "grad_norm": 0.006726640276610851
+    },
+    {
+      "channel": "shortwave_radiation",
+      "grad_norm": 0.006120098289102316
+    },
+    {
+      "channel": "wind_speed_10m",
+      "grad_norm": 0.005852317437529564
+    },
+    {
+      "channel": "pressure_msl",
+      "grad_norm": 0.0049978625029325485
+    },
+    {
+      "channel": "cloud_cover",
+      "grad_norm": 0.004050081595778465
+    }
+  ],
+  "attribution_note": "Gradient saliency and occlusion sensitivity quantify predictive model reliance; they do not prove physical atmospheric causation."
+}

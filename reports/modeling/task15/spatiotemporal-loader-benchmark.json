@@ -1,0 +1,12 @@
+{
+  "lookback_hours": 12,
+  "crop_size": 9,
+  "channels": 14,
+  "batch_size": 256,
+  "samples_measured": 1024,
+  "elapsed_sec": 0.030591357994126156,
+  "samples_per_sec": 33473.50582463904,
+  "tracemalloc_peak_mib": 37.05513000488281,
+  "shared_hourly_array_mib": 297.9879455566406,
+  "theoretical_full_train_materialized_gib": 3.545318126678467
+}

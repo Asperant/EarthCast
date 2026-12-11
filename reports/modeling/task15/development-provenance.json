@@ -1,0 +1,15 @@
+{
+  "commit": "d852d63263f639fc6cba0bfbab2a315f379b7506",
+  "source_tree_clean": true,
+  "dirty_working_tree": false,
+  "uncommitted_source_paths": [],
+  "generated_report_paths": [],
+  "other_dirty_paths": [],
+  "source_code_sha256": "6179550cbf8978a77c3be59d6d80eb08365eaae5075d0fe0075ba3fd10309339",
+  "config_sha256": "90e65de7cd91b0a09cccc4e1f9c01771a52b52916b87f38a6f919a50e84beb14",
+  "holdout_2025_accessed": false,
+  "execution_mode": "full",
+  "threads": 6,
+  "torch_num_threads": 6,
+  "manifest_sha256": "9ee651818b6a8d8555903e674569b8821483be382d148a190ecafb44b054cd85"
+}

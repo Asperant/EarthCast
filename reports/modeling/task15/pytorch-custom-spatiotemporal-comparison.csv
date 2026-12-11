@@ -1,0 +1,2 @@
+scope,custom_numpy_fit_sec,custom_numpy_dev_rmse,custom_numpy_eval_subset_rmse,pytorch_float64_max_diff
+subset_n320,5.6668750979879405,1.8014850686801327,1.9083644549065424,4.773959005888173e-15

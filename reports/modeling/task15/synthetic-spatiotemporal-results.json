@@ -1,0 +1,99 @@
+{
+  "note": "Synthetic spatiotemporal learning checks demonstrate dynamical pattern capacity on independent splits; they are NOT evidence of real atmospheric causality.",
+  "moving_pattern": [
+    {
+      "model": "Snapshot CNN (t only)",
+      "eval_acc": 1.0
+    },
+    {
+      "model": "FlatSTMLP",
+      "eval_acc": 1.0
+    },
+    {
+      "model": "CNN-GRU",
+      "eval_acc": 1.0
+    },
+    {
+      "model": "CNN-Transformer",
+      "eval_acc": 1.0
+    },
+    {
+      "model": "Small 3D CNN",
+      "eval_acc": 1.0
+    }
+  ],
+  "direction_sensitive": [
+    {
+      "model": "Snapshot CNN (t only)",
+      "eval_acc": 0.4857142857142857
+    },
+    {
+      "model": "CNN-MeanPool (Unordered)",
+      "eval_acc": 0.5785714285714286
+    },
+    {
+      "model": "CNN-GRU",
+      "eval_acc": 1.0
+    },
+    {
+      "model": "CNN-LSTM",
+      "eval_acc": 1.0
+    },
+    {
+      "model": "ConvLSTM",
+      "eval_acc": 1.0
+    }
+  ],
+  "delayed_spatial": [
+    {
+      "model": "Snapshot CNN",
+      "eval_rmse": 2.1409476603238025
+    },
+    {
+      "model": "FlatSTMLP",
+      "eval_rmse": 2.2579081677359594
+    },
+    {
+      "model": "CNN-GRU",
+      "eval_rmse": 2.348969987948533
+    },
+    {
+      "model": "CNN-Transformer",
+      "eval_rmse": 2.0608668067467426
+    },
+    {
+      "model": "FactorizedAttn",
+      "eval_rmse": 2.046210904061175
+    }
+  ],
+  "spatiotemporal_regression": [
+    {
+      "model": "Snapshot CNN",
+      "eval_rmse": 2.1255534972433687
+    },
+    {
+      "model": "FlatSTMLP",
+      "eval_rmse": 1.9469169156291484
+    },
+    {
+      "model": "CNN-GRU",
+      "eval_rmse": 2.18800163560598
+    },
+    {
+      "model": "CNN-LSTM",
+      "eval_rmse": 2.530656271599569
+    },
+    {
+      "model": "CNN-Transformer",
+      "eval_rmse": 2.275933692956053
+    },
+    {
+      "model": "ConvLSTM",
+      "eval_rmse": 2.184520981094125
+    },
+    {
+      "model": "Small 3D CNN",
+      "eval_rmse": 2.2198626768548984
+    }
+  ]
+}
