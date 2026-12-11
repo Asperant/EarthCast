@@ -1,0 +1,28 @@
+{
+  "review_items": [
+    {
+      "id": "A",
+      "title": "Executable Model Inventory",
+      "status": "completed",
+      "details": "Expanded Task 15 leaderboard rows into full executable-candidate-registry.json with globally unique model IDs, artifact/metadata paths and SHA-256 checksums, feature orderings, preprocessing identities, thresholds, and holdout eligibility."
+    },
+    {
+      "id": "B",
+      "title": "Distinct Ensemble Identities",
+      "status": "completed",
+      "details": "Created globally unique IDs reg_st_equal_weight_ensemble, reg_st_simplex_ensemble, cls_st_equal_probability_ensemble, cls_st_equal_logit_ensemble, and cls_st_simplex_ensemble with verified component checkpoints and exact Task 15 weights/thresholds (no refitting)."
+    },
+    {
+      "id": "C",
+      "title": "Direct 6h\u201348h Loader Performance Measurement",
+      "status": "completed",
+      "details": "Replaced 12h*(12/t) extrapolation with direct repeated hardware measurements via benchmark_spatiotemporal_loader_profiles (6h: 35,892.9; 12h: 25,066.2; 24h: 9,571.5; 48h: 3,455.3 samples/s) and regenerated Figure 06 without altering forecasting metrics."
+    },
+    {
+      "id": "D",
+      "title": "Test Warning Audit & LightGBM Deprecation Fix",
+      "status": "completed",
+      "details": "Categorized all 49 Task 15 test warnings and updated 8 LightGBM fit calls from eval_set to eval_X/eval_y, eliminating all 34 LGBMDeprecationWarnings without global warning suppression."
+    }
+  ]
+}

@@ -1,0 +1,34 @@
+{
+  "task15_baseline_total_warnings": 49,
+  "categories": [
+    {
+      "category": "dependency_deprecation_fixed",
+      "original_count": 34,
+      "remaining_count": 0,
+      "source": "lightgbm/sklearn.py:1106 (LGBMDeprecationWarning: eval_set deprecated in favor of eval_X/eval_y)",
+      "resolution": "Updated all 8 LightGBM .fit() calls in recurrent_experiments.py, spatial_experiments.py, and transformer_experiments.py to use eval_X and eval_y."
+    },
+    {
+      "category": "intentional_numerical_stability_test",
+      "original_count": 7,
+      "remaining_count": 7,
+      "source": "tests/test_autodiff.py::test_optimizer_transactional_rollback_on_overflow_and_invalid_step",
+      "resolution": "Expected RuntimeWarnings (overflow/invalid divide) triggered intentionally with 1e300 gradients to verify transactional rollback."
+    },
+    {
+      "category": "convergence_warning_quick_fixture",
+      "original_count": 6,
+      "remaining_count": 6,
+      "source": "tests/test_regularized_and_iterative.py::test_task04_pipeline_quick_mode_and_holdout_guard",
+      "resolution": "Expected sklearn Lasso ConvergenceWarnings under bounded quick-mode coordinate descent iterations."
+    },
+    {
+      "category": "dependency_api_notice",
+      "original_count": 2,
+      "remaining_count": 2,
+      "source": "tests/test_ensemble_pipeline.py::test_task07_pipeline_quick_and_holdout_guard (shap TreeExplainer)",
+      "resolution": "Third-party shap UserWarning noting binary LightGBM TreeExplainer list output change; no impact on predictions."
+    }
+  ],
+  "global_warning_suppression_used": false
+}

@@ -1,0 +1,11 @@
+{
+  "state": "FROZEN",
+  "manifest_sha256": "e0382c45614b5f1f57494d4b4609cd23cc7e50889140b7495f42fd4bf38adf27",
+  "freeze_commit": "f4a242e47349e7f57c24c4221adac26a9199ac32",
+  "transitions": [
+    {
+      "state": "FROZEN",
+      "manifest_sha256": "e0382c45614b5f1f57494d4b4609cd23cc7e50889140b7495f42fd4bf38adf27"
+    }
+  ]
+}

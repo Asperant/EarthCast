@@ -1,0 +1,63 @@
+{
+  "protocol_version": "earthcast_task16_holdout_v1",
+  "holdout_2025_accessed": false,
+  "allowed_holdout_date_range": {
+    "start_utc": "2025-01-01T00:00:00+00:00",
+    "end_utc": "2025-12-31T23:00:00+00:00"
+  },
+  "expected_holdout_timestamps": 8760,
+  "expected_holdout_origins": 8736,
+  "target_definitions": {
+    "regression": "target_temperature_24h = T_legacy(t + 24h) in deg C",
+    "classification": "target_rain_24h = 1[sum(P_legacy(t+1h..t+24h)) >= 1.0 mm]"
+  },
+  "selection_policy": {
+    "regression": "Minimize equal-year mean RMSE: 0.5 * (RMSE_2023 + RMSE_2024), NOT pooled RMSE across 17,496 samples.",
+    "classification": "Maximize equal-year mean Average Precision: 0.5 * (AP_2023 + AP_2024).",
+    "tie_breaking_regression": [
+      "parameter_count",
+      "infer_ms_per_1k",
+      "model_id"
+    ],
+    "tie_breaking_classification": [
+      "mean_ece_2023_2024",
+      "infer_ms_per_1k",
+      "model_id"
+    ]
+  },
+  "evaluation_metrics": {
+    "regression": [
+      "rmse",
+      "mae",
+      "mse",
+      "r2",
+      "mbe",
+      "persistence_skill",
+      "climatology_skill"
+    ],
+    "classification": [
+      "average_precision",
+      "roc_auc",
+      "f1",
+      "precision",
+      "recall",
+      "specificity",
+      "balanced_accuracy",
+      "mcc",
+      "log_loss",
+      "brier",
+      "ece"
+    ]
+  },
+  "bootstrap_config": {
+    "block_lengths_hours": [
+      24,
+      168
+    ],
+    "n_replicates": 1000,
+    "seed": 42,
+    "require_contiguous_hourly": true
+  },
+  "missing_data_and_failure_policy": "Fail closed on missing/corrupted artifacts or timestamps; never fabricate observations or silently promote challengers.",
+  "model_replacement_policy": "Primary models remain fixed regardless of 2025 holdout score; challengers reported separately."
+}

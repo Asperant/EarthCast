@@ -1,0 +1,246 @@
+{
+  "total_registered": 48,
+  "eligible_count": 48,
+  "statuses": {
+    "reg_t03_persistence": {
+      "status": "VERIFIED_ORIGINAL",
+      "eligible": true,
+      "reason": null
+    },
+    "reg_t03_climatology": {
+      "status": "VERIFIED_ORIGINAL",
+      "eligible": true,
+      "reason": null
+    },
+    "reg_t03_ols_140f": {
+      "status": "VERIFIED_ORIGINAL",
+      "eligible": true,
+      "reason": null
+    },
+    "cls_t05_logreg_140f": {
+      "status": "VERIFIED_ORIGINAL",
+      "eligible": true,
+      "reason": null
+    },
+    "cls_t05_rain_persistence": {
+      "status": "VERIFIED_RECONSTRUCTED",
+      "eligible": true,
+      "reason": null
+    },
+    "cls_t05_prevalence": {
+      "status": "VERIFIED_RECONSTRUCTED",
+      "eligible": true,
+      "reason": null
+    },
+    "cls_t05_calendar_prob": {
+      "status": "VERIFIED_RECONSTRUCTED",
+      "eligible": true,
+      "reason": null
+    },
+    "reg_t07_catboost_140f": {
+      "status": "VERIFIED_ORIGINAL",
+      "eligible": true,
+      "reason": null
+    },
+    "cls_t07_lightgbm_140f": {
+      "status": "VERIFIED_ORIGINAL",
+      "eligible": true,
+      "reason": null
+    },
+    "reg_t07_ridge_140f_reconstructed": {
+      "status": "VERIFIED_RECONSTRUCTED",
+      "eligible": true,
+      "reason": null
+    },
+    "cls_t07_extratrees_140f_reconstructed": {
+      "status": "VERIFIED_RECONSTRUCTED",
+      "eligible": true,
+      "reason": null
+    },
+    "reg_t10_mlp_19f": {
+      "status": "VERIFIED_ORIGINAL",
+      "eligible": true,
+      "reason": null
+    },
+    "cls_t10_mlp_87f": {
+      "status": "VERIFIED_ORIGINAL",
+      "eligible": true,
+      "reason": null
+    },
+    "reg_t12_flat_140f_mlp": {
+      "status": "VERIFIED_ORIGINAL",
+      "eligible": true,
+      "reason": null
+    },
+    "reg_t12_hybrid_cnn_19f": {
+      "status": "VERIFIED_ORIGINAL",
+      "eligible": true,
+      "reason": null
+    },
+    "reg_t12_spatial_cnn": {
+      "status": "VERIFIED_ORIGINAL",
+      "eligible": true,
+      "reason": null
+    },
+    "cls_t12_flat_140f_mlp": {
+      "status": "VERIFIED_ORIGINAL",
+      "eligible": true,
+      "reason": null
+    },
+    "cls_t12_spatial_cnn": {
+      "status": "VERIFIED_ORIGINAL",
+      "eligible": true,
+      "reason": null
+    },
+    "cls_t12_hybrid_cnn_19f": {
+      "status": "VERIFIED_ORIGINAL",
+      "eligible": true,
+      "reason": null
+    },
+    "reg_t13_gru_37ch": {
+      "status": "VERIFIED_ORIGINAL",
+      "eligible": true,
+      "reason": null
+    },
+    "reg_t13_hybrid_gru_19f": {
+      "status": "VERIFIED_ORIGINAL",
+      "eligible": true,
+      "reason": null
+    },
+    "cls_t13_gru_37ch": {
+      "status": "VERIFIED_ORIGINAL",
+      "eligible": true,
+      "reason": null
+    },
+    "cls_t13_hybrid_gru_19f": {
+      "status": "VERIFIED_ORIGINAL",
+      "eligible": true,
+      "reason": null
+    },
+    "reg_t14_transformer_cal41": {
+      "status": "VERIFIED_ORIGINAL",
+      "eligible": true,
+      "reason": null
+    },
+    "reg_t14_hybrid_tr_140f": {
+      "status": "VERIFIED_ORIGINAL",
+      "eligible": true,
+      "reason": null
+    },
+    "cls_t14_transformer_cal41": {
+      "status": "VERIFIED_ORIGINAL",
+      "eligible": true,
+      "reason": null
+    },
+    "cls_t14_gru_lastmean_37ch": {
+      "status": "VERIFIED_ORIGINAL",
+      "eligible": true,
+      "reason": null
+    },
+    "cls_t14_hybrid_tr_87f": {
+      "status": "VERIFIED_ORIGINAL",
+      "eligible": true,
+      "reason": null
+    },
+    "reg_t15_cnngru_cal15": {
+      "status": "VERIFIED_ORIGINAL",
+      "eligible": true,
+      "reason": null
+    },
+    "reg_t15_flat_stmlp": {
+      "status": "VERIFIED_ORIGINAL",
+      "eligible": true,
+      "reason": null
+    },
+    "reg_t15_cnngru": {
+      "status": "VERIFIED_ORIGINAL",
+      "eligible": true,
+      "reason": null
+    },
+    "reg_t15_cnnlstm": {
+      "status": "VERIFIED_ORIGINAL",
+      "eligible": true,
+      "reason": null
+    },
+    "reg_t15_cnntrans": {
+      "status": "VERIFIED_ORIGINAL",
+      "eligible": true,
+      "reason": null
+    },
+    "reg_t15_factorized": {
+      "status": "VERIFIED_ORIGINAL",
+      "eligible": true,
+      "reason": null
+    },
+    "reg_t15_hybrid_cnngru_140f": {
+      "status": "VERIFIED_ORIGINAL",
+      "eligible": true,
+      "reason": null
+    },
+    "reg_t15_hybrid_cnntrans_140f": {
+      "status": "VERIFIED_ORIGINAL",
+      "eligible": true,
+      "reason": null
+    },
+    "cls_t15_flat_stmlp": {
+      "status": "VERIFIED_ORIGINAL",
+      "eligible": true,
+      "reason": null
+    },
+    "cls_t15_cnngru": {
+      "status": "VERIFIED_ORIGINAL",
+      "eligible": true,
+      "reason": null
+    },
+    "cls_t15_cnnlstm": {
+      "status": "VERIFIED_ORIGINAL",
+      "eligible": true,
+      "reason": null
+    },
+    "cls_t15_cnntrans": {
+      "status": "VERIFIED_ORIGINAL",
+      "eligible": true,
+      "reason": null
+    },
+    "cls_t15_factorized": {
+      "status": "VERIFIED_ORIGINAL",
+      "eligible": true,
+      "reason": null
+    },
+    "cls_t15_hybrid_cnngru_19f": {
+      "status": "VERIFIED_ORIGINAL",
+      "eligible": true,
+      "reason": null
+    },
+    "cls_t15_hybrid_cnngru_140f": {
+      "status": "VERIFIED_ORIGINAL",
+      "eligible": true,
+      "reason": null
+    },
+    "reg_st_equal_weight_ensemble": {
+      "status": "VERIFIED_ORIGINAL",
+      "eligible": true,
+      "reason": null
+    },
+    "reg_st_simplex_ensemble": {
+      "status": "VERIFIED_ORIGINAL",
+      "eligible": true,
+      "reason": null
+    },
+    "cls_st_equal_probability_ensemble": {
+      "status": "VERIFIED_ORIGINAL",
+      "eligible": true,
+      "reason": null
+    },
+    "cls_st_equal_logit_ensemble": {
+      "status": "VERIFIED_ORIGINAL",
+      "eligible": true,
+      "reason": null
+    },
+    "cls_st_simplex_ensemble": {
+      "status": "VERIFIED_ORIGINAL",
+      "eligible": true,
+      "reason": null
+    }
+  }
+}

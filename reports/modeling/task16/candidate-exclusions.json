@@ -1,0 +1,34 @@
+{
+  "exclusions": [
+    {
+      "historical_id": "Task 07 Ridge (alpha=0.01, 140F) [original]",
+      "task": "regression",
+      "status": "REPORT_ONLY",
+      "reason": "Original sklearn Ridge pickle was not persisted in artifacts/modeling/task07/; represented separately via pre-holdout reg_t07_ridge_140f_reconstructed."
+    },
+    {
+      "historical_id": "Task 07 ExtraTrees (140F) [original]",
+      "task": "classification",
+      "status": "REPORT_ONLY",
+      "reason": "Original sklearn ExtraTrees pickle was not persisted in artifacts/modeling/task07/; represented separately via pre-holdout cls_t07_extratrees_140f_reconstructed."
+    },
+    {
+      "historical_id": "Task 07 LightGBM (140F) [regression]",
+      "task": "regression",
+      "status": "REPORT_ONLY",
+      "reason": "Only CatBoost regression (.cbm) and LightGBM classification (.txt) were persisted in artifacts/modeling/task07/."
+    },
+    {
+      "historical_id": "Task 10 Combined ResMLP (140F)",
+      "task": "regression",
+      "status": "MISSING_ARTIFACT",
+      "reason": "Task 10 persisted only selected_regularized_mlp_regressor (19F); 140F ablation variant was report-only."
+    },
+    {
+      "historical_id": "Task 15 Remaining Ablation Variants & Multi-Task",
+      "task": "both",
+      "status": "EXCLUDED",
+      "reason": "Bounded Task 16 protocol excludes redundant crop/lookback hyperparameter variants and negative-transfer multi-task models from final holdout."
+    }
+  ]
+}

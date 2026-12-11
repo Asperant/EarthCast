@@ -1,0 +1,9 @@
+{
+  "status": "PRE_HOLDOUT_READY",
+  "holdout_2025_accessed": false,
+  "eligible_candidates": 48,
+  "primary_temperature_model": "reg_t12_flat_140f_mlp",
+  "primary_precipitation_model": "cls_st_equal_probability_ensemble",
+  "manifest_sha256": "0a62249e261d75b45b2b15aba4cb49dc0f30291b2d1d90975379ac576559028d",
+  "source_commit": "f4a242e47349e7f57c24c4221adac26a9199ac32"
+}
