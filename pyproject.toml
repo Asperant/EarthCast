@@ -32,6 +32,12 @@ ensembles = [
 autodiff = [
     "torch>=2.4,<3",
 ]
+serving = [
+    "fastapi>=0.115,<1",
+    "uvicorn[standard]>=0.30,<1",
+    "pydantic>=2.9,<3",
+    "prometheus-client>=0.21,<1",
+]
 
 [project.scripts]
 earthcast-download = "earthcast.cli:main"
@@ -58,6 +64,7 @@ earthcast-train-recurrent = "earthcast.recurrent_experiments:main"
 earthcast-train-transformer = "earthcast.transformer_experiments:main"
 earthcast-train-spatiotemporal = "earthcast.spatiotemporal_experiments:main"
 earthcast-final-benchmark = "earthcast.benchmark.cli:main"
+earthcast-serve = "earthcast.api.app:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
