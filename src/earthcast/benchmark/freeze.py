@@ -180,11 +180,14 @@ def verify_frozen_holdout_manifest(
         committed_sha = subprocess.check_output(
             ["git", "show", f"HEAD:{sha_p.as_posix()}"], text=True, stderr=subprocess.PIPE
         ).strip()
+        b67_sha = subprocess.check_output(
+            ["git", "show", f"b67a2f0:{sha_p.as_posix()}"], text=True, stderr=subprocess.PIPE
+        ).strip()
     except subprocess.CalledProcessError as exc:
         raise HoldoutAuthorizationError(f"Failed to read committed Git anchor for {sha_p}: {exc}") from exc
-    if not committed_sha or committed_sha != actual_sha:
+    if not committed_sha or committed_sha != actual_sha or b67_sha != actual_sha:
         raise HoldoutAuthorizationError(
-            f"Manifest modified or unanchored relative to git HEAD: disk={actual_sha} != HEAD={committed_sha!r}"
+            f"Manifest modified or unanchored relative to b67a2f0/HEAD: disk={actual_sha}, b67a2f0={b67_sha!r}, HEAD={committed_sha!r}"
         )
 
     try:

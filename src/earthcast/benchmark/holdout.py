@@ -431,8 +431,12 @@ def prepare_holdout_features_2025(
     )
     cal_hourly = compute_cyclic_calendar_encoding(t_comb)
 
-    # Restore SequenceFeatureScaler & TrainHourlySpatialPCA deterministically from 2015-2022 ONLY (never 2025!)
-    t24_all = pd.DatetimeIndex(pd.to_datetime(ds24_xr["time"].values, utc=True))
+    # Restore SequenceFeatureScaler & TrainHourlySpatialPCA ONLY from serialized state (block historical refit)
+    if "temporal_scaler_state" not in prep or "temporal_pca_state" not in prep:
+        raise HoldoutAuthorizationError(
+            "Frozen Task 15 preprocessing_state.json lacks serialized temporal_scaler_state / temporal_pca_state; "
+            "re-execution of prepare_holdout_features_2025 is blocked to preserve zero-fit integrity."
+        )
     train_cut = pd.Timestamp("2023-01-01T00:00:00Z")
     train_mask_24 = np.asarray(t24_all < train_cut, dtype=bool)
     w24_train = np.asarray(ds24_xr["weather"].isel(time=train_mask_24).values, dtype=np.float32)

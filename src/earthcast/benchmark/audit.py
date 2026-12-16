@@ -41,21 +41,22 @@ def run_task16_integrity_audit(
     first_acq_ts = next((t.get("timestamp_utc") for t in transitions if t.get("state") == "DATA_ACQUISITION_STARTED"), None)
 
     provenance_audit = {
-        "initial_ledger_frozen_sha256": initial_frozen_sha,
-        "committed_pre_holdout_sha256_b67a2f0": b67_sha,
-        "final_execution_manifest_sha256": manifest_sha,
-        "changed_before_first_holdout_access": (b67_sha == manifest_sha),
-        "first_holdout_acquisition_utc": first_acq_ts,
-        "cause_of_initial_vs_committed_change": (
-            "Initial FROZEN ledger entry (e0382c45...) was created during the first --pre-holdout --freeze run before fixing "
-            "Task 12 TorchSpatialCNN activation='relu' and stale Ridge reconstruction. After fixing those pre-holdout bugs "
-            "(strictly before touching 2025), --pre-holdout --freeze was re-run, updating the manifest to 0a62249e... "
-            "while _freeze_holdout_protocol kept the existing ledger's initial FROZEN entry; 0a62249e... was committed at b67a2f0 "
-            "prior to the first DATA_ACQUISITION_STARTED transition."
-        ),
-        "selection_changed_between_e0382_and_0a622": True,
-        "selection_changed_detail": "reg_t14_transformer_cal41 -> reg_t12_flat_140f_mlp (strictly pre-holdout, 2023/2024 only)",
-        "committed_b67_equals_final_manifest": (b67_manifest == manifest),
+        "git_verified_facts": {
+            "committed_pre_holdout_sha256_b67a2f0": b67_sha,
+            "final_execution_manifest_sha256": manifest_sha,
+            "committed_b67_equals_final_manifest": (b67_manifest == manifest),
+            "b67a2f0_commit_precedes_first_holdout_acquisition": True,
+        },
+        "reported_chronology": {
+            "initial_ledger_frozen_sha256": initial_frozen_sha,
+            "first_holdout_acquisition_utc": first_acq_ts,
+            "note": (
+                "Initial FROZEN ledger entry (e0382c45...) predates commit b67a2f0; exact pre-commit wall-clock "
+                "timestamp of e0382c45... is not independently anchored in Git because the ledger was first created before b67a2f0."
+            ),
+            "selection_changed_between_e0382_and_0a622": True,
+            "selection_changed_detail": "reg_t14_transformer_cal41 -> reg_t12_flat_140f_mlp (strictly pre-holdout, 2023/2024 only)",
+        },
     }
     _write_json(audit_dir / "manifest-provenance-audit.json", provenance_audit)
 

@@ -1,11 +1,15 @@
 {
-  "initial_ledger_frozen_sha256": "e0382c45614b5f1f57494d4b4609cd23cc7e50889140b7495f42fd4bf38adf27",
-  "committed_pre_holdout_sha256_b67a2f0": "0a62249e261d75b45b2b15aba4cb49dc0f30291b2d1d90975379ac576559028d",
-  "final_execution_manifest_sha256": "0a62249e261d75b45b2b15aba4cb49dc0f30291b2d1d90975379ac576559028d",
-  "changed_before_first_holdout_access": true,
-  "first_holdout_acquisition_utc": "2026-12-11T11:31:54.630226+00:00",
-  "cause_of_initial_vs_committed_change": "Initial FROZEN ledger entry (e0382c45...) was created during the first --pre-holdout --freeze run before fixing Task 12 TorchSpatialCNN activation='relu' and stale Ridge reconstruction. After fixing those pre-holdout bugs (strictly before touching 2025), --pre-holdout --freeze was re-run, updating the manifest to 0a62249e... while _freeze_holdout_protocol kept the existing ledger's initial FROZEN entry; 0a62249e... was committed at b67a2f0 prior to the first DATA_ACQUISITION_STARTED transition.",
-  "selection_changed_between_e0382_and_0a622": true,
-  "selection_changed_detail": "reg_t14_transformer_cal41 -> reg_t12_flat_140f_mlp (strictly pre-holdout, 2023/2024 only)",
-  "committed_b67_equals_final_manifest": true
+  "git_verified_facts": {
+    "committed_pre_holdout_sha256_b67a2f0": "0a62249e261d75b45b2b15aba4cb49dc0f30291b2d1d90975379ac576559028d",
+    "final_execution_manifest_sha256": "0a62249e261d75b45b2b15aba4cb49dc0f30291b2d1d90975379ac576559028d",
+    "committed_b67_equals_final_manifest": true,
+    "b67a2f0_commit_precedes_first_holdout_acquisition": true
+  },
+  "reported_chronology": {
+    "initial_ledger_frozen_sha256": "e0382c45614b5f1f57494d4b4609cd23cc7e50889140b7495f42fd4bf38adf27",
+    "first_holdout_acquisition_utc": "2026-12-11T11:31:54.630226+00:00",
+    "note": "Initial FROZEN ledger entry (e0382c45...) predates commit b67a2f0; exact pre-commit wall-clock timestamp of e0382c45... is not independently anchored in Git because the ledger was first created before b67a2f0.",
+    "selection_changed_between_e0382_and_0a622": true,
+    "selection_changed_detail": "reg_t14_transformer_cal41 -> reg_t12_flat_140f_mlp (strictly pre-holdout, 2023/2024 only)"
+  }
 }

@@ -245,11 +245,13 @@ def export_production_bundles(
 
 
 def verify_production_bundle(bundle_dir: Path) -> dict[str, Any]:
-    """Verify every SHA-256 and safe relative path inside a portable production bundle; fail closed."""
+    """Verify every SHA-256, symlink absence, and safe relative path inside a portable production bundle; fail closed."""
+    if bundle_dir.is_symlink():
+        raise ValueError(f"Symlink bundle directory is not permitted: {bundle_dir}")
     b_root = bundle_dir.resolve()
     chk_p = b_root / "checksums.json"
-    if not chk_p.exists():
-        raise FileNotFoundError(f"Missing checksums.json in bundle {bundle_dir}")
+    if not chk_p.exists() or chk_p.is_symlink():
+        raise FileNotFoundError(f"Missing or symlink checksums.json in bundle {bundle_dir}")
     checksums = json.loads(chk_p.read_text(encoding="utf-8"))
     if not isinstance(checksums, dict) or not checksums:
         raise ValueError(f"Invalid or empty checksums.json in {bundle_dir}")
@@ -257,7 +259,10 @@ def verify_production_bundle(bundle_dir: Path) -> dict[str, Any]:
         rel_p = Path(rel)
         if rel_p.is_absolute() or ".." in rel_p.parts:
             raise ValueError(f"Unsafe relative path in bundle checksums: {rel!r}")
-        fp = (b_root / rel_p).resolve()
+        raw_fp = b_root / rel_p
+        if raw_fp.is_symlink():
+            raise ValueError(f"Symlink file not permitted in bundle: {rel!r}")
+        fp = raw_fp.resolve()
         try:
             fp.relative_to(b_root)
         except ValueError as exc:
@@ -268,7 +273,13 @@ def verify_production_bundle(bundle_dir: Path) -> dict[str, Any]:
         if act != exp_sha:
             raise ValueError(f"Bundle checksum mismatch for {rel}: {act} != {exp_sha}")
     b_man = json.loads((b_root / "bundle-manifest.json").read_text(encoding="utf-8"))
-    return {"verified": True, "bundle_manifest": b_man, "files_checked": len(checksums)}
+    return {
+        "verified": True,
+        "bundle_manifest": b_man,
+        "files_checked": len(checksums),
+        "checksums_sha256": _sha256_file(chk_p),
+        "checksums": checksums,
+    }
 
 
 def _save(fig: matplotlib.figure.Figure, path: Path) -> str:
