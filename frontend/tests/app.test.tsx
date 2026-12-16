@@ -122,5 +122,15 @@ describe("EarthCast Frontend Unit & Component Tests", () => {
       processing_ms: 42.1,
     };
     expect(() => ForecastResponseSchema.parse(valid)).not.toThrow();
+    expect(() => ForecastResponseSchema.parse({ ...valid, operational_status: "live" })).toThrow();
+  });
+
+  it("renders four-member ensemble in Model Registry", async () => {
+    window.history.pushState({}, "", "/models");
+    render(<App />);
+    expect(await screen.findByText("cls_t15_cnngru")).toBeInTheDocument();
+    expect(screen.getByText("cls_t15_cnntrans")).toBeInTheDocument();
+    expect(screen.getByText("cls_t15_factorized")).toBeInTheDocument();
+    expect(screen.getByText("cls_t15_hybrid_cnngru_140f")).toBeInTheDocument();
   });
 });
