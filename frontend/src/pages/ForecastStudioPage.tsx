@@ -268,7 +268,7 @@ export function ForecastStudioPage() {
                       <div className="rounded-lg bg-slate-950/60 p-3 [.light_&]:bg-slate-100">
                         <div className="text-slate-400">Actual Rain Outcome</div>
                         <div className="mt-1 text-base font-semibold">
-                          {lastResult.actual_observation.actual_rain_24h === 1 ? "RAIN (≥1.0 mm)" : "NO RAIN (<1.0 mm)"}
+                          {Boolean(lastResult.actual_observation.actual_rain_24h) ? "RAIN (≥1.0 mm)" : "NO RAIN (<1.0 mm)"}
                         </div>
                         <div className="mt-1 text-slate-400">
                           Accumulation:{" "}

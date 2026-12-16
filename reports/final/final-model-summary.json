@@ -1,0 +1,25 @@
+{
+  "model_release": "earthcast-v1.0.0",
+  "operational_status": "retrospective_model",
+  "primary_temperature_model": {
+    "model_id": "reg_t12_flat_140f_mlp",
+    "parameters": 81665,
+    "metrics_2023_dev": {"rmse_c": 1.5826145491},
+    "metrics_2024_comparison": {"rmse_c": 1.6740451544},
+    "metrics_2025_holdout_audited": {"rmse_c": 1.6236210250, "mae_c": 1.2511331591, "r2": 0.9652166835}
+  },
+  "primary_precipitation_model": {
+    "model_id": "cls_st_equal_probability_ensemble",
+    "ensemble_members": [
+      "cls_t15_cnngru",
+      "cls_t15_cnntrans",
+      "cls_t15_factorized",
+      "cls_t15_hybrid_cnngru_140f"
+    ],
+    "ensemble_weights": {"cls_t15_cnngru": 0.25, "cls_t15_cnntrans": 0.25, "cls_t15_factorized": 0.25, "cls_t15_hybrid_cnngru_140f": 0.25},
+    "frozen_threshold_2023": 0.4,
+    "metrics_2023_dev": {"ap": 0.8885686900},
+    "metrics_2024_comparison": {"ap": 0.8714863630},
+    "metrics_2025_holdout_audited": {"ap": 0.9104145166, "roc_auc": 0.9682036572, "f1": 0.8173134328}
+  }
+}

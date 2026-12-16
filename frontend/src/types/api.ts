@@ -40,7 +40,7 @@ export const ForecastResponseSchema = z.object({
     .object({
       actual_temperature_24h_celsius: z.number().nullable(),
       actual_precipitation_sum_24h_mm: z.number().nullable(),
-      actual_rain_24h: z.number().nullable(),
+      actual_rain_24h: z.union([z.boolean(), z.number()]).nullable(),
       observation_source: z.string(),
       target_valid_at_utc: z.string(),
       unavailable_reason: z.string().nullable().optional(),

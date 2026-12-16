@@ -1,0 +1,22 @@
+{
+  "report_version": "1.0.0",
+  "model_release": "earthcast-v1.0.0",
+  "task17_review_fixes_verified": true,
+  "monitoring_baselines_id": "training_baselines_2015_2022_v1",
+  "monitoring_db_persistence_verified": true,
+  "docker_compose_services": ["earthcast-api", "earthcast-web"],
+  "frontend_routes_verified": [
+    "/", "/forecast", "/regional", "/history", "/laboratory", "/models", "/monitoring", "/system", "/research"
+  ],
+  "browser_e2e": {
+    "base_url": "http://127.0.0.1:8088",
+    "console_errors": 0,
+    "page_errors": 0,
+    "screenshots_captured": 14,
+    "initial_page_load_ms": 884.26,
+    "replay_forecast_e2e_ms": 54.48,
+    "regional_12h_history_ms": 17.47,
+    "monitoring_summary_ms": 2.86
+  },
+  "zero_2025_runtime_access": true
+}

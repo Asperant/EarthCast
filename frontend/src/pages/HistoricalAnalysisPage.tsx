@@ -36,12 +36,12 @@ export function HistoricalAnalysisPage() {
   const rmse = n > 0 ? Math.sqrt(tempErrors.reduce((a, b) => a + b * b, 0) / n) : null;
   const mbe = n > 0 ? tempErrors.reduce((a, b) => a + b, 0) / n : null;
 
-  const posCount = evaluated.filter((r) => r.actual_observation?.actual_rain_24h === 1).length;
+  const posCount = evaluated.filter((r) => Boolean(r.actual_observation?.actual_rain_24h)).length;
   const negCount = n - posCount;
   const brier =
     n > 0
       ? evaluated.reduce(
-          (a, r) => a + (r.precipitation.probability - (r.actual_observation!.actual_rain_24h ?? 0)) ** 2,
+          (a, r) => a + (r.precipitation.probability - Number(r.actual_observation!.actual_rain_24h ?? 0)) ** 2,
           0,
         ) / n
       : null;
