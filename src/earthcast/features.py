@@ -104,6 +104,8 @@ def _season(month: int) -> str:
 def _build_features(
     frame: pd.DataFrame,
     config: FeatureConfig,
+    *,
+    include_targets: bool = True,
 ) -> tuple[pd.DataFrame, list[dict[str, Any]]]:
     data = validate_weather_frame(frame)
     timestamps = pd.DatetimeIndex(data["timestamp"], name="timestamp")
@@ -379,18 +381,25 @@ def _build_features(
 
     features = pd.DataFrame(values, index=timestamps)
     target_timestamps = timestamps + pd.Timedelta(hours=config.horizon_hours)
-    temperature_lookup = pd.Series(
-        series[TEMPERATURE].to_numpy(), index=timestamps, name=config.target_name
-    )
-    targets = temperature_lookup.reindex(target_timestamps)
-    complete = features.notna().all(axis=1) & targets.notna().to_numpy()
-    if not complete.any():
-        raise ValueError("No rows have complete feature history and an exact future target.")
-
-    selected = features.loc[complete].copy()
-    selected.insert(0, "forecast_origin", selected.index)
-    selected.insert(1, "target_timestamp", target_timestamps[complete])
-    selected[config.target_name] = targets.to_numpy()[complete]
+    if include_targets:
+        temperature_lookup = pd.Series(
+            series[TEMPERATURE].to_numpy(), index=timestamps, name=config.target_name
+        )
+        targets = temperature_lookup.reindex(target_timestamps)
+        complete = features.notna().all(axis=1) & targets.notna().to_numpy()
+        if not complete.any():
+            raise ValueError("No rows have complete feature history and an exact future target.")
+        selected = features.loc[complete].copy()
+        selected.insert(0, "forecast_origin", selected.index)
+        selected.insert(1, "target_timestamp", target_timestamps[complete])
+        selected[config.target_name] = targets.to_numpy()[complete]
+    else:
+        complete = features.notna().all(axis=1)
+        if not complete.any():
+            raise ValueError("No rows have complete causal feature history.")
+        selected = features.loc[complete].copy()
+        selected.insert(0, "forecast_origin", selected.index)
+        selected.insert(1, "target_timestamp", target_timestamps[complete])
     selected.reset_index(drop=True, inplace=True)
     return selected, definitions
 
@@ -400,7 +409,15 @@ def build_feature_frame(
     config: FeatureConfig | None = None,
 ) -> pd.DataFrame:
     """Build complete model rows and their exact future temperature targets."""
-    return _build_features(frame, config or FeatureConfig())[0]
+    return _build_features(frame, config or FeatureConfig(), include_targets=True)[0]
+
+
+def build_inference_feature_frame(
+    frame: pd.DataFrame,
+    config: FeatureConfig | None = None,
+) -> pd.DataFrame:
+    """Build causal inference feature rows up to the latest observation without requiring future targets."""
+    return _build_features(frame, config or FeatureConfig(), include_targets=False)[0]
 
 
 def build_feature_manifest(config: FeatureConfig | None = None) -> dict[str, Any]:
