@@ -149,12 +149,15 @@ def verify_frozen_holdout_manifest(
     manifest = json.loads(man_p.read_text(encoding="utf-8"))
     if manifest.get("protocol_version") != PROTOCOL_VERSION:
         raise HoldoutAuthorizationError(f"Unexpected protocol_version: {manifest.get('protocol_version')!r}")
-    if manifest.get("allowed_date_range") != {"start": "2025-01-01", "end": "2025-12-31"}:
-        raise HoldoutAuthorizationError(f"Invalid allowed_date_range in manifest: {manifest.get('allowed_date_range')!r}")
+    if manifest.get("allowed_holdout_date_range") != {
+        "start_utc": "2025-01-01T00:00:00+00:00",
+        "end_utc": "2025-12-31T23:00:00+00:00",
+    }:
+        raise HoldoutAuthorizationError(f"Invalid allowed_holdout_date_range in manifest: {manifest.get('allowed_holdout_date_range')!r}")
 
-    freeze_commit = str(manifest.get("source_provenance", {}).get("commit", "")).strip()
+    freeze_commit = str(manifest.get("freeze_source_commit", "")).strip()
     if not freeze_commit:
-        raise HoldoutAuthorizationError("Missing source_provenance.commit in frozen manifest.")
+        raise HoldoutAuthorizationError("Missing freeze_source_commit in frozen manifest.")
 
     readiness = json.loads(rdy_p.read_text(encoding="utf-8"))
     if readiness.get("status") != "PRE_HOLDOUT_READY":

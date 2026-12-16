@@ -23,6 +23,9 @@ RUN pip install \
     "zarr>=2.17,<3" \
     "numcodecs>=0.12" \
     "pyarrow>=14" \
+    "matplotlib>=3.8" \
+    "statsmodels>=0.14.4" \
+    "lightgbm>=4.5,<5" \
     "httpx>=0.27" \
     "fastapi>=0.115,<1" \
     "uvicorn[standard]>=0.30,<1" \
