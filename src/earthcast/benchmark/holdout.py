@@ -65,6 +65,12 @@ def _update_ledger(reports_dir: Path, state: str, **extra: Any) -> dict[str, Any
         ledger = json.loads(ledger_p.read_text(encoding="utf-8"))
     else:
         ledger = {"transitions": []}
+    cur = str(ledger.get("state", ""))
+    if cur == HoldoutLedgerState.HOLDOUT_COMPLETED and state in {
+        HoldoutLedgerState.FROZEN,
+        HoldoutLedgerState.DATA_ACQUISITION_STARTED,
+    }:
+        raise HoldoutAuthorizationError(f"Illegal ledger transition {cur!r} -> {state!r}")
     ledger["state"] = state
     ledger.update(extra)
     ledger["transitions"].append({"state": state, "timestamp_utc": pd.Timestamp.utcnow().isoformat(), **extra})
@@ -552,9 +558,13 @@ def predict_holdout_2025(
     }
     df_140 = feat_25[d140_cols]
 
-    # Reload full registry entries to preserve `extra` paths
+    forbidden_cols = {"target_temperature_24h", "target_rain_24h"} & set(feat_25.columns)
+    if forbidden_cols:
+        raise ValueError(f"Holdout prediction input cache must not contain target columns: {sorted(forbidden_cols)}")
+
+    # Reload frozen executable registry (NEVER reconstruct during holdout!)
     from earthcast.benchmark.registry import build_and_audit_candidate_registry
-    reg_full = build_and_audit_candidate_registry(artifacts_root=artifacts_dir, reconstruct_missing=True)
+    reg_full = build_and_audit_candidate_registry(artifacts_root=artifacts_dir, reconstruct_missing=False)
     reg_map = {c["model_id"]: c for c in reg_full["candidates"] if c["eligible"]}
 
     eligible_ids = list(manifest["eligible_candidate_ids"])
@@ -567,9 +577,15 @@ def predict_holdout_2025(
 
     for mid in base_ids + ens_ids:
         cand = reg_map[mid]
-        exp_w = manifest["candidates"][mid]["weights_sha256"]
-        if exp_w and cand.get("weights_sha256") != exp_w:
+        m_entry = manifest["candidates"][mid]
+        exp_w = m_entry["weights_sha256"]
+        if exp_w is not None and cand.get("weights_sha256") != exp_w:
             raise ValueError(f"Checkpoint tampering detected for {mid}: disk SHA != manifest SHA!")
+        exp_m = m_entry.get("metadata_sha256")
+        if exp_m is not None and cand.get("metadata_sha256") != exp_m:
+            raise ValueError(f"Metadata tampering detected for {mid}: disk SHA != manifest SHA!")
+        if m_entry.get("threshold_2023") is not None and cand.get("threshold_2023") != m_entry.get("threshold_2023"):
+            raise ValueError(f"Threshold tampering detected for {mid}: {cand.get('threshold_2023')} != {m_entry.get('threshold_2023')}")
         is_ens = cand["adapter_type"] == "frozen_ensemble"
 
         tracemalloc.start()
@@ -614,12 +630,19 @@ def predict_holdout_2025(
     np.savez(pred_npz, **{mid: fr.predictions for mid, fr in preds_by_id.items()})
     npz_sha = _sha256_file(pred_npz)
 
+    origins_sha = hashlib.sha256(np.ascontiguousarray(origins.astype("datetime64[ns]").view(np.int64)).tobytes()).hexdigest()
+    valid_sha = hashlib.sha256(np.ascontiguousarray(valid_ts.astype("datetime64[ns]").view(np.int64)).tobytes()).hexdigest()
+    input_cache_sha = _sha256_file(cache_dir / "legacy_140f_2025.parquet")
+
     pd.DataFrame(perf_rows).to_csv(reports_dir / "inference-benchmark.csv", index=False)
     pred_manifest = {
         "manifest_sha256": m_sha,
         "predictions_npz": str(pred_npz),
         "predictions_npz_sha256": npz_sha,
         "n_origins": EXPECTED_HOLDOUT_ORIGINS,
+        "origins_sha256": origins_sha,
+        "valid_timestamps_sha256": valid_sha,
+        "input_cache_sha256": input_cache_sha,
         "model_prediction_sha256": pred_hashes,
         "zero_fitting_performed": True,
     }

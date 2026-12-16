@@ -130,12 +130,19 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--score-holdout", action="store_true")
     parser.add_argument("--export-bundles", action="store_true")
     parser.add_argument("--regenerate-figures", action="store_true")
+    parser.add_argument("--audit-holdout", action="store_true")
     parser.add_argument("--no-git-anchor", action="store_true", help="Used only in isolated temporary-dir unit tests.")
     args = parser.parse_args(argv)
 
     args.reports_dir.mkdir(parents=True, exist_ok=True)
     args.artifacts_dir.mkdir(parents=True, exist_ok=True)
     req_anchor = not bool(args.no_git_anchor)
+
+    if args.audit_holdout:
+        from earthcast.benchmark.audit import run_task16_integrity_audit
+        res = run_task16_integrity_audit(reports_dir=args.reports_dir, cache_dir=TASK16_HOLDOUT_CACHE_DIR)
+        print(f"Task 16 integrity audit complete: {res['reproduction_taxonomy_counts']}")
+        return 0
 
     if args.regenerate_figures:
         figs = regenerate_task16_figures_from_reports(args.reports_dir)

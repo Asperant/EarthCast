@@ -110,7 +110,12 @@ def freeze_holdout_protocol(
     _write_json(reports_dir / "pre-holdout-readiness.json", readiness)
 
     ledger_path = reports_dir / "holdout-execution-ledger.json"
-    if not ledger_path.exists():
+    if ledger_path.exists():
+        existing_ledger = json.loads(ledger_path.read_text(encoding="utf-8"))
+        st = str(existing_ledger.get("state", ""))
+        if st != HoldoutLedgerState.FROZEN:
+            raise HoldoutAuthorizationError(f"Cannot refreeze holdout protocol after holdout access started (state={st!r}).")
+    else:
         _write_json(
             ledger_path,
             {
@@ -126,29 +131,68 @@ def freeze_holdout_protocol(
 def verify_frozen_holdout_manifest(
     reports_dir: Path = TASK16_REPORTS_DIR,
     *,
-    require_committed_anchor: bool = False,
+    require_committed_anchor: bool = True,
+    anchor_provider: Any | None = None,
 ) -> tuple[dict[str, Any], str]:
-    """Fail-closed verification of frozen-holdout-manifest.json and .sha256 (plus git HEAD anchor if required)."""
+    """Fail-closed verification of frozen-holdout-manifest.json, .sha256, readiness, date range, and Git anchor."""
     man_p = reports_dir / "frozen-holdout-manifest.json"
     sha_p = reports_dir / "frozen-holdout-manifest.sha256"
-    if not man_p.exists() or not sha_p.exists():
-        raise HoldoutAuthorizationError(f"Missing frozen holdout manifest or sha256 in {reports_dir}")
+    rdy_p = reports_dir / "pre-holdout-readiness.json"
+    if not man_p.exists() or not sha_p.exists() or not rdy_p.exists():
+        raise HoldoutAuthorizationError(f"Missing frozen holdout manifest, sha256, or readiness in {reports_dir}")
+
     actual_sha = _sha256_file(man_p)
     expected_sha = sha_p.read_text(encoding="utf-8").strip()
-    if actual_sha != expected_sha:
+    if not expected_sha or actual_sha != expected_sha:
         raise HoldoutAuthorizationError(f"Frozen manifest SHA-256 mismatch: {actual_sha} != {expected_sha}")
+
     manifest = json.loads(man_p.read_text(encoding="utf-8"))
     if manifest.get("protocol_version") != PROTOCOL_VERSION:
         raise HoldoutAuthorizationError(f"Unexpected protocol_version: {manifest.get('protocol_version')!r}")
-    if require_committed_anchor:
-        try:
-            committed_sha = subprocess.check_output(
-                ["git", "show", f"HEAD:{sha_p.as_posix()}"], text=True, stderr=subprocess.DEVNULL
-            ).strip()
-            if committed_sha and committed_sha != actual_sha:
-                raise HoldoutAuthorizationError(
-                    f"Manifest modified since git HEAD commit anchor: disk={actual_sha} != HEAD={committed_sha}"
-                )
-        except subprocess.CalledProcessError:
-            pass
+    if manifest.get("allowed_date_range") != {"start": "2025-01-01", "end": "2025-12-31"}:
+        raise HoldoutAuthorizationError(f"Invalid allowed_date_range in manifest: {manifest.get('allowed_date_range')!r}")
+
+    freeze_commit = str(manifest.get("source_provenance", {}).get("commit", "")).strip()
+    if not freeze_commit:
+        raise HoldoutAuthorizationError("Missing source_provenance.commit in frozen manifest.")
+
+    readiness = json.loads(rdy_p.read_text(encoding="utf-8"))
+    if readiness.get("status") != "PRE_HOLDOUT_READY":
+        raise HoldoutAuthorizationError(f"Pre-holdout readiness status is not PRE_HOLDOUT_READY: {readiness.get('status')!r}")
+    if readiness.get("primary_temperature_model") != manifest.get("primary_temperature_model") or (
+        readiness.get("primary_precipitation_model") != manifest.get("primary_precipitation_model")
+    ):
+        raise HoldoutAuthorizationError("Readiness primary model identities disagree with frozen manifest.")
+
+    if not require_committed_anchor:
+        if reports_dir.resolve() == TASK16_REPORTS_DIR.resolve():
+            raise HoldoutAuthorizationError("Git anchor verification cannot be disabled for the canonical holdout directory.")
+        if anchor_provider is not None:
+            injected_sha = str(anchor_provider(sha_p)).strip()
+            if not injected_sha or injected_sha != actual_sha:
+                raise HoldoutAuthorizationError(f"Injected anchor mismatch: disk={actual_sha} != anchor={injected_sha}")
+        return manifest, actual_sha
+
+    try:
+        committed_sha = subprocess.check_output(
+            ["git", "show", f"HEAD:{sha_p.as_posix()}"], text=True, stderr=subprocess.PIPE
+        ).strip()
+    except subprocess.CalledProcessError as exc:
+        raise HoldoutAuthorizationError(f"Failed to read committed Git anchor for {sha_p}: {exc}") from exc
+    if not committed_sha or committed_sha != actual_sha:
+        raise HoldoutAuthorizationError(
+            f"Manifest modified or unanchored relative to git HEAD: disk={actual_sha} != HEAD={committed_sha!r}"
+        )
+
+    try:
+        subprocess.check_call(
+            ["git", "merge-base", "--is-ancestor", freeze_commit, "HEAD"],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+    except subprocess.CalledProcessError as exc:
+        raise HoldoutAuthorizationError(
+            f"Freeze source commit {freeze_commit} is not an ancestor of HEAD."
+        ) from exc
+
     return manifest, actual_sha

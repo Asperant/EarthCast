@@ -1,0 +1,26 @@
+{
+  "holdout_2025_already_accessed": true,
+  "primary_models_unchanged_after_holdout": true,
+  "deviations": [
+    {
+      "id": "DEV-01",
+      "area": "prepare_holdout_features_2025",
+      "description": "Original Task 16 feature prep restored SequenceFeatureScaler and TrainHourlySpatialPCA by calling fit_hourly/fit_transform_hourly on 2015-2022 training hours of 2015-2024.zarr because those two objects were not serialized in Task 15 preprocessing_state.json.",
+      "impact_on_primary_models": "NONE: Neither primary model (reg_t12_flat_140f_mlp uses sc140 + regional_normalizer + static_scaled; cls_st_equal_probability_ensemble uses regional_normalizer + static_scaled + sc140) consumes SequenceFeatureScaler or TrainHourlySpatialPCA.",
+      "historical_execution_labeled_zero_fit": false
+    },
+    {
+      "id": "DEV-02",
+      "area": "verify_frozen_holdout_manifest",
+      "description": "Original Task 16 freeze.py silently ignored subprocess.CalledProcessError when querying git HEAD anchor. Fixed in Task 17 to fail closed on missing/failed/empty git anchor and block --no-git-anchor on canonical paths.",
+      "impact_on_historical_run": "Historical canonical run had committed anchor b67a2f0 matching 0a62249e..."
+    }
+  ],
+  "jja_2025_target_verification": {
+    "jja_origin_count": 2208,
+    "jja_positive_count": 0,
+    "jja_max_24h_rain_sum_mm": 0.4,
+    "rain_threshold_mm": 1.0,
+    "verified_zero_positive_jja_2025": true
+  }
+}
