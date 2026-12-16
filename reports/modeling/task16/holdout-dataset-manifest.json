@@ -1,0 +1,32 @@
+{
+  "store_path": "data/regional/holdout/era5_9x9_2025.zarr",
+  "start_utc": "2025-01-01 00:00:00+00:00",
+  "end_utc": "2025-12-31 23:00:00+00:00",
+  "n_timestamps": 8760,
+  "shape_dynamic": [
+    8760,
+    11,
+    9,
+    9
+  ],
+  "shape_static": [
+    3,
+    9,
+    9
+  ],
+  "channels": [
+    "temperature_2m",
+    "dew_point_2m",
+    "relative_humidity_2m",
+    "precipitation",
+    "surface_pressure",
+    "pressure_msl",
+    "wind_speed_10m",
+    "wind_direction_sin",
+    "wind_direction_cos",
+    "cloud_cover",
+    "shortwave_radiation"
+  ],
+  "fingerprint_2025_sha256": "4862cd87ad9435a1ae4a5ad578863b70a7324e327ebc83fbc2b95476f3e820b8",
+  "original_2015_2024_sha256_preserved": "a637b786e80373447606714cec4f6e1a4bc60299007db643b35ededf202a2923"
+}

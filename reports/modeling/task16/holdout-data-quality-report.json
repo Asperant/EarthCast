@@ -1,0 +1,10 @@
+{
+  "n_timestamps": 8760,
+  "n_cells": 81,
+  "finite_dynamic": true,
+  "min_temp_c": -13.5,
+  "max_temp_c": 43.400001525878906,
+  "max_precip_mm": 11.100000381469727,
+  "continuous_hourly": true,
+  "unique_timestamps": true
+}

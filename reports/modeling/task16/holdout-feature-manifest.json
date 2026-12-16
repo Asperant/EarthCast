@@ -1,0 +1,7 @@
+{
+  "n_origins": 8736,
+  "zero_fitting_performed": true,
+  "preprocessing_state_sha256": "fcc4b630880dc64078e5d92e2b7b335ea88e99af4b62680bedebd30bb9797540",
+  "cache_dir": "data/regional/holdout/spatiotemporal_cache",
+  "targets_npz_sha256": "63ffd471b8216316223cd8aa3462a3274b35e9a7ee286b4dd43aa0b889d874b4"
+}

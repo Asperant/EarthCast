@@ -1,0 +1,24 @@
+{
+  "decision_policy": "Preselected primary models remain fixed regardless of observed 2025 challenger rankings.",
+  "primary_selection_unchanged_after_holdout": true,
+  "temperature_production_candidate": {
+    "model_id": "reg_t12_flat_140f_mlp",
+    "holdout_status": "EVALUATED",
+    "holdout_2025_rmse": 1.6236210250288623,
+    "holdout_2025_mae": 1.251133159056229,
+    "holdout_2025_r2": 0.965216683503492,
+    "output_semantics": "24-hour ahead Antalya DEM-adjusted temperature in Celsius",
+    "artifact_identity": "f035e7d25b4319a7a1cd37ffd9b097384e6b6678bc922c7995f6e160423881a9"
+  },
+  "precipitation_production_candidate": {
+    "model_id": "cls_st_equal_probability_ensemble",
+    "holdout_status": "EVALUATED",
+    "holdout_2025_ap": 0.9104145165644861,
+    "holdout_2025_roc_auc": 0.9682036571856572,
+    "holdout_2025_ece": 0.028408078956263308,
+    "frozen_threshold_2023": 0.4,
+    "output_semantics": "24-hour accumulated precipitation >= 1.0 mm probability in [0, 1]",
+    "artifact_identity": "9ee651818b6a8d8555903e674569b8821483be382d148a190ecafb44b054cd85"
+  },
+  "operational_readiness_note": "Retrospective ERA5 reanalysis benchmark model; operational serving contracts belong to Task 17."
+}

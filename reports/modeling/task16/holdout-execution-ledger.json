@@ -1,11 +1,83 @@
 {
-  "state": "FROZEN",
-  "manifest_sha256": "e0382c45614b5f1f57494d4b4609cd23cc7e50889140b7495f42fd4bf38adf27",
+  "state": "HOLDOUT_COMPLETED",
+  "manifest_sha256": "0a62249e261d75b45b2b15aba4cb49dc0f30291b2d1d90975379ac576559028d",
   "freeze_commit": "f4a242e47349e7f57c24c4221adac26a9199ac32",
   "transitions": [
     {
       "state": "FROZEN",
       "manifest_sha256": "e0382c45614b5f1f57494d4b4609cd23cc7e50889140b7495f42fd4bf38adf27"
+    },
+    {
+      "state": "DATA_ACQUISITION_STARTED",
+      "timestamp_utc": "2026-12-11T11:31:54.630226+00:00",
+      "manifest_sha256": "0a62249e261d75b45b2b15aba4cb49dc0f30291b2d1d90975379ac576559028d"
+    },
+    {
+      "state": "DATA_ACQUISITION_STARTED",
+      "timestamp_utc": "2026-12-11T11:32:14.048088+00:00",
+      "manifest_sha256": "0a62249e261d75b45b2b15aba4cb49dc0f30291b2d1d90975379ac576559028d"
+    },
+    {
+      "state": "DATA_ACQUISITION_STARTED",
+      "timestamp_utc": "2026-12-11T11:34:49.367055+00:00",
+      "manifest_sha256": "0a62249e261d75b45b2b15aba4cb49dc0f30291b2d1d90975379ac576559028d"
+    },
+    {
+      "state": "DATA_ACQUISITION_STARTED",
+      "timestamp_utc": "2026-12-11T11:36:51.704874+00:00",
+      "manifest_sha256": "0a62249e261d75b45b2b15aba4cb49dc0f30291b2d1d90975379ac576559028d"
+    },
+    {
+      "state": "DATA_ACQUISITION_STARTED",
+      "timestamp_utc": "2026-12-11T11:37:12.922031+00:00",
+      "manifest_sha256": "0a62249e261d75b45b2b15aba4cb49dc0f30291b2d1d90975379ac576559028d"
+    },
+    {
+      "state": "DATA_VALIDATED",
+      "timestamp_utc": "2026-12-11T11:37:14.818982+00:00",
+      "holdout_zarr_sha256": "4862cd87ad9435a1ae4a5ad578863b70a7324e327ebc83fbc2b95476f3e820b8"
+    },
+    {
+      "state": "PREDICTIONS_COMPLETED",
+      "timestamp_utc": "2026-12-11T11:39:01.672530+00:00",
+      "predictions_npz_sha256": "81dd882155cb82d80325bd49b78e6223a445cef3f452aadb72b37dce05d6a1f6"
+    },
+    {
+      "state": "SCORING_STARTED",
+      "timestamp_utc": "2026-12-11T11:39:09.062330+00:00"
+    },
+    {
+      "state": "SCORING_STARTED",
+      "timestamp_utc": "2026-12-11T11:39:23.400840+00:00"
+    },
+    {
+      "state": "SCORING_STARTED",
+      "timestamp_utc": "2026-12-11T11:39:45.336498+00:00"
+    },
+    {
+      "state": "HOLDOUT_COMPLETED",
+      "timestamp_utc": "2026-12-11T11:39:59.980401+00:00",
+      "manifest_sha256": "0a62249e261d75b45b2b15aba4cb49dc0f30291b2d1d90975379ac576559028d"
+    },
+    {
+      "state": "SCORING_STARTED",
+      "timestamp_utc": "2026-12-11T11:40:15.702604+00:00"
+    },
+    {
+      "state": "HOLDOUT_COMPLETED",
+      "timestamp_utc": "2026-12-11T11:40:30.644147+00:00",
+      "manifest_sha256": "0a62249e261d75b45b2b15aba4cb49dc0f30291b2d1d90975379ac576559028d"
+    },
+    {
+      "state": "SCORING_STARTED",
+      "timestamp_utc": "2026-12-11T11:40:47.544831+00:00"
+    },
+    {
+      "state": "HOLDOUT_COMPLETED",
+      "timestamp_utc": "2026-12-11T11:41:02.919490+00:00",
+      "manifest_sha256": "0a62249e261d75b45b2b15aba4cb49dc0f30291b2d1d90975379ac576559028d"
     }
-  ]
+  ],
+  "holdout_zarr_sha256": "4862cd87ad9435a1ae4a5ad578863b70a7324e327ebc83fbc2b95476f3e820b8",
+  "predictions_npz_sha256": "81dd882155cb82d80325bd49b78e6223a445cef3f452aadb72b37dce05d6a1f6"
 }

@@ -1,0 +1,15 @@
+{
+  "holdout_2025_temperature_mean_c": 20.98025412087912,
+  "holdout_2025_temperature_std_c": 8.705609296480537,
+  "holdout_2025_rain_prevalence": 0.20535714285714285,
+  "holdout_2025_rain_positive_origins": 1794,
+  "holdout_2025_regime_proportions": {
+    "Temperate Clear / Fair": 0.28720238095238093,
+    "Cool Crisp Dry": 0.28170787545787546,
+    "Hot Dry Clear Summer": 0.3240613553113553,
+    "Cool-Humid Cyclonic / Rainy": 0.10702838827838827
+  },
+  "calibration_ece_2023": 0.0179361640825213,
+  "calibration_ece_2024": 0.0145724044760898,
+  "calibration_ece_2025": 0.028408078956263308
+}

@@ -1,0 +1,15 @@
+{
+  "n_origins": 8736,
+  "first_origin_utc": "2025-01-01 00:00:00+00:00",
+  "last_origin_utc": "2025-12-30 23:00:00+00:00",
+  "first_valid_utc": "2025-01-02 00:00:00+00:00",
+  "last_valid_utc": "2025-12-31 23:00:00+00:00",
+  "legacy_elevation_2024": 53.0,
+  "legacy_elevation_2025": 53.0,
+  "historical_context_hours_from_2024": 168,
+  "target_regression": "target_temperature_24h",
+  "target_classification": "sum(precipitation[t+1h:t+24h]) >= 1.0 mm",
+  "positive_origins_count": 1794,
+  "positive_prevalence": 0.20535714285714285,
+  "legacy_raw_2025_sha256": "c4e891e807ec93f94bf3810e19cae5818826df144c412eb953972cc5beede4f5"
+}

@@ -1,0 +1,106 @@
+{
+  "provider": "open_meteo_era5",
+  "model": "era5",
+  "cell_selection": "nearest",
+  "elevation_downscaling": "disabled (nan)",
+  "timezone": "UTC",
+  "grid_center": {
+    "latitude": 37.0,
+    "longitude": 30.75
+  },
+  "shape": [
+    8760,
+    11,
+    9,
+    9
+  ],
+  "partitions": [
+    {
+      "partition_id": "era5_9x9_2025_01",
+      "start_date": "2025-01-01",
+      "end_date": "2025-01-31",
+      "steps": 744,
+      "sha256": "6c955d350f830dc9dd12007731ce3713d3c38e779e9dfe2afd1b1f9e6783629a"
+    },
+    {
+      "partition_id": "era5_9x9_2025_02",
+      "start_date": "2025-02-01",
+      "end_date": "2025-02-28",
+      "steps": 672,
+      "sha256": "c088320f976baeb1721f8fa5ab48753bf80bfa1961016e739113e6a0d46f6aa4"
+    },
+    {
+      "partition_id": "era5_9x9_2025_03",
+      "start_date": "2025-03-01",
+      "end_date": "2025-03-31",
+      "steps": 744,
+      "sha256": "b988b200744dc617769b9aec3082f8e42251f146e5cb798275af79fc28c34296"
+    },
+    {
+      "partition_id": "era5_9x9_2025_04",
+      "start_date": "2025-04-01",
+      "end_date": "2025-04-30",
+      "steps": 720,
+      "sha256": "a71eb72367503e6b10f92af108d81238fc84755f7e1e6e4166645a0006cc4e0e"
+    },
+    {
+      "partition_id": "era5_9x9_2025_05",
+      "start_date": "2025-05-01",
+      "end_date": "2025-05-31",
+      "steps": 744,
+      "sha256": "e465079f5ec0ecbf6ab4765539da477fb15a65be101f67331a5a6fb01739b809"
+    },
+    {
+      "partition_id": "era5_9x9_2025_06",
+      "start_date": "2025-06-01",
+      "end_date": "2025-06-30",
+      "steps": 720,
+      "sha256": "af33b0654d27f4233c87c6eae58fb64487190a96e760c30d655d6d3826de9797"
+    },
+    {
+      "partition_id": "era5_9x9_2025_07",
+      "start_date": "2025-07-01",
+      "end_date": "2025-07-31",
+      "steps": 744,
+      "sha256": "c591e3d0bf37c54293ba35192171453a0d6f66e1688a23d0a484152e7e67766d"
+    },
+    {
+      "partition_id": "era5_9x9_2025_08",
+      "start_date": "2025-08-01",
+      "end_date": "2025-08-31",
+      "steps": 744,
+      "sha256": "f66c9aa420feb1faa20c86a955b486a98748b87b03b6f54899f162b78206eea3"
+    },
+    {
+      "partition_id": "era5_9x9_2025_09",
+      "start_date": "2025-09-01",
+      "end_date": "2025-09-30",
+      "steps": 720,
+      "sha256": "1270c361d260adf8ad42b67558ae420629ab61051bc1cc22b429abb075f684dd"
+    },
+    {
+      "partition_id": "era5_9x9_2025_10",
+      "start_date": "2025-10-01",
+      "end_date": "2025-10-31",
+      "steps": 744,
+      "sha256": "767c729972d1ac23196c6a73cef141acad687e82608cdeb4f6f6fcbbfcf29385"
+    },
+    {
+      "partition_id": "era5_9x9_2025_11",
+      "start_date": "2025-11-01",
+      "end_date": "2025-11-30",
+      "steps": 720,
+      "sha256": "e282592d507d7194ebff7a7fbba14b95d0bea2ae0f56aaff3d0503f35d347ec2"
+    },
+    {
+      "partition_id": "era5_9x9_2025_12",
+      "start_date": "2025-12-01",
+      "end_date": "2025-12-31",
+      "steps": 744,
+      "sha256": "a458c3be36b4ac01545472c6b3357be59d7f929edfa8fe467490c3a795f5f91d"
+    }
+  ],
+  "store_path": "data/regional/holdout/era5_9x9_2025.zarr",
+  "full_content_fingerprint_sha256": "8d03cc9f56593f66089e616e843ef8a86670d591262b0cd8df2b003844b7bf25",
+  "zarr_verified_fingerprint_sha256": "4862cd87ad9435a1ae4a5ad578863b70a7324e327ebc83fbc2b95476f3e820b8"
+}

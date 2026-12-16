@@ -636,6 +636,31 @@ Task 15 completes Task 14 review hardening (runtime provenance separation + `run
 
 See `reports/modeling/task15/summary.md`, `experiment-config.json`, `development-provenance.json`, `evaluation-provenance.json`, `spatiotemporal-loader-benchmark.json`, `pytorch-parity-verification.json`, `memory-and-complexity-benchmark.json`, `synthetic-spatiotemporal-results.json`, `historical-benchmark-registry.json`, `hyperparameter-search-results.csv`, `training-history.csv`, `frozen-selection-manifest.json`, `temperature-model-comparison.csv`, `precipitation-model-comparison.csv`, `ensemble-summary.json`, `calibration-summary.json`, `weather-regime-errors.csv`, `summer-rain-analysis.csv`, `operating-point-analysis.csv`, `precipitation-intensity-diagnostics.csv`, `spatiotemporal-explainability.json`, `seed-stability-results.csv`, `paired-bootstrap-comparisons.csv`, `runtime-and-memory-benchmarks.csv`, `pytorch-custom-spatiotemporal-comparison.csv`, `task16-candidate-inventory.json`, and `figure-payload.json` for complete logs.
 
+### Task 16 — Unified Model Benchmark, Independent 2025 Holdout & Production Selection
+
+Task 16 executes EarthCast's two-stage final benchmark and independent `2025` holdout evaluation via `earthcast-final-benchmark` (`src/earthcast/benchmark/`), strictly preserving Task 01–15 holdout guards (`regional/config.py`, `preparation.py`, `regional/storage.py`) while enforcing a dedicated SHA-256-anchored authorization boundary (`frozen-holdout-manifest.json` + `.sha256` committed before `2025` access):
+
+- **Stage A (Pre-Holdout Audit, 2023/2024 Reproduction & Frozen Selection)**:
+  - Audited `48` candidates across Tasks 03–15 (including `4` explicitly keyed Task 15 ensembles: `reg_st_equal_weight_ensemble`, `reg_st_simplex_ensemble`, `cls_st_equal_probability_ensemble`, `cls_st_equal_logit_ensemble`, `cls_st_simplex_ensemble`); all `48 / 48` reproduced `2023` and `2024` predictions within `REPRODUCED_EXACT_TOL` (`1e-4`).
+  - Predeclared equal-year `2023/2024` mean selection froze **`reg_t12_flat_140f_mlp`** (`2023` RMSE `1.5826 °C`, `2024` RMSE `1.6740 °C`) as **Primary Temperature Model** and **`cls_st_equal_probability_ensemble`** (`2023` AP `0.8886`, `2024` AP `0.8715`, frozen `thr = 0.4`) as **Primary Precipitation Model**, alongside bounded challenger sets (`reg_t14_transformer_cal41`, `reg_st_simplex_ensemble`, `reg_t15_hybrid_cnntrans_140f`, `reg_t07_catboost_140f`; `cls_t12_flat_140f_mlp`, `cls_t14_transformer_cal41`, `cls_t15_cnntrans`, `cls_t07_lightgbm_140f`).
+- **Stage B (Authorized 2025 Regional Acquisition, Causal Prep, Zero-Fit Inference & Scoring)**:
+  - Acquired `2025-01-01 00:00 UTC` through `2025-12-31 23:00 UTC` Open-Meteo ERA5 `9×9` (`8,760` hours, `(8760, 11, 9, 9)`) into separate `data/regional/holdout/era5_9x9_2025.zarr` (preserving the `2015–2024` store `a637b786...`), verified against canonical DEM-adjusted legacy `2025` targets across **`8,736` common forecast origins** (`1,794` positive rain origins, `20.54%` prevalence).
+  - **2025 Holdout Temperature (`reg_t12_flat_140f_mlp`, unchanged primary)**: **`1.6236 °C` RMSE**, `1.2511 °C` MAE, `R² = 0.9652`, `MBE = -0.0178 °C`, `18.77%` Persistence skill (`-0.3751 °C` vs Persistence `1.9987 °C`; `168h` block-bootstrap 95% CI `[-0.4428, -0.2734]`), and `-0.1370 °C` vs CatBoost `1.7607 °C` (`168h` CI `[-0.1826, -0.0826]`). Preselected challenger `reg_t14_transformer_cal41` achieved the lowest observed `2025` RMSE (`1.6116 °C`), while `reg_t12_flat_140f_mlp` remained the frozen primary model (`primary_selection_unchanged: true`).
+  - **2025 Holdout Precipitation (`cls_st_equal_probability_ensemble`, unchanged primary)**: **`0.9104` AP**, `0.9682` ROC-AUC, `0.8173` F1 (`Precision = 0.8798`, `Recall = 0.7631`, `Specificity = 0.9731`, `MCC = 0.7772`), `Brier = 0.0552`, `ECE = 0.0284`, outperforming RainPersistence (`0.5590` AP) by `+0.3514` (`168h` CI `[+0.2562, +0.4324]`) and LightGBM (`0.8660` AP) by `+0.0444` (`168h` CI `[+0.0223, +0.0686]`). Observed-best `2025` classifier was `cls_st_equal_logit_ensemble` (`0.9116` AP). In `JJA 2025` (`2,208` origins), `0` positive `>= 1.0 mm` events occurred (`AP` and `Recall` reported `null` with `unavailable_reason = no_positive_samples`; `FPR = 0.0018`, `4 FP / 2,208 TN`), while `R2` regime (`41` positive origins) achieved `0.4479` AP (`0.5698` for LightGBM).
+- **Portable Production Bundles**: Exported SHA-256-verified standalone bundles under `artifacts/production/{temperature, precipitation}/` (`bundle-manifest.json`, `checksums.json`, `input-schema.json`, `output-schema.json`, `model/`, `preprocessing/`), ready for **Task 17** serving integration.
+
+![Final 2025 Temperature Leaderboard](reports/modeling/task16/figures/08_final_temperature_leaderboard.png)
+
+![Final 2025 Precipitation Leaderboard](reports/modeling/task16/figures/09_final_precipitation_leaderboard.png)
+
+![2023-2025 Generalization](reports/modeling/task16/figures/12_generalization_across_years.png)
+
+![2025 Paired Block Bootstrap](reports/modeling/task16/figures/27_paired_bootstrap_uncertainty.png)
+
+![2025 Accuracy-Latency Pareto](reports/modeling/task16/figures/30_accuracy_efficiency_pareto.png)
+
+See `reports/modeling/task16/summary.md`, `final-holdout-protocol.json`, `executable-candidate-registry.json`, `model-reproduction-results.csv`, `benchmark-2023.csv`, `benchmark-2024.csv`, `primary-model-selection.json`, `frozen-holdout-manifest.json`, `holdout-execution-ledger.json`, `final-regression-leaderboard.csv`, `final-classification-leaderboard.csv`, `paired-bootstrap-comparisons.csv`, `summer-rain-analysis.csv`, `generalization-analysis.json`, `distribution-shift-analysis.json`, `inference-benchmark.csv`, `production-model-decision.json`, `production-bundle-manifest.json`, and `scientific-limitations.md` for complete logs.
+
 ## Scientific Limitations
 
 - **Retrospective Reanalysis**: ERA5 is a consistent historical reanalysis, not a real-time operational weather feed.
