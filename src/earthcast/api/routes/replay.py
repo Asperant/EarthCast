@@ -63,6 +63,7 @@ async def post_replay_forecast(
         request_id=req_id,
         out=outs[0],
         legacy_rows=inp["legacy_rows"],
+        regional_timestamps_utc=inp["regional_timestamps_utc"],
         mode="historical_replay",
         processing_ms=proc_ms,
     )

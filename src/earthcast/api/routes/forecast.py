@@ -23,6 +23,7 @@ from earthcast.monitoring.contracts import (
     ComponentOutputRecord,
     MONITORED_INPUT_FEATURES,
     PredictionRecordInput,
+    compute_causal_input_fingerprint,
 )
 from earthcast.monitoring.recorder import MonitoringRecorder
 from earthcast.serving.config import ServingConfig
@@ -30,6 +31,7 @@ from earthcast.serving.contracts import (
     ANTALYA_LAT,
     ANTALYA_LON,
     ANTALYA_NAME,
+    CANONICAL_REGIONAL_CHANNELS,
     FORECAST_HORIZON_HOURS,
     ForecastPayloadOutput,
     RAIN_ACCUMULATION_THRESHOLD_MM,
@@ -48,6 +50,7 @@ def record_forecast_output(
     request_id: str,
     out: ForecastPayloadOutput,
     legacy_rows: list[dict],
+    regional_timestamps_utc: list[str] | None = None,
     mode: str,
     processing_ms: float,
 ) -> str:
@@ -61,9 +64,13 @@ def record_forecast_output(
             feat: (float(origin_row[feat]) if origin_row.get(feat) is not None else None)
             for feat in MONITORED_INPUT_FEATURES
         }
-        fp = hashlib.sha256(
-            f"{out.forecast_origin_utc}:{out.temperature_celsius:.6f}:{out.precipitation_probability:.6f}".encode("utf-8")
-        ).hexdigest()[:16]
+        fp = compute_causal_input_fingerprint(
+            forecast_origin_utc=out.forecast_origin_utc,
+            legacy_rows=legacy_rows,
+            regional_timestamps_utc=regional_timestamps_utc or [],
+            channel_order=CANONICAL_REGIONAL_CHANNELS,
+            preprocessing_sha256=service.temperature_bundle.checksums_sha256,
+        )
         weights = dict(service.precipitation_bundle.bundle_manifest.get("ensemble_weights") or {})
         comps = [
             ComponentOutputRecord(
@@ -190,6 +197,7 @@ async def post_forecast(
         request_id=req_id,
         out=outs[0],
         legacy_rows=legacy_dicts,
+        regional_timestamps_utc=body.regional_timestamps_utc,
         mode="supplied_observations",
         processing_ms=proc_ms,
     )
@@ -252,6 +260,7 @@ async def post_forecast_batch(
             request_id=req_id,
             out=o,
             legacy_rows=legacy_dicts,
+            regional_timestamps_utc=body.regional_timestamps_utc,
             mode="supplied_observations",
             processing_ms=proc_ms,
         )

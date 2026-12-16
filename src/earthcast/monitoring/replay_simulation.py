@@ -18,12 +18,14 @@ from earthcast.monitoring.contracts import (
     ComponentOutputRecord,
     MONITORED_INPUT_FEATURES,
     PredictionRecordInput,
+    compute_causal_input_fingerprint,
     month_to_season,
 )
 from earthcast.monitoring.delayed_labels import resolve_delayed_labels
 from earthcast.monitoring.drift import evaluate_window_drift
 from earthcast.monitoring.performance import compute_window_performance
 from earthcast.monitoring.recorder import MonitoringRecorder
+from earthcast.serving.contracts import CANONICAL_REGIONAL_CHANNELS
 from earthcast.serving.errors import ReplayRangeError
 from earthcast.serving.predictor import ForecastService
 from earthcast.serving.replay import HistoricalReplayProvider, PERMITTED_REPLAY_END, PERMITTED_REPLAY_START
@@ -52,11 +54,12 @@ def _evaluate_and_store_window(
         """
         SELECT * FROM prediction_records
         WHERE (? IS NULL OR run_id = ?)
+          AND execution_mode = ?
           AND forecast_origin_utc >= ?
           AND forecast_origin_utc <= ?
         ORDER BY forecast_origin_utc ASC
         """,
-        (run_id, run_id, window_start_utc, window_end_utc),
+        (run_id, run_id, execution_mode, window_start_utc, window_end_utc),
     ).fetchall()
 
     eval_rows = conn.execute(
@@ -65,12 +68,13 @@ def _evaluate_and_store_window(
         FROM prediction_records p
         JOIN observation_outcomes o ON o.prediction_id = p.id
         WHERE (? IS NULL OR p.run_id = ?)
+          AND p.execution_mode = ?
           AND p.forecast_origin_utc >= ?
           AND p.forecast_origin_utc <= ?
           AND p.label_status = 'EVALUATED'
         ORDER BY p.forecast_origin_utc ASC
         """,
-        (run_id, run_id, window_start_utc, window_end_utc),
+        (run_id, run_id, execution_mode, window_start_utc, window_end_utc),
     ).fetchall()
 
     pending_n = sum(1 for r in pred_rows if r["label_status"] == "PENDING")
@@ -117,6 +121,7 @@ def _evaluate_and_store_window(
         conn,
         window_id=window_id,
         run_id=run_id,
+        execution_mode=execution_mode,
         drift_results=drift_res,
         perf_result=perf_res,
     )
@@ -180,7 +185,16 @@ def run_historical_monitoring_replay(
             mode="historical_replay",
         )
         out = outs[0]
-        fp = hashlib.sha256(f"{org_iso}:{out.temperature_celsius:.6f}:{out.precipitation_probability:.6f}".encode("utf-8")).hexdigest()[:16]
+        assert service.temperature_bundle is not None and service.precipitation_bundle is not None
+        reg_center = [float(v) for v in np.asarray(inp["regional_tensor"])[-1, :, 4, 4]]
+        fp = compute_causal_input_fingerprint(
+            forecast_origin_utc=org_iso,
+            legacy_rows=inp["legacy_rows"],
+            regional_timestamps_utc=inp["regional_timestamps_utc"],
+            regional_center_summary=reg_center,
+            channel_order=CANONICAL_REGIONAL_CHANNELS,
+            preprocessing_sha256=service.temperature_bundle.checksums_sha256,
+        )
         weights = dict(service.precipitation_bundle.bundle_manifest.get("ensemble_weights") or {})
         comps = [
             ComponentOutputRecord(

@@ -1,11 +1,13 @@
-"""Persistent ML monitoring contracts, schemas, and constants."""
+"""Persistent ML monitoring contracts, schemas, canonical input fingerprinting, and constants."""
 
 from __future__ import annotations
 
+import hashlib
+import json
 from dataclasses import dataclass, field
 from typing import Any
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 EXECUTION_MODES = frozenset({
     "historical_replay",
@@ -13,6 +15,8 @@ EXECUTION_MODES = frozenset({
     "monitoring_replay",
     "synthetic_monitoring",
 })
+
+HISTORICAL_REPLAY_MODES = frozenset({"historical_replay", "monitoring_replay"})
 
 LABEL_STATES = frozenset({
     "PENDING",
@@ -56,6 +60,37 @@ def month_to_season(month: int) -> str:
     return "SON"
 
 
+def compute_causal_input_fingerprint(
+    *,
+    forecast_origin_utc: str,
+    legacy_rows: list[dict[str, Any]],
+    regional_timestamps_utc: list[str],
+    regional_center_summary: list[float] | None = None,
+    channel_order: tuple[str, ...] | list[str] = (),
+    preprocessing_sha256: str = "",
+) -> str:
+    """
+    Compute full 64-char SHA-256 over canonical causal meteorological inputs,
+    timestamps, channel ordering, and preprocessing identity (never model predictions).
+    """
+    canonical = {
+        "forecast_origin_utc": forecast_origin_utc,
+        "legacy_rows": [
+            {
+                "timestamp_utc": str(r.get("timestamp_utc")),
+                **{k: (round(float(r[k]), 6) if r.get(k) is not None else None) for k in sorted(r.keys()) if k != "timestamp_utc"},
+            }
+            for r in legacy_rows
+        ],
+        "regional_timestamps_utc": [str(t) for t in regional_timestamps_utc],
+        "regional_center_summary": [round(float(v), 6) for v in (regional_center_summary or [])],
+        "channel_order": list(channel_order),
+        "preprocessing_sha256": str(preprocessing_sha256),
+    }
+    encoded = json.dumps(canonical, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    return hashlib.sha256(encoded).hexdigest()
+
+
 @dataclass(frozen=True)
 class ComponentOutputRecord:
     component_model_id: str
@@ -91,6 +126,7 @@ class PredictionRecordInput:
 
 @dataclass(frozen=True)
 class DriftThresholds:
+    min_samples_for_drift: int = 24
     psi_warning: float = 0.15
     psi_critical: float = 0.25
     ks_warning: float = 0.15

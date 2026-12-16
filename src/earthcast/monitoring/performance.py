@@ -16,7 +16,15 @@ def compute_window_performance(
     window_id: int,
     evaluated_rows: list[sqlite3.Row],
 ) -> dict[str, Any]:
-    """Compute rolling regression and classification metrics over EVALUATED rows and persist into performance_results."""
+    """Compute rolling regression and classification metrics over deduplicated EVALUATED rows."""
+    seen_keys: set[tuple[str, str, str]] = set()
+    dedup_rows: list[sqlite3.Row] = []
+    for r in evaluated_rows:
+        key = (str(r["forecast_origin_utc"]), str(r["model_release"]), str(r["input_fingerprint"]))
+        if key not in seen_keys:
+            seen_keys.add(key)
+            dedup_rows.append(r)
+    evaluated_rows = dedup_rows
     n = len(evaluated_rows)
     reasons: dict[str, str] = {}
 

@@ -13,7 +13,10 @@ def get_monitoring_summary(conn: sqlite3.Connection, *, db_path: Path, baselines
         """
         SELECT
             COUNT(*) AS total_predictions,
+            COUNT(DISTINCT forecast_origin_utc) AS unique_forecast_origins,
+            COUNT(DISTINCT input_fingerprint) AS unique_input_fingerprints,
             SUM(CASE WHEN label_status = 'EVALUATED' THEN 1 ELSE 0 END) AS evaluated_count,
+            COUNT(DISTINCT CASE WHEN label_status = 'EVALUATED' THEN forecast_origin_utc || '|' || input_fingerprint END) AS unique_evaluated_origins,
             SUM(CASE WHEN label_status = 'PENDING' THEN 1 ELSE 0 END) AS pending_count,
             SUM(CASE WHEN label_status = 'LABEL_UNAVAILABLE' THEN 1 ELSE 0 END) AS unavailable_count,
             SUM(CASE WHEN label_status = 'INVALID' THEN 1 ELSE 0 END) AS invalid_count
@@ -69,7 +72,10 @@ def get_monitoring_summary(conn: sqlite3.Connection, *, db_path: Path, baselines
         "db_size_bytes": int(db_size_bytes),
         "baselines_id": baselines_id,
         "total_predictions": int(counts_row["total_predictions"] or 0),
+        "unique_forecast_origins": int(counts_row["unique_forecast_origins"] or 0),
+        "unique_input_fingerprints": int(counts_row["unique_input_fingerprints"] or 0),
         "evaluated_count": int(counts_row["evaluated_count"] or 0),
+        "unique_evaluated_origins": int(counts_row["unique_evaluated_origins"] or 0),
         "pending_count": int(counts_row["pending_count"] or 0),
         "unavailable_count": int(counts_row["unavailable_count"] or 0),
         "invalid_count": int(counts_row["invalid_count"] or 0),

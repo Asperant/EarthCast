@@ -153,6 +153,7 @@ CREATE INDEX IF NOT EXISTS idx_perf_win ON performance_results(window_id);
 CREATE TABLE IF NOT EXISTS monitoring_alerts (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     alert_key TEXT NOT NULL,
+    execution_mode TEXT NOT NULL DEFAULT 'monitoring_replay',
     severity TEXT NOT NULL,
     category TEXT NOT NULL,
     status TEXT NOT NULL,
@@ -169,7 +170,7 @@ CREATE TABLE IF NOT EXISTS monitoring_alerts (
     occurrence_count INTEGER NOT NULL DEFAULT 1
 );
 
-CREATE INDEX IF NOT EXISTS idx_alert_key_status ON monitoring_alerts(alert_key, status);
+CREATE INDEX IF NOT EXISTS idx_alert_key_status ON monitoring_alerts(alert_key, execution_mode, status);
 CREATE INDEX IF NOT EXISTS idx_alert_last_seen ON monitoring_alerts(last_seen_utc);
 
 CREATE TABLE IF NOT EXISTS replay_runs (

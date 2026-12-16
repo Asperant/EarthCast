@@ -18,10 +18,13 @@ from earthcast.monitoring.contracts import (
 
 def compute_psi(current_values: np.ndarray, bin_edges: list[float], bin_probs: list[float]) -> float | None:
     """Population Stability Index using baseline quantile edges and epsilon smoothing."""
-    if len(current_values) < 2 or len(bin_edges) < 2:
+    if len(current_values) < 2:
         return None
+    if len(bin_edges) < 2 or len(bin_edges) != len(bin_probs) + 1:
+        raise ValueError(
+            f"Inconsistent baseline histogram dimensions: {len(bin_edges)} edges vs {len(bin_probs)} probs."
+        )
     edges = np.asarray(bin_edges, dtype=np.float64)
-    # Extend outer edges to -inf/+inf so out-of-range values fall into outer bins cleanly
     ext_edges = edges.copy()
     ext_edges[0] = -np.inf
     ext_edges[-1] = np.inf
@@ -29,8 +32,7 @@ def compute_psi(current_values: np.ndarray, bin_edges: list[float], bin_probs: l
     cur_p = (counts.astype(np.float64) + 1e-6) / float(counts.sum() + 1e-6 * len(counts))
     base_p = np.asarray(bin_probs, dtype=np.float64)
     if len(cur_p) != len(base_p):
-        # Fallback: align lengths if unique quantile edges collapsed
-        base_p = np.full(len(cur_p), 1.0 / len(cur_p), dtype=np.float64)
+        raise ValueError(f"Histogram bin count mismatch: current={len(cur_p)} vs baseline={len(base_p)}.")
     base_p = np.clip(base_p, 1e-6, None)
     base_p = base_p / base_p.sum()
     return float(np.sum((cur_p - base_p) * np.log(cur_p / base_p)))
@@ -45,7 +47,7 @@ def evaluate_window_drift(
     baseline_scope: str = "global",
     thresholds: DriftThresholds | None = None,
 ) -> list[dict[str, Any]]:
-    """Compute input & prediction drift metrics for a monitoring window and persist into drift_results."""
+    """Compute input & prediction drift metrics with minimum sample support and OOR separation."""
     thr = thresholds or DriftThresholds()
     scopes = baselines.get("scopes") or {}
     scope_data = scopes.get(baseline_scope) or scopes.get("global")
@@ -68,6 +70,12 @@ def evaluate_window_drift(
                 raw_vals = [r["rain_prob"] for r in prediction_rows]
 
             total_n = len(raw_vals)
+            b_feat = base_features[feat_name]
+            b_min = float(b_feat["min"])
+            b_max = float(b_feat["max"])
+            b_mean = float(b_feat["mean"])
+            b_std = float(b_feat["std"])
+
             if total_n == 0:
                 res = {
                     "window_id": window_id,
@@ -83,9 +91,9 @@ def evaluate_window_drift(
                     "missing_rate": None,
                     "current_mean": None,
                     "current_std": None,
-                    "baseline_mean": float(base_features[feat_name]["mean"]),
-                    "baseline_std": float(base_features[feat_name]["std"]),
-                    "status": "NO_DATA",
+                    "baseline_mean": b_mean,
+                    "baseline_std": b_std,
+                    "status": "INSUFFICIENT_DATA",
                     "detail_reason": "empty_window",
                 }
                 results.append(res)
@@ -95,32 +103,29 @@ def evaluate_window_drift(
             finite_mask = np.isfinite(arr)
             missing_rate = float(1.0 - np.mean(finite_mask))
             finite = arr[finite_mask]
-
-            b_feat = base_features[feat_name]
-            b_min = float(b_feat["min"])
-            b_max = float(b_feat["max"])
-            b_mean = float(b_feat["mean"])
-            b_std = float(b_feat["std"])
             reservoir = np.asarray(b_feat["sample_reservoir"], dtype=np.float64)
 
             if len(finite) == 0:
                 psi = ks_stat = ks_p = wass = oor_rate = cur_mean = cur_std = None
                 status = "CRITICAL"
                 reason = "all_values_missing_or_non_finite"
+            elif len(finite) < thr.min_samples_for_drift:
+                cur_mean = float(np.mean(finite))
+                cur_std = float(np.std(finite))
+                oor_rate = float(np.mean((finite < b_min) | (finite > b_max)))
+                psi = ks_stat = ks_p = wass = None
+                status = "INSUFFICIENT_DATA"
+                reason = f"insufficient_sample_support_lt_{thr.min_samples_for_drift}"
             else:
                 cur_mean = float(np.mean(finite))
                 cur_std = float(np.std(finite))
                 oor_rate = float(np.mean((finite < b_min) | (finite > b_max)))
                 psi = compute_psi(finite, b_feat["bin_edges"], b_feat["bin_probs"])
-                if len(finite) >= 5 and len(reservoir) >= 5:
-                    ks_res = ks_2samp(finite, reservoir)
-                    ks_stat = float(ks_res.statistic)
-                    ks_p = float(ks_res.pvalue)
-                    wass = float(wasserstein_distance(finite, reservoir))
-                else:
-                    ks_stat = ks_p = wass = None
+                ks_res = ks_2samp(finite, reservoir)
+                ks_stat = float(ks_res.statistic)
+                ks_p = float(ks_res.pvalue)  # Informational only; weather series are temporally dependent
+                wass = float(wasserstein_distance(finite, reservoir))
 
-                # Determine status
                 status = "OK"
                 reasons: list[str] = []
                 if missing_rate >= thr.missing_critical:
@@ -193,6 +198,7 @@ def evaluate_window_drift(
                     "psi": psi,
                     "ks_stat": ks_stat,
                     "ks_pvalue": ks_p,
+                    "ks_note": "temporal_dependence_caution",
                     "wasserstein": wass,
                     "oor_rate": oor_rate,
                     "missing_rate": missing_rate,
