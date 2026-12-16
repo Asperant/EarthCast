@@ -51,7 +51,7 @@ COPY --from=builder /usr/local/bin/uvicorn /usr/local/bin/uvicorn
 COPY --from=builder /usr/local/bin/earthcast-serve /usr/local/bin/earthcast-serve
 COPY src ./src
 
-RUN chown -R earthcast:earthcast /app
+RUN mkdir -p /app/runtime/monitoring && chown -R earthcast:earthcast /app
 
 USER earthcast
 

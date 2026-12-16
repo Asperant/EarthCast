@@ -18,17 +18,48 @@ services:
       - EARTHCAST_MAX_CONCURRENT_INFERENCES=4
       - EARTHCAST_REQUEST_TIMEOUT_SEC=30.0
       - EARTHCAST_LOG_LEVEL=INFO
-      - EARTHCAST_CORS_ORIGINS=http://127.0.0.1:8000,http://localhost:8000
+      - EARTHCAST_CORS_ORIGINS=http://127.0.0.1:8000,http://localhost:8000,http://127.0.0.1:8080,http://localhost:8080
+      - EARTHCAST_MONITORING_ENABLED=true
+      - EARTHCAST_MONITORING_DB_PATH=/app/runtime/monitoring/earthcast.sqlite3
+      - EARTHCAST_MONITORING_BASELINES_PATH=/app/artifacts/monitoring/training_baselines_v1.json
+      - EARTHCAST_MONITORING_RETENTION_MAX_ROWS=50000
     volumes:
       - ./artifacts/production:/app/artifacts/production:ro
+      - ./artifacts/monitoring:/app/artifacts/monitoring:ro
+      - ./reports:/app/reports:ro
       - ./data/raw/antalya_era5_2015-01-01_2025-12-31/2022-01-01_2022-12-31.json:/app/data/raw/antalya_era5_2015-01-01_2025-12-31/2022-01-01_2022-12-31.json:ro
       - ./data/raw/antalya_era5_2015-01-01_2025-12-31/2023-01-01_2023-12-31.json:/app/data/raw/antalya_era5_2015-01-01_2025-12-31/2023-01-01_2023-12-31.json:ro
       - ./data/raw/antalya_era5_2015-01-01_2025-12-31/2024-01-01_2024-12-31.json:/app/data/raw/antalya_era5_2015-01-01_2025-12-31/2024-01-01_2024-12-31.json:ro
       - ./data/regional/era5_9x9_2015_2024.zarr:/app/data/regional/era5_9x9_2015_2024.zarr:ro
       - ./data/prepared/validation_24h.parquet:/app/data/prepared/validation_24h.parquet:ro
+      - monitoring_data:/app/runtime/monitoring
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready', timeout=5)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
     read_only: true
     tmpfs:
       - /tmp
     cpus: "4.0"
     mem_limit: 2g
     restart: unless-stopped
+
+  earthcast-web:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    image: earthcast-web:v1.0.0
+    container_name: earthcast-web
+    ports:
+      - "127.0.0.1:8080:80"
+    depends_on:
+      earthcast-api:
+        condition: service_healthy
+    cpus: "1.0"
+    mem_limit: 512m
+    restart: unless-stopped
+
+volumes:
+  monitoring_data:

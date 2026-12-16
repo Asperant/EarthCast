@@ -21,3 +21,8 @@ artifacts/
 
 # Runtime SQLite monitoring DB
 runtime/
+
+# Frontend build & dependencies
+frontend/node_modules/
+frontend/dist/
+frontend/tsconfig.tsbuildinfo
