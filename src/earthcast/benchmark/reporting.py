@@ -73,11 +73,28 @@ def export_production_bundles(
     reports_dir: Path = TASK16_REPORTS_DIR,
     production_dir: Path = TASK16_PRODUCTION_DIR,
 ) -> dict[str, Any]:
-    """Export portable, checksum-verified inference bundles for preselected temperature & precipitation models."""
+    """Export portable, self-contained, checksum-verified inference bundles for primary models."""
+    import pandas as pd
+    import sklearn
+    import torch
+
+    from earthcast.regional.config import CANONICAL_DYNAMIC_CHANNELS
+    from earthcast.regional.grid import RegionalGridConfig
+    STATIC_FEATURE_NAMES = ("relative_latitude", "relative_longitude", "scaled_elevation")
+
     manifest = json.loads((reports_dir / "frozen-holdout-manifest.json").read_text(encoding="utf-8"))
     prod_dec = json.loads((reports_dir / "production-model-decision.json").read_text(encoding="utf-8"))
     prep_src = Path("artifacts/modeling/task15/preprocessing_state.json")
     cal_src = Path("artifacts/modeling/task15/calibrator_bundle.json")
+    static_src = Path("data/regional/spatiotemporal_cache/static_scaled.npy")
+    m12_p = Path("reports/modeling/task12/frozen-selection-manifest.json")
+    m12_cands = json.loads(m12_p.read_text(encoding="utf-8")).get("candidates", {}) if m12_p.exists() else {}
+
+    prep_data = json.loads(prep_src.read_text(encoding="utf-8"))
+    d140_cols = list(prep_data["tabular"]["sc140"]["feature_names_in"])
+    b19_cols = list(prep_data["tabular"]["sc19"]["feature_names_in"])
+    c87_cols = list(prep_data["tabular"]["sc87"]["feature_names_in"])
+    grid = RegionalGridConfig()
 
     bundle_summary: dict[str, Any] = {}
     for target_key, mid in (
@@ -93,19 +110,87 @@ def export_production_bundles(
         cinfo = manifest["candidates"][mid]
         dep_ids = list(cinfo.get("ensemble_members") or [])
         all_ids = [mid] + dep_ids if cinfo["adapter_type"] != "frozen_ensemble" else dep_ids
+        comp_manifests: dict[str, Any] = {}
         for dep in all_ids:
-            _copy_model_artifact_into_bundle(manifest["candidates"][dep], bdir / "model")
+            dep_info = manifest["candidates"][dep]
+            _copy_model_artifact_into_bundle(dep_info, bdir / "model")
+            dep_meta = json.loads(Path(dep_info["metadata_path"]).read_text(encoding="utf-8"))
+            spec_d = dep_meta.get("spec_dict", {}) if isinstance(dep_meta.get("spec_dict"), dict) else {}
+            lb_hrs = int(dep_info.get("lookback_hours") or spec_d.get("lookback") or (12 if dep_info["original_task"] == "task15" else 1))
+            t12_entry = m12_cands.get(dep_info["original_model_id"]) if dep_info["original_task"] == "task12" else None
+            arch_spec = {
+                "model_id": dep,
+                "original_task": dep_info["original_task"],
+                "original_model_id": dep_info["original_model_id"],
+                "adapter_type": dep_info["adapter_type"],
+                "architecture_family": dep_info.get("architecture_family"),
+                "lookback_hours": lb_hrs,
+                "crop_size": int(dep_info.get("crop_size") or spec_d.get("crop_size") or (t12_entry or {}).get("crop_size") or 9),
+                "use_static": bool(dep_info.get("use_static") if dep_info.get("use_static") is not None else spec_d.get("use_static", (t12_entry or {}).get("use_static", False))),
+                "tabular_rep": dep_info.get("tabular_rep") or spec_d.get("tabular_rep") or (t12_entry or {}).get("tabular_rep"),
+                "target_transform": {
+                    "t_mean": float(dep_meta.get("t_mean", 0.0)),
+                    "t_scale": float(dep_meta.get("t_scale", 1.0)),
+                    "residual_target": False,
+                },
+                "t12_manifest_entry": t12_entry,
+                "weights_file": Path(dep_info["weights_path"]).name,
+                "metadata_file": Path(dep_info["metadata_path"]).name,
+                "weights_sha256": dep_info["weights_sha256"],
+                "metadata_sha256": dep_info["metadata_sha256"],
+                "original_training_source_commit": dep_info.get("original_training_source_commit"),
+            }
+            _write_json(bdir / "model" / dep / "architecture_spec.json", arch_spec)
+            comp_manifests[dep] = {
+                "weights_sha256": dep_info["weights_sha256"],
+                "metadata_sha256": dep_info["metadata_sha256"],
+                "input_representation": dep_info.get("input_representation"),
+                "lookback_hours": lb_hrs,
+                "original_training_source_commit": dep_info.get("original_training_source_commit"),
+            }
 
-        if prep_src.exists():
-            shutil.copy2(prep_src, bdir / "preprocessing" / prep_src.name)
+        shutil.copy2(prep_src, bdir / "preprocessing" / prep_src.name)
+        if static_src.exists():
+            shutil.copy2(static_src, bdir / "preprocessing" / "static_scaled.npy")
         if target_key == "precipitation" and cal_src.exists():
             shutil.copy2(cal_src, bdir / "preprocessing" / cal_src.name)
+
+        _write_json(
+            bdir / "preprocessing" / "feature_ordering.json",
+            {
+                "dynamic_channels_11": list(CANONICAL_DYNAMIC_CHANNELS),
+                "static_channels_3": list(STATIC_FEATURE_NAMES),
+                "calendar_features_4": ["hour_sin", "hour_cos", "doy_sin", "doy_cos"],
+                "tabular_B_19": b19_cols,
+                "tabular_C_87": c87_cols,
+                "tabular_D_140": d140_cols,
+            },
+        )
+        _write_json(
+            bdir / "preprocessing" / "static_geographical_metadata.json",
+            {
+                "location_name": "Antalya",
+                "center_latitude": grid.center_lat,
+                "center_longitude": grid.center_lon,
+                "grid_height": grid.grid_height,
+                "grid_width": grid.grid_width,
+                "spacing_deg": grid.lat_spacing,
+                "latitudes_north_to_south": [float(v) for v in grid.latitudes],
+                "longitudes_west_to_east": [float(v) for v in grid.longitudes],
+                "static_channels": list(STATIC_FEATURE_NAMES),
+            },
+        )
 
         in_schema = {
             "target": target_key,
             "model_id": mid,
-            "required_sources": ["regional_12h_9x9_11ch", "legacy_140f"] if "ensemble" in mid else [cinfo["adapter_type"]],
-            "dynamic_channels": 11,
+            "required_history_hours": 169,
+            "max_lag_hours": 168,
+            "required_sources": ["legacy_single_cell_169h", "regional_era5_9x9_12h", "static_3x9x9"]
+            if target_key == "precipitation"
+            else ["legacy_single_cell_169h", "regional_era5_9x9_1h", "static_3x9x9"],
+            "dynamic_channels": list(CANONICAL_DYNAMIC_CHANNELS),
+            "static_channels": list(STATIC_FEATURE_NAMES),
             "spatial_grid": [9, 9],
             "horizon_hours": 24,
         }
@@ -113,9 +198,11 @@ def export_production_bundles(
             "target": target_key,
             "units": "celsius" if target_key == "temperature" else "probability_[0,1]",
             "frozen_threshold_2023": cinfo.get("threshold_2023"),
+            "accumulation_threshold_mm": 1.0 if target_key == "precipitation" else None,
         }
         b_manifest = {
             "bundle_version": "earthcast_prod_bundle_v1",
+            "model_release": "earthcast-v1.0.0",
             "model_id": mid,
             "task": cinfo["task"],
             "adapter_type": cinfo["adapter_type"],
@@ -123,9 +210,18 @@ def export_production_bundles(
             "ensemble_weights": cinfo.get("ensemble_weights"),
             "ensemble_space": cinfo.get("ensemble_space"),
             "threshold_2023": cinfo.get("threshold_2023"),
+            "component_manifests": comp_manifests,
+            "required_history_hours": 169,
+            "original_training_source_commit": cinfo.get("original_training_source_commit"),
             "frozen_manifest_sha256": (reports_dir / "frozen-holdout-manifest.sha256").read_text(encoding="utf-8").strip(),
             "production_decision": prod_dec[f"{target_key}_production_candidate"],
-            "versions": {"python": "3.10.12", "numpy": np.__version__},
+            "versions": {
+                "python": "3.10.12",
+                "numpy": np.__version__,
+                "pandas": pd.__version__,
+                "scikit_learn": sklearn.__version__,
+                "torch": torch.__version__,
+            },
         }
         _write_json(bdir / "input-schema.json", in_schema)
         _write_json(bdir / "output-schema.json", out_schema)
@@ -149,19 +245,29 @@ def export_production_bundles(
 
 
 def verify_production_bundle(bundle_dir: Path) -> dict[str, Any]:
-    """Verify every SHA-256 inside a portable production bundle; fail closed on any tampering."""
-    chk_p = bundle_dir / "checksums.json"
+    """Verify every SHA-256 and safe relative path inside a portable production bundle; fail closed."""
+    b_root = bundle_dir.resolve()
+    chk_p = b_root / "checksums.json"
     if not chk_p.exists():
         raise FileNotFoundError(f"Missing checksums.json in bundle {bundle_dir}")
     checksums = json.loads(chk_p.read_text(encoding="utf-8"))
+    if not isinstance(checksums, dict) or not checksums:
+        raise ValueError(f"Invalid or empty checksums.json in {bundle_dir}")
     for rel, exp_sha in checksums.items():
-        fp = bundle_dir / rel
-        if not fp.exists():
+        rel_p = Path(rel)
+        if rel_p.is_absolute() or ".." in rel_p.parts:
+            raise ValueError(f"Unsafe relative path in bundle checksums: {rel!r}")
+        fp = (b_root / rel_p).resolve()
+        try:
+            fp.relative_to(b_root)
+        except ValueError as exc:
+            raise ValueError(f"Path traversal detected in bundle: {rel!r}") from exc
+        if not fp.exists() or not fp.is_file():
             raise FileNotFoundError(f"Missing bundle file {fp}")
         act = _sha256_file(fp)
         if act != exp_sha:
             raise ValueError(f"Bundle checksum mismatch for {rel}: {act} != {exp_sha}")
-    b_man = json.loads((bundle_dir / "bundle-manifest.json").read_text(encoding="utf-8"))
+    b_man = json.loads((b_root / "bundle-manifest.json").read_text(encoding="utf-8"))
     return {"verified": True, "bundle_manifest": b_man, "files_checked": len(checksums)}
 
 

@@ -2,13 +2,13 @@
   "temperature": {
     "bundle_dir": "artifacts/production/temperature",
     "model_id": "reg_t12_flat_140f_mlp",
-    "file_count": 6,
-    "checksums_sha256": "bfea6dfb584b2e7ce8a7ca05b31f8fea88dfb4ba58de072f118ff9ea2ee3f331"
+    "file_count": 10,
+    "checksums_sha256": "8d06fd4abe4ad92ef44f07f6901b41c9c0a2c6a8e9263a297d05704cb9ddcf9e"
   },
   "precipitation": {
     "bundle_dir": "artifacts/production/precipitation",
     "model_id": "cls_st_equal_probability_ensemble",
-    "file_count": 13,
-    "checksums_sha256": "428043cef0aad644d50ae2d384ce5ccb950d3795ade22ebe175714ae2846b986"
+    "file_count": 20,
+    "checksums_sha256": "28535db67011adb8f0945013873a7522f5c6809098d4dde12e57ac74271e9975"
   }
 }
