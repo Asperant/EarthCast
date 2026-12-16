@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
+import hashlib
 import time
 
 import anyio
 from fastapi import APIRouter, Depends, Request
 
-from earthcast.api.dependencies import get_config, get_semaphore, get_service
+from earthcast.api.dependencies import get_config, get_recorder, get_semaphore, get_service
 from earthcast.api.schemas import (
     BatchForecastRequest,
     BatchForecastResponse,
@@ -18,6 +19,12 @@ from earthcast.api.schemas import (
     PrecipitationForecastResponse,
     TemperatureForecastResponse,
 )
+from earthcast.monitoring.contracts import (
+    ComponentOutputRecord,
+    MONITORED_INPUT_FEATURES,
+    PredictionRecordInput,
+)
+from earthcast.monitoring.recorder import MonitoringRecorder
 from earthcast.serving.config import ServingConfig
 from earthcast.serving.contracts import (
     ANTALYA_LAT,
@@ -33,6 +40,68 @@ from earthcast.serving.predictor import ForecastService
 router = APIRouter(prefix="/api/v1", tags=["forecast"])
 
 
+def record_forecast_output(
+    *,
+    recorder: MonitoringRecorder | None,
+    config: ServingConfig,
+    service: ForecastService,
+    request_id: str,
+    out: ForecastPayloadOutput,
+    legacy_rows: list[dict],
+    mode: str,
+    processing_ms: float,
+) -> str:
+    if recorder is None:
+        return "not_recorded"
+    try:
+        assert service.temperature_bundle is not None and service.precipitation_bundle is not None
+        src_prov = "verified_historical_replay" if mode == "historical_replay" else "user_supplied_unverified_source"
+        origin_row = next((r for r in reversed(legacy_rows) if r.get("timestamp_utc") == out.forecast_origin_utc), legacy_rows[-1])
+        summary = {
+            feat: (float(origin_row[feat]) if origin_row.get(feat) is not None else None)
+            for feat in MONITORED_INPUT_FEATURES
+        }
+        fp = hashlib.sha256(
+            f"{out.forecast_origin_utc}:{out.temperature_celsius:.6f}:{out.precipitation_probability:.6f}".encode("utf-8")
+        ).hexdigest()[:16]
+        weights = dict(service.precipitation_bundle.bundle_manifest.get("ensemble_weights") or {})
+        comps = [
+            ComponentOutputRecord(
+                component_model_id=str(cid),
+                weight=float(weights.get(cid, 0.25)),
+                probability=float(prob),
+                infer_ms=float(out.component_latencies_ms[cid]) if cid in out.component_latencies_ms else None,
+            )
+            for cid, prob in out.component_probabilities.items()
+        ]
+        recorder.record_prediction(
+            PredictionRecordInput(
+                request_id=request_id,
+                model_release=config.model_release,
+                temp_model_id=str(service.temperature_bundle.bundle_manifest["model_id"]),
+                precip_model_id=str(service.precipitation_bundle.bundle_manifest["model_id"]),
+                forecast_origin_utc=out.forecast_origin_utc,
+                target_valid_at_utc=out.temperature_valid_at_utc,
+                execution_mode=mode,
+                source_provenance=src_prov,
+                input_fingerprint=fp,
+                temp_pred_c=out.temperature_celsius,
+                rain_prob=out.precipitation_probability,
+                rain_decision=out.predicted_rain,
+                threshold=out.precipitation_threshold,
+                feature_prep_ms=out.feature_prep_ms,
+                temp_infer_ms=out.temperature_latency_ms,
+                precip_infer_ms=out.precipitation_latency_ms,
+                total_request_ms=processing_ms,
+                input_summary=summary,
+                components=comps,
+            )
+        )
+        return "recorded"
+    except Exception:
+        return "degraded"
+
+
 def build_forecast_response(
     *,
     request_id: str,
@@ -43,6 +112,7 @@ def build_forecast_response(
     dataset_type: str,
     mode: str,
     processing_ms: float,
+    monitoring_status: str = "not_recorded",
     actual_observation: dict | None = None,
 ) -> ForecastResponse:
     assert service.temperature_bundle is not None and service.precipitation_bundle is not None
@@ -75,6 +145,7 @@ def build_forecast_response(
         ),
         mode=mode,  # type: ignore[arg-type]
         operational_status="retrospective_model",
+        monitoring_status=monitoring_status,  # type: ignore[arg-type]
         warnings=[],
         processing_ms=processing_ms,
         actual_observation=actual_observation,
@@ -88,6 +159,7 @@ async def post_forecast(
     config: ServingConfig = Depends(get_config),
     service: ForecastService = Depends(get_service),
     sem: anyio.Semaphore = Depends(get_semaphore),
+    recorder: MonitoringRecorder | None = Depends(get_recorder),
 ) -> ForecastResponse:
     t0 = time.perf_counter()
     req_id = getattr(request.state, "request_id", "unknown")
@@ -111,6 +183,16 @@ async def post_forecast(
                 )
             )
     proc_ms = (time.perf_counter() - t0) * 1000.0
+    mon_status = record_forecast_output(
+        recorder=recorder,
+        config=config,
+        service=service,
+        request_id=req_id,
+        out=outs[0],
+        legacy_rows=legacy_dicts,
+        mode="supplied_observations",
+        processing_ms=proc_ms,
+    )
     return build_forecast_response(
         request_id=req_id,
         config=config,
@@ -120,6 +202,7 @@ async def post_forecast(
         dataset_type=body.dataset_type,
         mode="supplied_observations",
         processing_ms=proc_ms,
+        monitoring_status=mon_status,
     )
 
 
@@ -130,6 +213,7 @@ async def post_forecast_batch(
     config: ServingConfig = Depends(get_config),
     service: ForecastService = Depends(get_service),
     sem: anyio.Semaphore = Depends(get_semaphore),
+    recorder: MonitoringRecorder | None = Depends(get_recorder),
 ) -> BatchForecastResponse:
     t0 = time.perf_counter()
     req_id = getattr(request.state, "request_id", "unknown")
@@ -159,19 +243,31 @@ async def post_forecast_batch(
                 )
             )
     proc_ms = (time.perf_counter() - t0) * 1000.0
-    items = [
-        build_forecast_response(
-            request_id=req_id,
+    items = []
+    for o in outs:
+        mon_status = record_forecast_output(
+            recorder=recorder,
             config=config,
             service=service,
+            request_id=req_id,
             out=o,
-            provider=body.provider,
-            dataset_type=body.dataset_type,
+            legacy_rows=legacy_dicts,
             mode="supplied_observations",
             processing_ms=proc_ms,
         )
-        for o in outs
-    ]
+        items.append(
+            build_forecast_response(
+                request_id=req_id,
+                config=config,
+                service=service,
+                out=o,
+                provider=body.provider,
+                dataset_type=body.dataset_type,
+                mode="supplied_observations",
+                processing_ms=proc_ms,
+                monitoring_status=mon_status,
+            )
+        )
     return BatchForecastResponse(
         request_id=req_id,
         model_release=config.model_release,

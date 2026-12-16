@@ -17,8 +17,14 @@ from earthcast.api.routes.forecast import router as forecast_router
 from earthcast.api.routes.health import router as health_router
 from earthcast.api.routes.metadata import router as metadata_router
 from earthcast.api.routes.models import router as models_router
+from earthcast.api.routes.monitoring import router as monitoring_router
+from earthcast.api.routes.regional import router as regional_router
 from earthcast.api.routes.replay import router as replay_router
+from earthcast.api.routes.research import router as research_router
+from earthcast.monitoring.baselines import load_training_baselines
+from earthcast.monitoring.recorder import MonitoringRecorder
 from earthcast.serving.config import ServingConfig
+from earthcast.serving.contracts import TRUSTED_RELEASE_SPEC
 from earthcast.serving.logging import get_serving_logger
 from earthcast.serving.metrics import REQUESTS_TOTAL, REQUEST_DURATION_SECONDS
 from earthcast.serving.predictor import ForecastService
@@ -34,10 +40,36 @@ def create_app(config: ServingConfig | None = None) -> FastAPI:
         app.state.config = cfg
         app.state.logger = logger
         app.state.semaphore = anyio.Semaphore(cfg.max_concurrent_inferences)
+        app.state.monitoring_replay_lock = anyio.Lock()
         app.state.replay_provider = HistoricalReplayProvider(cfg.replay_data_root)
         svc = ForecastService(cfg)
         app.state.service = svc
         svc.startup()
+
+        recorder: MonitoringRecorder | None = None
+        if cfg.monitoring_enabled:
+            try:
+                recorder = MonitoringRecorder(cfg.monitoring_db_path, max_rows=cfg.monitoring_retention_max_rows)
+                assert svc.temperature_bundle is not None and svc.precipitation_bundle is not None
+                recorder.register_model_release(
+                    model_release=cfg.model_release,
+                    temp_model_id=str(svc.temperature_bundle.bundle_manifest["model_id"]),
+                    precip_model_id=str(svc.precipitation_bundle.bundle_manifest["model_id"]),
+                    frozen_manifest_sha256=str(TRUSTED_RELEASE_SPEC["frozen_manifest_sha256"]),
+                    temp_bundle_sha256=svc.temperature_bundle.checksums_sha256,
+                    precip_bundle_sha256=svc.precipitation_bundle.checksums_sha256,
+                    threshold=float(svc.precipitation_bundle.bundle_manifest["threshold_2023"]),
+                )
+            except Exception as exc:
+                logger.warning(f"Monitoring recorder initialization degraded: {exc}")
+                recorder = None
+        app.state.recorder = recorder
+
+        try:
+            app.state.monitoring_baselines = load_training_baselines(cfg.monitoring_baselines_path)
+        except Exception:
+            app.state.monitoring_baselines = None
+
         logger.info(
             "EarthCast API startup complete",
             extra={"structured": {"event": "startup", "model_release": cfg.model_release, "cold_init_ms": round(svc.cold_init_ms, 2)}},
@@ -45,6 +77,8 @@ def create_app(config: ServingConfig | None = None) -> FastAPI:
         try:
             yield
         finally:
+            if recorder is not None:
+                recorder.close()
             svc.shutdown()
             logger.info("EarthCast API shutdown complete", extra={"structured": {"event": "shutdown"}})
 
@@ -127,6 +161,9 @@ def create_app(config: ServingConfig | None = None) -> FastAPI:
     app.include_router(replay_router)
     app.include_router(models_router)
     app.include_router(metadata_router)
+    app.include_router(monitoring_router)
+    app.include_router(regional_router)
+    app.include_router(research_router)
     return app
 
 

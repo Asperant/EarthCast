@@ -5,6 +5,7 @@ from __future__ import annotations
 import anyio
 from fastapi import Request
 
+from earthcast.monitoring.recorder import MonitoringRecorder
 from earthcast.serving.config import ServingConfig
 from earthcast.serving.predictor import ForecastService
 from earthcast.serving.replay import HistoricalReplayProvider
@@ -24,3 +25,7 @@ def get_replay_provider(request: Request) -> HistoricalReplayProvider:
 
 def get_semaphore(request: Request) -> anyio.Semaphore:
     return request.app.state.semaphore
+
+
+def get_recorder(request: Request) -> MonitoringRecorder | None:
+    return getattr(request.app.state, "recorder", None)

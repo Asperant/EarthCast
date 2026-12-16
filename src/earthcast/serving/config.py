@@ -27,11 +27,25 @@ class ServingConfig:
     max_concurrent_inferences: int = 4
     request_timeout_sec: float = 30.0
     log_level: str = "INFO"
-    cors_origins: tuple[str, ...] = ("http://127.0.0.1:8000", "http://localhost:8000")
+    cors_origins: tuple[str, ...] = (
+        "http://127.0.0.1:8000",
+        "http://localhost:8000",
+        "http://127.0.0.1:8080",
+        "http://localhost:8080",
+        "http://127.0.0.1:5173",
+        "http://localhost:5173",
+    )
+    monitoring_enabled: bool = True
+    monitoring_db_path: Path = Path("runtime/monitoring/earthcast.sqlite3")
+    monitoring_baselines_path: Path = Path("artifacts/monitoring/training_baselines_v1.json")
+    monitoring_retention_max_rows: int = 50000
 
     @classmethod
     def from_env(cls) -> ServingConfig:
-        origins_raw = os.getenv("EARTHCAST_CORS_ORIGINS", "http://127.0.0.1:8000,http://localhost:8000")
+        origins_raw = os.getenv(
+            "EARTHCAST_CORS_ORIGINS",
+            "http://127.0.0.1:8000,http://localhost:8000,http://127.0.0.1:8080,http://localhost:8080,http://127.0.0.1:5173,http://localhost:5173",
+        )
         origins = tuple(o.strip() for o in origins_raw.split(",") if o.strip())
         if "*" in origins:
             raise ValueError("Wildcard '*' is not permitted in EARTHCAST_CORS_ORIGINS.")
@@ -47,5 +61,9 @@ class ServingConfig:
             request_timeout_sec=max(1.0, float(os.getenv("EARTHCAST_REQUEST_TIMEOUT_SEC", "30.0"))),
             log_level=os.getenv("EARTHCAST_LOG_LEVEL", "INFO").upper(),
             cors_origins=origins,
+            monitoring_enabled=_parse_bool(os.getenv("EARTHCAST_MONITORING_ENABLED"), True),
+            monitoring_db_path=Path(os.getenv("EARTHCAST_MONITORING_DB_PATH", "runtime/monitoring/earthcast.sqlite3")),
+            monitoring_baselines_path=Path(os.getenv("EARTHCAST_MONITORING_BASELINES_PATH", "artifacts/monitoring/training_baselines_v1.json")),
+            monitoring_retention_max_rows=max(1000, int(os.getenv("EARTHCAST_MONITORING_RETENTION_MAX_ROWS", "50000"))),
         )
         return cfg

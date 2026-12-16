@@ -1,0 +1,182 @@
+{
+  "jan_2024_720h": {
+    "run_id": "replay-6b12ffb673a5",
+    "scenario_type": "historical_2023_2024_replay",
+    "start_origin_utc": "2024-01-02T00:00:00+00:00",
+    "end_origin_utc": "2024-01-31T18:00:00+00:00",
+    "step_hours": 6,
+    "window_hours": 720,
+    "baseline_scope": "DJF",
+    "simulated_clock_utc": "2024-02-01T06:00:00+00:00",
+    "total_predictions": 120,
+    "label_counts": {
+      "evaluated": 118,
+      "pending": 2,
+      "unavailable": 0,
+      "invalid": 0
+    },
+    "window_id": 1,
+    "performance": {
+      "window_id": 1,
+      "evaluated_count": 118,
+      "positive_count": 57,
+      "negative_count": 61,
+      "temp_mae": 1.4482784517892275,
+      "temp_rmse": 1.8119165945506888,
+      "temp_mbe": -0.2639410473978264,
+      "temp_r2": 0.7272555569758125,
+      "rain_ap": 0.9544229606375487,
+      "rain_roc_auc": 0.9462180040264595,
+      "rain_f1": 0.8596491228070176,
+      "rain_precision": 0.8596491228070176,
+      "rain_recall": 0.8596491228070176,
+      "rain_fpr": 0.13114754098360656,
+      "rain_brier": 0.0910703675606948,
+      "undefined_reasons": {}
+    },
+    "alert_events": [
+      {
+        "alert_key": "drift.psi.temperature_2m",
+        "action": "created",
+        "severity": "CRITICAL",
+        "occurrence_count": 1
+      },
+      {
+        "alert_key": "drift.psi.dew_point_2m",
+        "action": "created",
+        "severity": "CRITICAL",
+        "occurrence_count": 1
+      },
+      {
+        "alert_key": "drift.psi.surface_pressure",
+        "action": "created",
+        "severity": "CRITICAL",
+        "occurrence_count": 1
+      },
+      {
+        "alert_key": "drift.psi.pressure_msl",
+        "action": "created",
+        "severity": "CRITICAL",
+        "occurrence_count": 1
+      },
+      {
+        "alert_key": "drift.psi.wind_speed_10m",
+        "action": "created",
+        "severity": "WARNING",
+        "occurrence_count": 1
+      },
+      {
+        "alert_key": "drift.psi.pred_temp_c",
+        "action": "created",
+        "severity": "CRITICAL",
+        "occurrence_count": 1
+      }
+    ],
+    "duration_ms": 6631.16
+  },
+  "apr_2024_168h": {
+    "run_id": "replay-29105ada1e62",
+    "scenario_type": "historical_2023_2024_replay",
+    "start_origin_utc": "2024-04-09T00:00:00+00:00",
+    "end_origin_utc": "2024-04-15T18:00:00+00:00",
+    "step_hours": 6,
+    "window_hours": 168,
+    "baseline_scope": "MAM",
+    "simulated_clock_utc": "2024-04-16T06:00:00+00:00",
+    "total_predictions": 28,
+    "label_counts": {
+      "evaluated": 26,
+      "pending": 2,
+      "unavailable": 0,
+      "invalid": 0
+    },
+    "window_id": 2,
+    "performance": {
+      "window_id": 2,
+      "evaluated_count": 26,
+      "positive_count": 0,
+      "negative_count": 26,
+      "temp_mae": 1.1828016151952572,
+      "temp_rmse": 1.5321124324893738,
+      "temp_mbe": -0.5609799749063694,
+      "temp_r2": 0.8812579611846336,
+      "rain_ap": null,
+      "rain_roc_auc": null,
+      "rain_f1": null,
+      "rain_precision": null,
+      "rain_recall": null,
+      "rain_fpr": 0.0,
+      "rain_brier": 0.005564476235652437,
+      "undefined_reasons": {
+        "rain_ap": "single_class_window_requires_both_pos_and_neg",
+        "rain_roc_auc": "single_class_window_requires_both_pos_and_neg",
+        "rain_precision": "zero_predicted_positives",
+        "rain_recall": "zero_actual_positives",
+        "rain_f1": "no_positives_predicted_or_observed"
+      }
+    },
+    "alert_events": [
+      {
+        "alert_key": "drift.psi.temperature_2m",
+        "action": "deduplicated",
+        "severity": "CRITICAL",
+        "occurrence_count": 2
+      },
+      {
+        "alert_key": "drift.psi.dew_point_2m",
+        "action": "deduplicated",
+        "severity": "CRITICAL",
+        "occurrence_count": 2
+      },
+      {
+        "alert_key": "drift.psi.relative_humidity_2m",
+        "action": "created",
+        "severity": "CRITICAL",
+        "occurrence_count": 1
+      },
+      {
+        "alert_key": "drift.psi.precipitation",
+        "action": "created",
+        "severity": "CRITICAL",
+        "occurrence_count": 1
+      },
+      {
+        "alert_key": "drift.psi.surface_pressure",
+        "action": "deduplicated",
+        "severity": "CRITICAL",
+        "occurrence_count": 2
+      },
+      {
+        "alert_key": "drift.psi.pressure_msl",
+        "action": "deduplicated",
+        "severity": "CRITICAL",
+        "occurrence_count": 2
+      },
+      {
+        "alert_key": "drift.psi.wind_speed_10m",
+        "action": "deduplicated",
+        "severity": "CRITICAL",
+        "occurrence_count": 2
+      },
+      {
+        "alert_key": "drift.psi.cloud_cover",
+        "action": "created",
+        "severity": "CRITICAL",
+        "occurrence_count": 1
+      },
+      {
+        "alert_key": "drift.psi.shortwave_radiation",
+        "action": "created",
+        "severity": "CRITICAL",
+        "occurrence_count": 1
+      },
+      {
+        "alert_key": "drift.psi.pred_temp_c",
+        "action": "deduplicated",
+        "severity": "CRITICAL",
+        "occurrence_count": 2
+      }
+    ],
+    "duration_ms": 1360.84
+  }
+}

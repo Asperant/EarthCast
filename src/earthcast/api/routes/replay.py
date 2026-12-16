@@ -7,9 +7,10 @@ import time
 import anyio
 from fastapi import APIRouter, Depends, Request
 
-from earthcast.api.dependencies import get_config, get_replay_provider, get_semaphore, get_service
-from earthcast.api.routes.forecast import build_forecast_response
+from earthcast.api.dependencies import get_config, get_recorder, get_replay_provider, get_semaphore, get_service
+from earthcast.api.routes.forecast import build_forecast_response, record_forecast_output
 from earthcast.api.schemas import ForecastResponse, ReplayForecastRequest
+from earthcast.monitoring.recorder import MonitoringRecorder
 from earthcast.serving.config import ServingConfig
 from earthcast.serving.errors import ModelNotReadyError
 from earthcast.serving.predictor import ForecastService
@@ -26,6 +27,7 @@ async def post_replay_forecast(
     service: ForecastService = Depends(get_service),
     replay: HistoricalReplayProvider = Depends(get_replay_provider),
     sem: anyio.Semaphore = Depends(get_semaphore),
+    recorder: MonitoringRecorder | None = Depends(get_recorder),
 ) -> ForecastResponse:
     t0 = time.perf_counter()
     req_id = getattr(request.state, "request_id", "unknown")
@@ -54,6 +56,16 @@ async def post_replay_forecast(
             )
 
     proc_ms = (time.perf_counter() - t0) * 1000.0
+    mon_status = record_forecast_output(
+        recorder=recorder,
+        config=config,
+        service=service,
+        request_id=req_id,
+        out=outs[0],
+        legacy_rows=inp["legacy_rows"],
+        mode="historical_replay",
+        processing_ms=proc_ms,
+    )
     return build_forecast_response(
         request_id=req_id,
         config=config,
@@ -63,5 +75,6 @@ async def post_replay_forecast(
         dataset_type="retrospective_era5_2023_2024",
         mode="historical_replay",
         processing_ms=proc_ms,
+        monitoring_status=mon_status,
         actual_observation=actuals,
     )
