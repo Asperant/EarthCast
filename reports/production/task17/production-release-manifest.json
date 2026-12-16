@@ -1,0 +1,9 @@
+{
+  "model_release": "earthcast-v1.0.0",
+  "app_version": "0.1.0",
+  "api_schema_version": "v1",
+  "git_head": "ded1502ff2137f54fd42b09e5824bdb83cced774",
+  "temperature_model_id": "reg_t12_flat_140f_mlp",
+  "precipitation_model_id": "cls_st_equal_probability_ensemble",
+  "frozen_manifest_sha256": "0a62249e261d75b45b2b15aba4cb49dc0f30291b2d1d90975379ac576559028d"
+}

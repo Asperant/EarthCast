@@ -1,0 +1,16 @@
+{
+  "pytest_command": ".venv/bin/pytest -q",
+  "passed": 197,
+  "failed": 0,
+  "skipped": 0,
+  "warnings": 17,
+  "duration_sec": 1330.89,
+  "pip_check": "No broken requirements found.",
+  "git_diff_check": "clean",
+  "warning_breakdown": {
+    "intentional_numerical_overflow_rollback_test": 7,
+    "third_party_shap_lightgbm_user_warning": 2,
+    "third_party_sklearn_coordinate_descent_quick_mode": 6,
+    "third_party_fastapi_starlette_deprecation": 2
+  }
+}

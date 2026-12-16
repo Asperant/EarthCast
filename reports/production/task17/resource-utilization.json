@@ -1,0 +1,6 @@
+{
+  "cpu_threads": 4,
+  "rss_before_load_mib": 400.19140625,
+  "rss_after_load_mib": 454.5390625,
+  "tracemalloc_init_peak_mib": 11.916049003601074
+}

@@ -1,0 +1,34 @@
+{
+  "target": "precipitation",
+  "model_id": "cls_st_equal_probability_ensemble",
+  "required_history_hours": 169,
+  "max_lag_hours": 168,
+  "required_sources": [
+    "legacy_single_cell_169h",
+    "regional_era5_9x9_12h",
+    "static_3x9x9"
+  ],
+  "dynamic_channels": [
+    "temperature_2m",
+    "dew_point_2m",
+    "relative_humidity_2m",
+    "precipitation",
+    "surface_pressure",
+    "pressure_msl",
+    "wind_speed_10m",
+    "wind_direction_sin",
+    "wind_direction_cos",
+    "cloud_cover",
+    "shortwave_radiation"
+  ],
+  "static_channels": [
+    "relative_latitude",
+    "relative_longitude",
+    "scaled_elevation"
+  ],
+  "spatial_grid": [
+    9,
+    9
+  ],
+  "horizon_hours": 24
+}

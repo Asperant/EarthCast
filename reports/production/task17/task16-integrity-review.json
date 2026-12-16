@@ -1,0 +1,22 @@
+{
+  "audit_status": "COMPLETED",
+  "primary_temperature_model": "reg_t12_flat_140f_mlp",
+  "primary_precipitation_model": "cls_st_equal_probability_ensemble",
+  "primary_selection_unchanged": true,
+  "reproduction_taxonomy_counts": {
+    "HISTORICAL_REFERENCE_UNAVAILABLE": 8,
+    "RECONSTRUCTED_REFERENCE": 5,
+    "PARTIALLY_REPRODUCED": 35
+  },
+  "targets_npz_sha256_verified": "63ffd471b8216316223cd8aa3462a3274b35e9a7ee286b4dd43aa0b889d874b4",
+  "alignment_target_count": 8736,
+  "predictions_npz_sha256": "81dd882155cb82d80325bd49b78e6223a445cef3f452aadb72b37dce05d6a1f6",
+  "skill_metric_audit_rows": 23,
+  "jja_2025_verified": {
+    "jja_origin_count": 2208,
+    "jja_positive_count": 0,
+    "jja_max_24h_rain_sum_mm": 0.4,
+    "rain_threshold_mm": 1.0,
+    "verified_zero_positive_jja_2025": true
+  }
+}

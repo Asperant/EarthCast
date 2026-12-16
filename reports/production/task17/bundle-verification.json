@@ -1,0 +1,114 @@
+{
+  "temperature_bundle": {
+    "bundle_version": "earthcast_prod_bundle_v1",
+    "model_release": "earthcast-v1.0.0",
+    "model_id": "reg_t12_flat_140f_mlp",
+    "task": "regression",
+    "adapter_type": "torch_spatial_cnn",
+    "ensemble_members": null,
+    "ensemble_weights": null,
+    "ensemble_space": null,
+    "threshold_2023": null,
+    "component_manifests": {
+      "reg_t12_flat_140f_mlp": {
+        "weights_sha256": "f035e7d25b4319a7a1cd37ffd9b097384e6b6678bc922c7995f6e160423881a9",
+        "metadata_sha256": "9bbf6872ca6da4bd644a83ad7883cb8cf702660c9221a6e121712246be245fa3",
+        "input_representation": null,
+        "lookback_hours": 1,
+        "original_training_source_commit": null
+      }
+    },
+    "required_history_hours": 169,
+    "original_training_source_commit": null,
+    "frozen_manifest_sha256": "0a62249e261d75b45b2b15aba4cb49dc0f30291b2d1d90975379ac576559028d",
+    "production_decision": {
+      "model_id": "reg_t12_flat_140f_mlp",
+      "holdout_status": "EVALUATED",
+      "holdout_2025_rmse": 1.6236210250288623,
+      "holdout_2025_mae": 1.251133159056229,
+      "holdout_2025_r2": 0.965216683503492,
+      "output_semantics": "24-hour ahead Antalya DEM-adjusted temperature in Celsius",
+      "artifact_identity": "f035e7d25b4319a7a1cd37ffd9b097384e6b6678bc922c7995f6e160423881a9"
+    },
+    "versions": {
+      "python": "3.10.12",
+      "numpy": "2.2.6",
+      "pandas": "2.3.3",
+      "scikit_learn": "1.7.2",
+      "torch": "2.14.1+cpu"
+    }
+  },
+  "temperature_files_checked": 10,
+  "precipitation_bundle": {
+    "bundle_version": "earthcast_prod_bundle_v1",
+    "model_release": "earthcast-v1.0.0",
+    "model_id": "cls_st_equal_probability_ensemble",
+    "task": "classification",
+    "adapter_type": "frozen_ensemble",
+    "ensemble_members": [
+      "cls_t15_cnngru",
+      "cls_t15_cnntrans",
+      "cls_t15_factorized",
+      "cls_t15_hybrid_cnngru_140f"
+    ],
+    "ensemble_weights": {
+      "cls_t15_cnngru": 0.25,
+      "cls_t15_cnntrans": 0.25,
+      "cls_t15_factorized": 0.25,
+      "cls_t15_hybrid_cnngru_140f": 0.25
+    },
+    "ensemble_space": "prob",
+    "threshold_2023": 0.4,
+    "component_manifests": {
+      "cls_t15_cnngru": {
+        "weights_sha256": "94034bc67c51d771dabe203035e3a4862bbd0b7220062dafa005fe56635c1715",
+        "metadata_sha256": "0ebb524ab70bba4e3417d21d9c5c40662975f1739dfc3193acbd60e2d385d7d6",
+        "input_representation": null,
+        "lookback_hours": 12,
+        "original_training_source_commit": "d852d63263f639fc6cba0bfbab2a315f379b7506"
+      },
+      "cls_t15_cnntrans": {
+        "weights_sha256": "3d2f8a81a1be67eeb8c7315ecf26308d152a85522426b98c533d51bb48595226",
+        "metadata_sha256": "e9bf8fe8a75dc68b78319df1cdd5f41ad98c9ba3dfcefa97e135bbd92a5413fc",
+        "input_representation": null,
+        "lookback_hours": 12,
+        "original_training_source_commit": "d852d63263f639fc6cba0bfbab2a315f379b7506"
+      },
+      "cls_t15_factorized": {
+        "weights_sha256": "3457b9a9c4d983ca2ea1f9ac2dcc2b314f4f4afd0f54246848c32f80e82711ef",
+        "metadata_sha256": "88f51d1eb4efc9c416cbaa17250d5fcc4725078cd9e1babc81be068fc104096d",
+        "input_representation": null,
+        "lookback_hours": 12,
+        "original_training_source_commit": "d852d63263f639fc6cba0bfbab2a315f379b7506"
+      },
+      "cls_t15_hybrid_cnngru_140f": {
+        "weights_sha256": "8f81ed09459e3a5e319a154196f4b715f86585b2a30bd926193680426b26ceac",
+        "metadata_sha256": "10891b3f5fc8e4cf179c883963ec55084450611b1dc4681468d26885f50c1819",
+        "input_representation": null,
+        "lookback_hours": 12,
+        "original_training_source_commit": "d852d63263f639fc6cba0bfbab2a315f379b7506"
+      }
+    },
+    "required_history_hours": 169,
+    "original_training_source_commit": "7926b94",
+    "frozen_manifest_sha256": "0a62249e261d75b45b2b15aba4cb49dc0f30291b2d1d90975379ac576559028d",
+    "production_decision": {
+      "model_id": "cls_st_equal_probability_ensemble",
+      "holdout_status": "EVALUATED",
+      "holdout_2025_ap": 0.9104145165644861,
+      "holdout_2025_roc_auc": 0.9682036571856572,
+      "holdout_2025_ece": 0.028408078956263308,
+      "frozen_threshold_2023": 0.4,
+      "output_semantics": "24-hour accumulated precipitation >= 1.0 mm probability in [0, 1]",
+      "artifact_identity": "9ee651818b6a8d8555903e674569b8821483be382d148a190ecafb44b054cd85"
+    },
+    "versions": {
+      "python": "3.10.12",
+      "numpy": "2.2.6",
+      "pandas": "2.3.3",
+      "scikit_learn": "1.7.2",
+      "torch": "2.14.1+cpu"
+    }
+  },
+  "precipitation_files_checked": 20
+}

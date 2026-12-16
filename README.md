@@ -661,6 +661,26 @@ Task 16 executes EarthCast's two-stage final benchmark and independent `2025` ho
 
 See `reports/modeling/task16/summary.md`, `final-holdout-protocol.json`, `executable-candidate-registry.json`, `model-reproduction-results.csv`, `benchmark-2023.csv`, `benchmark-2024.csv`, `primary-model-selection.json`, `frozen-holdout-manifest.json`, `holdout-execution-ledger.json`, `final-regression-leaderboard.csv`, `final-classification-leaderboard.csv`, `paired-bootstrap-comparisons.csv`, `summer-rain-analysis.csv`, `generalization-analysis.json`, `distribution-shift-analysis.json`, `inference-benchmark.csv`, `production-model-decision.json`, `production-bundle-manifest.json`, and `scientific-limitations.md` for complete logs.
 
+### Task 17 — Production ML, Model Serving, REST API & Docker Deployment
+
+Task 17 completes EarthCast's transition from retrospective research to a reproducible, containerized inference service (`earthcast-v1.0.0`, `src/earthcast/serving/`, `src/earthcast/api/`) after auditing Task 16 holdout integrity (`reports/modeling/task16/audit/`):
+
+- **Task 16 Integrity Audit**: Enforced fail-closed Git anchor verification in `freeze.py`, removed `reconstruct_missing=True` from `predict_holdout_2025`, verified zero-positive `JJA 2025` (`0 / 2,208` origins, max `0.4 mm` < `1.0 mm`), documented manifest provenance (`e0382c45` -> `0a62249e` strictly pre-holdout at `b67a2f0`) and `SequenceFeatureScaler`/`TrainHourlySpatialPCA` deviation (neither primary model consumes them), corrected reproduction taxonomy (`35` `PARTIALLY_REPRODUCED`, `8` `HISTORICAL_REFERENCE_UNAVAILABLE`, `5` `RECONSTRUCTED_REFERENCE`), and separated `rmse_relative_reduction` (`0.1877`) from `mse_skill` (`0.3401`).
+- **Self-Contained Portable Bundles**: Exported `artifacts/production/temperature/` (`10` files, `reg_t12_flat_140f_mlp`) and `artifacts/production/precipitation/` (`20` files, `cls_st_equal_probability_ensemble` with `0.25` equal weights and `0.4` frozen threshold) with SHA-256 `checksums.json`, path-traversal protection, and `weights_only=True` loading.
+- **Causal Inference & REST API**: `ForecastService` + FastAPI (`earthcast-serve`) enforce `169h` causal history (`t-168..t`), Antalya `9×9` region bounds, `/health/live`, `/health/ready`, `/api/v1/forecast`, `/api/v1/forecast/batch`, `/api/v1/replay/forecast` (strictly `2023–2024`, rejecting `2025+`), `/api/v1/models`, `/api/v1/models/performance`, `/api/v1/metadata`, `/metrics`, and `/docs`. Research-vs-serving parity across `2024` origins passed (`max_abs_temp_diff = 1.01e-06 °C`, `max_abs_prob_diff = 2.30e-08`).
+- **Measured Performance & CPU Docker**: Cold init `600.1 ms` (`RSS 454.5 MiB`), median single-origin `feature_preparation = 37.46 ms`, `temperature_inference = 0.52 ms`, `precipitation_inference = 6.93 ms` (`ensemble_aggregation = 0.04 ms`), `complete_service_inference = 45.72 ms`, `http_request_to_response = 67.63 ms`, batch-64 throughput `294.2 origins/s`. Non-root CPU Docker image (`earthcast-api:v1.0.0`, `2,208.66 MiB`) verified live with `0.0` native-vs-container prediction difference and clean restart recovery.
+
+![Inference Latency Breakdown](reports/production/task17/figures/04_inference_latency_breakdown.png)
+
+![Batch Throughput](reports/production/task17/figures/06_batch_throughput.png)
+
+```bash
+# Run locally or via Docker Compose (see docs/deployment.md & docs/api-contract.md)
+docker compose build
+docker compose up -d
+curl -sS http://127.0.0.1:8000/health/ready
+```
+
 ## Scientific Limitations
 
 - **Retrospective Reanalysis**: ERA5 is a consistent historical reanalysis, not a real-time operational weather feed.

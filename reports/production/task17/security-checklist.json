@@ -1,0 +1,9 @@
+{
+  "weights_only_torch_load": true,
+  "path_traversal_check": true,
+  "wildcard_cors_blocked": true,
+  "non_root_docker_user": "earthcast (uid 10001)",
+  "read_only_root_filesystem": true,
+  "no_stack_trace_leakage": true,
+  "no_2025_replay_bypass": true
+}

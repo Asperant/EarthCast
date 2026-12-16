@@ -1,0 +1,16 @@
+{
+  "runtime_user": "earthcast",
+  "non_root_verified": true,
+  "health_live_status": 200,
+  "health_ready_status": 200,
+  "docs_status": 200,
+  "models_status": 200,
+  "metadata_status": 200,
+  "metrics_status": 200,
+  "replay_2024_status": 200,
+  "replay_2025_rejected_status": 422,
+  "native_vs_docker_temp_diff_c": 0.0,
+  "native_vs_docker_prob_diff": 0.0,
+  "native_vs_docker_parity_passed": true,
+  "restart_recovery_verified": true
+}

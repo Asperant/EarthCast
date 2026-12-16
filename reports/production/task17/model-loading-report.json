@@ -1,0 +1,12 @@
+{
+  "cold_init_ms": 600.1401439998517,
+  "temperature_params": {
+    "reg_t12_flat_140f_mlp": 81665
+  },
+  "precipitation_params": {
+    "cls_t15_cnngru": 16929,
+    "cls_t15_cnntrans": 20257,
+    "cls_t15_factorized": 25569,
+    "cls_t15_hybrid_cnngru_140f": 31329
+  }
+}

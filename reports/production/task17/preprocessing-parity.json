@@ -1,0 +1,18 @@
+{
+  "zero_fit_during_serving": true,
+  "required_history_hours": 169,
+  "d140_feature_count": 140,
+  "dynamic_channels": [
+    "temperature_2m",
+    "dew_point_2m",
+    "relative_humidity_2m",
+    "precipitation",
+    "surface_pressure",
+    "pressure_msl",
+    "wind_speed_10m",
+    "wind_direction_sin",
+    "wind_direction_cos",
+    "cloud_cover",
+    "shortwave_radiation"
+  ]
+}

@@ -1,0 +1,37 @@
+{
+  "verified_endpoints": [
+    "GET /health/live",
+    "GET /health/ready",
+    "GET /api/v1/models",
+    "GET /api/v1/models/performance",
+    "POST /api/v1/forecast",
+    "POST /api/v1/forecast/batch",
+    "POST /api/v1/replay/forecast",
+    "GET /api/v1/metadata",
+    "GET /metrics",
+    "GET /docs"
+  ],
+  "concurrent_load_results": [
+    {
+      "concurrency": 1,
+      "total_requests": 8,
+      "succeeded": 8,
+      "wall_ms": 2183.4185100001378,
+      "throughput_rps": 3.663979197464757
+    },
+    {
+      "concurrency": 2,
+      "total_requests": 8,
+      "succeeded": 8,
+      "wall_ms": 709.8316789997625,
+      "throughput_rps": 11.270277499129024
+    },
+    {
+      "concurrency": 4,
+      "total_requests": 8,
+      "succeeded": 8,
+      "wall_ms": 744.2956539998704,
+      "throughput_rps": 10.74841691874422
+    }
+  ]
+}

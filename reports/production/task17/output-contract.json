@@ -1,0 +1,14 @@
+{
+  "temperature": {
+    "target": "temperature",
+    "units": "celsius",
+    "frozen_threshold_2023": null,
+    "accumulation_threshold_mm": null
+  },
+  "precipitation": {
+    "target": "precipitation",
+    "units": "probability_[0,1]",
+    "frozen_threshold_2023": 0.4,
+    "accumulation_threshold_mm": 1.0
+  }
+}

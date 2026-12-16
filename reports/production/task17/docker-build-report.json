@@ -1,0 +1,7 @@
+{
+  "image": "earthcast-api:v1.0.0",
+  "image_id": "sha256:e45093b692ac2f0d1d28938e335f3df63dde041126ae11f4c04fd21e0de6464a",
+  "image_size_bytes": 2315949284,
+  "image_size_mb": 2208.66,
+  "build_status": "SUCCESS"
+}
