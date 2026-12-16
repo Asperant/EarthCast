@@ -46,6 +46,7 @@ def build_forecast_response(
     actual_observation: dict | None = None,
 ) -> ForecastResponse:
     assert service.temperature_bundle is not None and service.precipitation_bundle is not None
+    src_prov = "verified_historical_replay" if mode == "historical_replay" else "user_supplied_unverified_source"
     return ForecastResponse(
         request_id=request_id,
         model_release=config.model_release,
@@ -69,6 +70,7 @@ def build_forecast_response(
         data_source=DataSourceResponse(
             provider=provider,
             dataset_type=dataset_type,
+            source_provenance=src_prov,  # type: ignore[arg-type]
             latest_observation_utc=out.latest_observation_utc,
         ),
         mode=mode,  # type: ignore[arg-type]

@@ -205,18 +205,33 @@ def test_fastapi_endpoints_validation_replay_and_metrics() -> None:
         fc_j = r_fc.json()
         assert fc_j["operational_status"] == "retrospective_model"
         assert fc_j["mode"] == "supplied_observations"
+        assert fc_j["data_source"]["source_provenance"] == "user_supplied_unverified_source"
 
-        # Batch forecast
-        b_pay = {
+        # Duplicate origins rejected
+        b_dup = {
             "forecast_origins_utc": [payload["forecast_origin_utc"], payload["forecast_origin_utc"]],
             "location": payload["location"],
             "legacy_observations": payload["legacy_observations"],
             "regional_timestamps_utc": payload["regional_timestamps_utc"],
             "regional_weather": payload["regional_weather"],
         }
+        assert client.post("/api/v1/forecast/batch", json=b_dup).status_code == 422
+
+        # Batch forecast with two distinct valid origins (170h total)
+        extra_ts = (pd.Timestamp(payload["forecast_origin_utc"]) + pd.Timedelta(hours=1)).isoformat()
+        extra_legacy = {**payload["legacy_observations"][-1], "timestamp_utc": extra_ts}
+        b_pay = {
+            "forecast_origins_utc": [payload["forecast_origin_utc"], extra_ts],
+            "location": payload["location"],
+            "legacy_observations": [*payload["legacy_observations"], extra_legacy],
+            "regional_timestamps_utc": [*payload["regional_timestamps_utc"], extra_ts],
+            "regional_weather": [*payload["regional_weather"], payload["regional_weather"][-1]],
+        }
         r_batch = client.post("/api/v1/forecast/batch", json=b_pay)
         assert r_batch.status_code == 200
         assert r_batch.json()["count"] == 2
+        assert r_batch.json()["forecasts"][0]["data_source"]["latest_observation_utc"] == "2024-06-15T12:00:00+00:00"
+        assert r_batch.json()["forecasts"][1]["data_source"]["latest_observation_utc"] == "2024-06-15T13:00:00+00:00"
         assert abs(r_batch.json()["forecasts"][0]["temperature"]["prediction_celsius"] - fc_j["temperature"]["prediction_celsius"]) < 1e-6
 
         # Oversized batch
@@ -227,14 +242,33 @@ def test_fastapi_endpoints_validation_replay_and_metrics() -> None:
         bad_reg = {**payload, "location": {"name": "Ankara", "latitude": 39.93, "longitude": 32.85}}
         assert client.post("/api/v1/forecast", json=bad_reg).status_code == 422
 
+        # Sub-hourly / NaT forecast origin rejected
+        assert client.post("/api/v1/forecast", json={**payload, "forecast_origin_utc": "2024-06-15T12:30:00Z"}).status_code == 422
+        assert client.post("/api/v1/forecast", json={**payload, "forecast_origin_utc": "NaT"}).status_code == 422
+
         # Missing history (< 169h)
         bad_hist = {**payload, "legacy_observations": payload["legacy_observations"][-50:]}
         assert client.post("/api/v1/forecast", json=bad_hist).status_code == 422
 
+        # Earlier batch origin with internal gap rejected even if second origin has 169h
+        gapped_legacy = list(b_pay["legacy_observations"])
+        gapped_legacy[5] = {**gapped_legacy[5], "timestamp_utc": "2024-06-01T00:00:00+00:00"}
+        assert client.post("/api/v1/forecast/batch", json={**b_pay, "legacy_observations": gapped_legacy}).status_code == 422
+
         # Permitted 2024 replay vs forbidden 2025/2026 replay
-        r_rep = client.post("/api/v1/replay/forecast", json={"forecast_origin_utc": "2024-01-15T12:00:00Z"})
+        r_rep = client.post("/api/v1/replay/forecast", json={"forecast_origin_utc": "2024-01-15T12:00:00Z", "include_actuals": True})
         assert r_rep.status_code == 200
-        assert r_rep.json()["mode"] == "historical_replay"
+        rep_j = r_rep.json()
+        assert rep_j["mode"] == "historical_replay"
+        assert rep_j["data_source"]["source_provenance"] == "verified_historical_replay"
+        assert rep_j["actual_observation"]["actual_temperature_24h_celsius"] is not None
+
+        # End of 2024 replay must NOT read 2025 holdout for actual observations
+        r_rep_eoy = client.post("/api/v1/replay/forecast", json={"forecast_origin_utc": "2024-12-31T12:00:00Z", "include_actuals": True})
+        assert r_rep_eoy.status_code == 200
+        eoy_obs = r_rep_eoy.json()["actual_observation"]
+        assert eoy_obs["actual_temperature_24h_celsius"] is None
+        assert "2024" in (eoy_obs.get("unavailable_reason") or "")
 
         assert client.post("/api/v1/replay/forecast", json={"forecast_origin_utc": "2025-01-15T12:00:00Z"}).status_code == 422
         assert client.post("/api/v1/replay/forecast", json={"forecast_origin_utc": "2026-01-01T00:00:00Z"}).status_code == 422
@@ -244,3 +278,41 @@ def test_fastapi_endpoints_validation_replay_and_metrics() -> None:
         assert r_met.status_code == 200
         assert "earthcast_requests_total" in r_met.text
         assert "earthcast_model_ready" in r_met.text
+
+
+def test_replay_never_reads_test_24h_parquet(monkeypatch: pytest.MonkeyPatch) -> None:
+    import pandas as pd
+    from earthcast.serving.replay import HistoricalReplayProvider
+
+    orig_read_parquet = pd.read_parquet
+
+    def _guarded_read_parquet(path, *args, **kwargs):
+        if "test_24h" in str(path):
+            raise AssertionError(f"Replay attempted to read 2025 holdout file: {path}")
+        return orig_read_parquet(path, *args, **kwargs)
+
+    monkeypatch.setattr(pd, "read_parquet", _guarded_read_parquet)
+    provider = HistoricalReplayProvider()
+    obs = provider.get_optional_actual_observation("2024-12-31T12:00:00Z")
+    assert obs["actual_temperature_24h_celsius"] is None
+    assert obs["unavailable_reason"] == "target_timestamp_exceeds_permitted_2024_boundary"
+
+
+def test_trusted_bundle_rejects_local_checksum_rewriting(tmp_path: Path) -> None:
+    from earthcast.serving.bundles import load_and_verify_bundle
+    from earthcast.serving.errors import BundleIntegrityError
+
+    t_dir = tmp_path / "temp"
+    shutil.copytree("artifacts/production/temperature", t_dir)
+    # Tamper with bundle-manifest.json and even update checksums.json to match locally
+    meta_p = t_dir / "bundle-manifest.json"
+    meta_p.write_text(meta_p.read_text(encoding="utf-8") + "\n", encoding="utf-8")
+    import hashlib
+    cs_p = t_dir / "checksums.json"
+    cs = json.loads(cs_p.read_text(encoding="utf-8"))
+    cs["bundle-manifest.json"] = hashlib.sha256(meta_p.read_bytes()).hexdigest()
+    cs_p.write_text(json.dumps(cs, indent=2), encoding="utf-8")
+
+    with pytest.raises(BundleIntegrityError):
+        load_and_verify_bundle(t_dir, expected_target="temperature")
+

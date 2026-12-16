@@ -88,6 +88,7 @@ class PrecipitationForecastResponse(BaseModel):
 class DataSourceResponse(BaseModel):
     provider: str
     dataset_type: str
+    source_provenance: Literal["verified_historical_replay", "user_supplied_unverified_source"]
     latest_observation_utc: str
 
 
@@ -103,6 +104,7 @@ class ForecastResponse(BaseModel):
     data_source: DataSourceResponse
     mode: Literal["historical_replay", "supplied_observations"]
     operational_status: Literal["retrospective_model"] = "retrospective_model"
+    monitoring_status: Literal["recorded", "degraded", "not_recorded"] = "not_recorded"
     warnings: list[str] = Field(default_factory=list)
     processing_ms: float
     actual_observation: dict[str, Any] | None = None

@@ -74,7 +74,6 @@ class ForecastService:
         dummy_pos = np.array([11], dtype=np.int64)
         prep_in = PreparedInferenceInputs(
             forecast_origins_utc=pd.DatetimeIndex([pd.Timestamp("2024-01-01T00:00:00Z")]),
-            latest_observation_utc=pd.Timestamp("2024-01-01T00:00:00Z"),
             d140_std=dummy_d140,
             regional_weather_std=dummy_w,
             static_scaled=self.preprocessor.static_scaled,
@@ -191,7 +190,6 @@ class ForecastService:
             ACTIVE_INFERENCES.dec()
 
         results: list[ForecastPayloadOutput] = []
-        latest_iso = prep_in.latest_observation_utc.isoformat()
         for idx, org in enumerate(prep_in.forecast_origins_utc):
             valid_at = (org + pd.Timedelta(hours=24)).isoformat()
             int_start = (org + pd.Timedelta(hours=1)).isoformat()
@@ -212,7 +210,7 @@ class ForecastService:
                     feature_prep_ms=prep_ms,
                     aggregation_ms=agg_ms,
                     component_latencies_ms=comp_lat_ms,
-                    latest_observation_utc=latest_iso,
+                    latest_observation_utc=org.isoformat(),
                 )
             )
         return results

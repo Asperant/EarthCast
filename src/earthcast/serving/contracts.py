@@ -63,6 +63,37 @@ CHANNEL_PHYSICAL_BOUNDS: Final[dict[str, tuple[float, float]]] = {
 }
 
 
+TRUSTED_RELEASE_SPEC: Final[dict[str, object]] = {
+    "model_release": "earthcast-v1.0.0",
+    "frozen_manifest_sha256": "0a62249e261d75b45b2b15aba4cb49dc0f30291b2d1d90975379ac576559028d",
+    "temperature": {
+        "model_id": "reg_t12_flat_140f_mlp",
+        "checksums_sha256": "8d06fd4abe4ad92ef44f07f6901b41c9c0a2c6a8e9263a297d05704cb9ddcf9e",
+        "file_count": 10,
+        "parameter_count": 81665,
+    },
+    "precipitation": {
+        "model_id": "cls_st_equal_probability_ensemble",
+        "checksums_sha256": "28535db67011adb8f0945013873a7522f5c6809098d4dde12e57ac74271e9975",
+        "file_count": 20,
+        "ensemble_members": (
+            "cls_t15_cnngru",
+            "cls_t15_cnntrans",
+            "cls_t15_factorized",
+            "cls_t15_hybrid_cnngru_140f",
+        ),
+        "ensemble_weights": {
+            "cls_t15_cnngru": 0.25,
+            "cls_t15_cnntrans": 0.25,
+            "cls_t15_factorized": 0.25,
+            "cls_t15_hybrid_cnngru_140f": 0.25,
+        },
+        "ensemble_space": "prob",
+        "threshold_2023": 0.4,
+    },
+}
+
+
 @dataclass(frozen=True)
 class ForecastPayloadOutput:
     forecast_origin_utc: str

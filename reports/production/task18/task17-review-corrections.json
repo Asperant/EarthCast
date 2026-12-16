@@ -1,0 +1,9 @@
+{
+  "A_historical_replay_actuals": "Removed test_24h.parquet from replay.py and compose.yaml; 2023/2024 actuals computed strictly from permitted 2023/2024 raw JSONs with null + unavailable_reason near end-of-2024.",
+  "B_trusted_bundle_identity": "Added TRUSTED_RELEASE_SPEC checksums_sha256, ensemble member/weight/threshold, symlink, finite/shape/dtype, and architecture-path checksum verification.",
+  "C_batch_causal_validation": "Independently validates contiguous t-168..t legacy and t-11..t regional history for every origin in batch, rejects duplicates, returns per-origin latest_observation_utc.",
+  "D_input_and_provenance": "Enforces explicit timezone-aware UTC on-hour timestamps, rejects NaT/sub-hourly, returns verified_historical_replay vs user_supplied_unverified_source.",
+  "E_resource_limits": "Enforces actual received request-body bytes even without Content-Length, bounds hourly rows <= 720, holds semaphore until worker thread completes.",
+  "F_metric_cardinality": "Uses matched FastAPI route.path template for Prometheus endpoint labels.",
+  "G_task16_audit_closure": "Bound canonical Git anchor to b67a2f0, blocked historical PCA refit when serialized state is absent, separated git_verified_facts vs reported_chronology."
+}

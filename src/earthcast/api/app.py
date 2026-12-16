@@ -83,10 +83,23 @@ def create_app(config: ServingConfig | None = None) -> FastAPI:
                     "status_code": 413,
                 },
             )
+        if request.method in {"POST", "PUT", "PATCH"}:
+            raw_body = await request.body()
+            if len(raw_body) > cfg.max_request_bytes:
+                return JSONResponse(
+                    status_code=413,
+                    content={
+                        "request_id": req_id,
+                        "error_category": "request_too_large",
+                        "message": f"Request payload exceeds max_request_bytes ({cfg.max_request_bytes}).",
+                        "status_code": 413,
+                    },
+                )
 
         response = await call_next(request)
         dur_s = time.perf_counter() - t0
-        ep = request.url.path
+        route_obj = request.scope.get("route")
+        ep = getattr(route_obj, "path", None) or "unmatched"
         mode = getattr(request.state, "mode", "none")
         REQUESTS_TOTAL.labels(endpoint=ep, status_code=str(response.status_code), mode=mode).inc()
         REQUEST_DURATION_SECONDS.labels(endpoint=ep, mode=mode).observe(dur_s)
