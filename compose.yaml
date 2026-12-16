@@ -1,0 +1,35 @@
+services:
+  earthcast-api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: earthcast-api:v1.0.0
+    container_name: earthcast-api
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      - EARTHCAST_MODEL_ROOT=/app/artifacts/production
+      - EARTHCAST_RELEASE=earthcast-v1.0.0
+      - EARTHCAST_REPLAY_ENABLED=true
+      - EARTHCAST_REPLAY_DATA_ROOT=/app/data
+      - EARTHCAST_CPU_THREADS=4
+      - EARTHCAST_MAX_BATCH_SIZE=32
+      - EARTHCAST_MAX_REQUEST_BYTES=10485760
+      - EARTHCAST_MAX_CONCURRENT_INFERENCES=4
+      - EARTHCAST_REQUEST_TIMEOUT_SEC=30.0
+      - EARTHCAST_LOG_LEVEL=INFO
+      - EARTHCAST_CORS_ORIGINS=http://127.0.0.1:8000,http://localhost:8000
+    volumes:
+      - ./artifacts/production:/app/artifacts/production:ro
+      - ./data/raw/antalya_era5_2015-01-01_2025-12-31/2022-01-01_2022-12-31.json:/app/data/raw/antalya_era5_2015-01-01_2025-12-31/2022-01-01_2022-12-31.json:ro
+      - ./data/raw/antalya_era5_2015-01-01_2025-12-31/2023-01-01_2023-12-31.json:/app/data/raw/antalya_era5_2015-01-01_2025-12-31/2023-01-01_2023-12-31.json:ro
+      - ./data/raw/antalya_era5_2015-01-01_2025-12-31/2024-01-01_2024-12-31.json:/app/data/raw/antalya_era5_2015-01-01_2025-12-31/2024-01-01_2024-12-31.json:ro
+      - ./data/regional/era5_9x9_2015_2024.zarr:/app/data/regional/era5_9x9_2015_2024.zarr:ro
+      - ./data/prepared/validation_24h.parquet:/app/data/prepared/validation_24h.parquet:ro
+      - ./data/prepared/test_24h.parquet:/app/data/prepared/test_24h.parquet:ro
+    read_only: true
+    tmpfs:
+      - /tmp
+    cpus: "4.0"
+    mem_limit: 2g
+    restart: unless-stopped
