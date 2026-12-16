@@ -72,8 +72,9 @@ def _build_and_save_figure_payload(reports_dir: Path, cache_dir: Path) -> dict[s
     rel_curves = {}
     for mid in [prim_c] + list(man["classification_challengers"][:3]):
         pm = np.asarray(preds_z[mid], dtype=np.float64)
-        pr_pts = precision_recall_curve_points(y_cls, pm, num_thresholds=80)
-        pr_curves[mid] = {"recall": pr_pts["recall"].tolist(), "precision": pr_pts["precision"].tolist()}
+        prec_arr, rec_arr, _ = precision_recall_curve_points(y_cls, pm)
+        step = max(1, len(rec_arr) // 120)
+        pr_curves[mid] = {"recall": rec_arr[::step].tolist(), "precision": prec_arr[::step].tolist()}
         thrs = np.linspace(0.0, 1.0, 81)
         tprs, fprs = [], []
         pos = max(1, int(np.sum(y_cls == 1)))
@@ -84,7 +85,10 @@ def _build_and_save_figure_payload(reports_dir: Path, cache_dir: Path) -> dict[s
             fprs.append(float(np.sum(yp & (y_cls == 0)) / neg))
         roc_curves[mid] = {"fpr": fprs, "tpr": tprs}
         cb = calibration_curve_bins(y_cls, pm, n_bins=10)
-        rel_curves[mid] = {"mean_pred": cb["mean_pred"], "frac_pos": cb["frac_pos"]}
+        rel_curves[mid] = {
+            "mean_pred": [b["mean_predicted_probability"] for b in cb["bins"] if b["count"] > 0],
+            "frac_pos": [b["observed_positive_frequency"] for b in cb["bins"] if b["count"] > 0],
+        }
 
     n_ts = min(240, len(y_reg))
     payload = {

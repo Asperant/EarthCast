@@ -272,7 +272,7 @@ def score_holdout_2025(
     # Frozen Calibration & Operating Points applied to frozen Task 15 calibrator subject & Primary Classifier
     cal_bundle = json.loads(Path("artifacts/modeling/task15/calibrator_bundle.json").read_text(encoding="utf-8"))
     st_best_cls_25 = np.asarray(preds_z["cls_t15_flat_stmlp"], dtype=np.float64)
-    p_platt_25, p_iso_25 = apply_serialized_calibrator_bundle(cal_bundle, st_best_cls_25)
+    p_platt_25, p_iso_25 = apply_serialized_calibrator_bundle(st_best_cls_25, cal_bundle)
     cal_rows = []
     for cname, parr, cthr in (
         ("Raw Primary Ensemble", p_cls_arr, p_cls_thr),
@@ -285,14 +285,12 @@ def score_holdout_2025(
     pd.DataFrame(cal_rows).to_csv(reports_dir / "calibration-results.csv", index=False)
 
     op_rows = _apply_frozen_operating_points(
-        y_eval=y_cls_25,
-        eval_prob=st_best_cls_25,
+        frozen_operating_points=manifest["frozen_operating_points_2023"],
         eval_dates=origins_25,
         eval_regimes=regimes_25,
-        r2_id=r2_id,
-        frozen_ops=manifest["frozen_operating_points_2023"],
+        y_eval=y_cls_25,
+        eval_prob=st_best_cls_25,
     )
-    pd.DataFrame(op_rows).to_csv(reports_dir / "operating-point-analysis.csv", index=False) if False else None
     pd.DataFrame(op_rows).to_csv(reports_dir / "operating-point-results.csv", index=False)
 
     # Paired Timestamp-Aware Block Bootstrap (24h & 168h, 1000 replicates!)

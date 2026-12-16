@@ -144,14 +144,24 @@ def acquire_authorized_regional_holdout_2025(
     raw_dir.mkdir(parents=True, exist_ok=True)
     grid = RegionalGridConfig()
     lats, lons = grid.flatten_coordinates()
-    planned = build_partition_plan(start_d, end_d, granularity="monthly")
+    import calendar
+    from types import SimpleNamespace
+
+    planned = [
+        SimpleNamespace(
+            partition_id=f"era5_9x9_2025_{m:02d}",
+            start_date=date(2025, m, 1),
+            end_date=date(2025, m, calendar.monthrange(2025, m)[1]),
+        )
+        for m in range(1, 13)
+    ]
 
     part_tensors: list[np.ndarray] = []
     part_times: list[pd.DatetimeIndex] = []
     part_records: list[dict[str, Any]] = []
     elev_hw: np.ndarray | None = None
 
-    with httpx.Client(timeout=120.0, transport=transport) as client:
+    with httpx.Client(timeout=httpx.Timeout(120.0, connect=30.0), transport=transport) as client:
         for idx, spec in enumerate(planned):
             validate_task16_holdout_date_range(spec.start_date, spec.end_date)
             part_p = raw_dir / f"{spec.partition_id}.json"
@@ -176,7 +186,14 @@ def acquire_authorized_regional_holdout_2025(
                 for attempt in range(5):
                     if idx > 0 and attempt == 0:
                         time.sleep(0.5)
-                    resp = client.get(API_ENDPOINT, params=params)
+                    try:
+                        resp = client.get(API_ENDPOINT, params=params)
+                    except httpx.RequestError as exc:
+                        if attempt < 4:
+                            time.sleep(2.0 * (2 ** attempt) + random.uniform(0.0, 0.5))
+                            continue
+                        _update_ledger(reports_dir, HoldoutLedgerState.BLOCKED, reason=f"Open-Meteo network error: {exc}")
+                        raise RuntimeError(f"HOLDOUT DATA ACQUISITION BLOCKED: {exc}") from exc
                     if resp.status_code == 200:
                         payload = resp.json()
                         part_p.write_text(json.dumps(payload), encoding="utf-8")
@@ -262,7 +279,18 @@ def acquire_authorized_regional_holdout_2025(
         import shutil
         shutil.rmtree(store_path)
     tmp_store.rename(store_path)
-    zarr_fp = compute_zarr_full_content_fingerprint(store_path)
+    with xr.open_zarr(store_path, consolidated=True) as ds_chk:
+        zarr_fp = compute_full_content_fingerprint(
+            weather_source=np.asarray(ds_chk["weather"].values, dtype=np.float32),
+            static_array=np.asarray(ds_chk["static"].values, dtype=np.float32),
+            timestamps_utc=pd.DatetimeIndex(pd.to_datetime(ds_chk["time"].values, utc=True)),
+            grid=grid,
+            latitudes=np.asarray(ds_chk["lat"].values, dtype=np.float64)[:, 0],
+            longitudes=np.asarray(ds_chk["lon"].values, dtype=np.float64)[0, :],
+            provider_name="open_meteo_era5",
+            channel_names=tuple(str(c) for c in ds_chk["channel"].values),
+            static_channel_names=tuple(str(c) for c in ds_chk["static_channel"].values),
+        )
 
     acq_manifest = {
         "provider": "open_meteo_era5",
@@ -312,7 +340,13 @@ def acquire_authorized_regional_holdout_2025(
 def _load_legacy_raw_json_df(path: Path) -> tuple[pd.DataFrame, float]:
     d = json.loads(path.read_text(encoding="utf-8"))
     h = d["hourly"]
-    df = pd.DataFrame({"timestamp": pd.to_datetime(h["time"], utc=True, format="ISO8601")})
+    t_raw = h["time"]
+    ts = (
+        pd.to_datetime(t_raw, unit="s", utc=True)
+        if len(t_raw) > 0 and isinstance(t_raw[0], (int, float))
+        else pd.to_datetime(t_raw, utc=True, format="ISO8601")
+    )
+    df = pd.DataFrame({"timestamp": ts})
     for spec in HOURLY_VARIABLES:
         df[spec.api_name] = pd.to_numeric(h[spec.api_name], errors="raise").astype(np.float64)
     return df, float(d.get("elevation", np.nan))
@@ -501,18 +535,16 @@ def predict_holdout_2025(
     valid_ts = pd.DatetimeIndex(pd.to_datetime(feat_25["target_timestamp"], utc=True)).to_numpy()
     legacy_temp_now = feat_25["temperature_2m"].to_numpy(dtype=np.float64)
 
-    # Feature groups from Task 07 manifest + frozen Task 15 tabular standardizers
-    from earthcast.classification_data import FEATURE_GROUPS as CLS_GROUPS
+    # Frozen Task 15 tabular standardizers & exact persisted feature orderings
     from earthcast.preprocessing import Standardizer
 
-    m07 = json.loads(Path("reports/modeling/task07/frozen-selection-manifest.json").read_text(encoding="utf-8"))
-    d140_cols = list(m07["feature_ordering"])
-    b19_cols = list(CLS_GROUPS["B_current_calendar_19"])
-    c87_cols = list(CLS_GROUPS["C_meteo_history_87"])
     prep15 = json.loads(Path("artifacts/modeling/task15/preprocessing_state.json").read_text(encoding="utf-8"))
     sc19 = Standardizer.from_state(prep15["tabular"]["sc19"])
     sc87 = Standardizer.from_state(prep15["tabular"]["sc87"])
     sc140 = Standardizer.from_state(prep15["tabular"]["sc140"])
+    b19_cols = list(sc19.feature_names_in_)
+    c87_cols = list(sc87.feature_names_in_)
+    d140_cols = list(sc140.feature_names_in_)
     x_tab_reps = {
         "B_19": np.ascontiguousarray(sc19.transform(feat_25[b19_cols].to_numpy(dtype=np.float64)), dtype=np.float32),
         "C_87": np.ascontiguousarray(sc87.transform(feat_25[c87_cols].to_numpy(dtype=np.float64)), dtype=np.float32),
