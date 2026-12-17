@@ -98,7 +98,7 @@ def _plot_spatial_map(
     return im
 
 
-def generate_task11_figures(
+def generate_regional_figures(
     *,
     eda_payload: dict[str, Any],
     loader_df: pd.DataFrame,

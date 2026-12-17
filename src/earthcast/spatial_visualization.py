@@ -113,7 +113,7 @@ def _draw_box(ax: plt.Axes, x: float, y: float, w: float, h: float, label: str, 
     ax.text(x + w / 2.0, y + h / 2.0, label, ha="center", va="center", fontsize=8.5, color="#111111")
 
 
-def generate_task12_figures(payload: dict[str, Any], figures_dir: Path) -> list[str]:
+def generate_spatial_figures(payload: dict[str, Any], figures_dir: Path) -> list[str]:
     """Generate the complete reproducible Task 12 visualization suite from measured artifacts."""
     figures_dir.mkdir(parents=True, exist_ok=True)
     generated: list[str] = []
@@ -720,13 +720,13 @@ def generate_task12_figures(payload: dict[str, Any], figures_dir: Path) -> list[
     return generated
 
 
-def regenerate_task12_figures_from_reports(reports_dir: Path, figures: list[str] | None = None) -> list[str]:
+def regenerate_spatial_figures_from_reports(reports_dir: Path, figures: list[str] | None = None) -> list[str]:
     """Regenerate Task 12 figures directly from persisted figure payload metadata."""
     payload_path = reports_dir / "figure-payload.json"
     if not payload_path.exists():
         raise FileNotFoundError(f"Task 12 figure payload missing at {payload_path}")
     payload = json.loads(payload_path.read_text(encoding="utf-8"))
-    all_paths = generate_task12_figures(payload, reports_dir / "figures")
+    all_paths = generate_spatial_figures(payload, reports_dir / "figures")
     if figures:
         wanted = set(figures)
         return [p for p in all_paths if Path(p).name in wanted]

@@ -91,7 +91,7 @@ class ForecastResult:
                 raise ValueError("Decisions shape must match predictions shape")
 
 
-def validate_task16_holdout_date_range(start_date: date, end_date: date) -> None:
+def validate_holdout_date_range(start_date: date, end_date: date) -> None:
     """Allow strictly 2025-01-01..2025-12-31 for authorized Task 16 holdout acquisition; reject 2026+."""
     if isinstance(start_date, datetime):
         start_date = start_date.date()
@@ -105,7 +105,7 @@ def validate_task16_holdout_date_range(start_date: date, end_date: date) -> None
         )
 
 
-def validate_task16_holdout_timestamps(timestamps: pd.DatetimeIndex) -> pd.DatetimeIndex:
+def validate_holdout_timestamps(timestamps: pd.DatetimeIndex) -> pd.DatetimeIndex:
     """Verify exact UTC timestamps fall strictly inside 2025-01-01 00:00..2025-12-31 23:00."""
     if timestamps.tz is None:
         raise ValueError("Holdout timestamps must be timezone-aware UTC.")

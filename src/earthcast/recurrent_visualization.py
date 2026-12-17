@@ -677,7 +677,7 @@ def _plot_fig_29_30_31_32_33_34(payload: dict[str, Any], fig_dir: Path) -> list[
     return paths
 
 
-def generate_task13_figures(
+def generate_recurrent_figures(
     payload: dict[str, Any],
     fig_dir: Path,
     *,
@@ -769,7 +769,7 @@ def generate_task13_figures(
     return generated
 
 
-def regenerate_task13_figures_from_reports(
+def regenerate_recurrent_figures_from_reports(
     reports_dir: Path,
     *,
     figures: list[str] | None = None,
@@ -779,7 +779,7 @@ def regenerate_task13_figures_from_reports(
     if not payload_path.exists():
         raise FileNotFoundError(f"Persisted figure payload not found at {payload_path}")
     payload = json.loads(payload_path.read_text(encoding="utf-8"))
-    out = generate_task13_figures(payload, reports_dir / "figures", selected_figures=figures)
+    out = generate_recurrent_figures(payload, reports_dir / "figures", selected_figures=figures)
     prov_path = reports_dir / "figure-regeneration-provenance.json"
     prov = {
         "source_payload": str(payload_path),

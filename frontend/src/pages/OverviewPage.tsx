@@ -178,7 +178,7 @@ export function OverviewPage() {
         <div className="lg:col-span-3">
           <ChartContainer
             title="Primary Model Performance Across Evaluation Periods"
-            subtitle="2023 Development • 2024 Internal Comparison • 2025 Holdout (with documented Task 16 audit caveats; not operational live accuracy)"
+            subtitle="2023 Development • 2024 Internal Comparison • 2025 Holdout (audited benchmark; not operational live accuracy)"
           >
             <EChartBox option={perfHistoryOption} height={280} />
           </ChartContainer>

@@ -62,7 +62,7 @@ from earthcast.models.pca import NumPyPCA, covariance_eigendecomposition_pca
 from earthcast.models.regularized_regression import RidgeRegression
 from earthcast.optimization.adam import Adam
 from earthcast.preprocessing import Standardizer
-from earthcast.unsupervised_visualization import generate_task06_figures
+from earthcast.unsupervised_visualization import generate_unsupervised_figures
 
 DEFAULT_REG_TRAIN_PATH = Path("data/prepared/train_24h.parquet")
 DEFAULT_REG_VAL_PATH = Path("data/prepared/validation_24h.parquet")
@@ -1607,7 +1607,7 @@ def run_unsupervised_experiments(
         ]["eval_2024_pr_auc"].iloc[0]
     )
 
-    generated_figs = generate_task06_figures(
+    generated_figs = generate_unsupervised_figures(
         figures_dir=figures_dir,
         kmeans_df=kmeans_df,
         selected_k=selected_k,

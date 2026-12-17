@@ -26,7 +26,7 @@ from earthcast.regional.grid import RegionalGridConfig
 from earthcast.regional.providers import OpenMeteoRegionalProvider, build_provider_preflight_summary
 from earthcast.regional.storage import build_regional_zarr_from_manifest, open_regional_zarr_arrays
 from earthcast.regional.validation import validate_regional_store
-from earthcast.regional.visualization import TASK11_FIGURE_FILES, generate_task11_figures
+from earthcast.regional.visualization import TASK11_FIGURE_FILES, generate_regional_figures
 from earthcast.regional.windows import build_target_alignment_summary
 
 
@@ -243,7 +243,7 @@ def analyze_main(argv: list[str] | None = None) -> int:
         allow_partial=args.allow_partial,
         seed=args.seed,
     )
-    fig_paths = generate_task11_figures(
+    fig_paths = generate_regional_figures(
         eda_payload=eda_res,
         loader_df=loader_df,
         figures_dir=args.reports_dir / "figures",

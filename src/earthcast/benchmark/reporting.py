@@ -663,7 +663,7 @@ def generate_task16_figures(payload: dict[str, Any], fig_dir: Path) -> list[str]
     return out
 
 
-def regenerate_task16_figures_from_reports(reports_dir: Path = TASK16_REPORTS_DIR) -> list[str]:
+def regenerate_benchmark_figures(reports_dir: Path = TASK16_REPORTS_DIR) -> list[str]:
     payload = json.loads((reports_dir / "figure-payload.json").read_text(encoding="utf-8"))
     return generate_task16_figures(payload, reports_dir / "figures")
 

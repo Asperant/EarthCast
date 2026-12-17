@@ -63,7 +63,7 @@ export function ModelLaboratoryPage() {
       </div>
 
       {tempProg.length > 0 && (
-        <ChartContainer title="Historical Temperature Progression (2024 Internal Comparison RMSE)" subtitle="Task 03 through Task 14">
+        <ChartContainer title="Historical Temperature Progression (2024 Internal Comparison RMSE)" subtitle="Classical Baselines through Transformer Architectures">
           <EChartBox option={progOption} height={300} />
         </ChartContainer>
       )}

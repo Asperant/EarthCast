@@ -23,13 +23,13 @@ from earthcast.benchmark import (
 )
 from earthcast.benchmark.artifact_verification import verify_ensemble_dependencies_acyclic, verify_torch_checkpoint_safe
 from earthcast.benchmark.cli import main as benchmark_cli_main
-from earthcast.benchmark.contracts import validate_task16_holdout_date_range, validate_task16_holdout_timestamps
+from earthcast.benchmark.contracts import validate_holdout_date_range, validate_holdout_timestamps
 from earthcast.benchmark.holdout import (
     acquire_authorized_regional_holdout_2025,
     predict_holdout_2025,
     prepare_holdout_features_2025,
 )
-from earthcast.benchmark.reporting import regenerate_task16_figures_from_reports
+from earthcast.benchmark.reporting import regenerate_benchmark_figures
 from earthcast.regional.config import validate_permitted_date_range
 
 
@@ -65,9 +65,9 @@ def test_holdout_gate_preserves_task01_15_guards_and_blocks_unauthorized_access(
 
     # Task 16 gate rejects 2026+ dates even inside holdout validator
     with pytest.raises(HoldoutAuthorizationError):
-        validate_task16_holdout_date_range(date(2025, 1, 1), date(2026, 1, 1))
+        validate_holdout_date_range(date(2025, 1, 1), date(2026, 1, 1))
     with pytest.raises(HoldoutAuthorizationError):
-        validate_task16_holdout_timestamps(pd.DatetimeIndex([pd.Timestamp("2026-01-01 00:00", tz="UTC")]))
+        validate_holdout_timestamps(pd.DatetimeIndex([pd.Timestamp("2026-01-01 00:00", tz="UTC")]))
 
     # Default CLI invocation must NOT access holdout
     rep = tmp_path / "rep"
@@ -175,7 +175,7 @@ def test_freeze_tampering_forecast_contract_bundles_and_figure_regen(tmp_path: P
         "reliability_curves": {"cls_st_simplex_ensemble": {"mean_pred": [0.1, 0.5, 0.9], "frac_pos": [0.1, 0.5, 0.9]}},
     }
     (rep / "figure-payload.json").write_text(json.dumps(syn_payload), encoding="utf-8")
-    figs = regenerate_task16_figures_from_reports(rep)
+    figs = regenerate_benchmark_figures(rep)
     assert len(figs) == len(TASK16_FIGURE_FILES)
     for fname in TASK16_FIGURE_FILES:
         assert (rep / "figures" / fname).exists()

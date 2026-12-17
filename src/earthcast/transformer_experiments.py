@@ -78,7 +78,7 @@ from earthcast.recurrent_experiments import (
     _configure_threads,
     _FlatSeqMLP,
     _load_linear_json_artifact,
-    _load_task13_datasets,
+    _load_temporal_datasets,
     _save_linear_json_artifact,
     _temporal_summary_from_seq,
 )
@@ -86,8 +86,8 @@ from earthcast.regional.config import DEFAULT_REGIONAL_STORE_PATH
 from earthcast.regional.temporal import slice_causal_sequences
 from earthcast.transformer_visualization import (
     TASK14_FIGURE_FILES,
-    generate_task14_figures,
-    regenerate_task14_figures_from_reports,
+    generate_transformer_figures,
+    regenerate_transformer_figures_from_reports,
 )
 from earthcast.unsupervised_experiments import _select_best_threshold_dev
 
@@ -1440,7 +1440,7 @@ def run_transformer_experiments(
     fig_dir = reports_dir / "figures"
 
     if regenerate_figures_from_reports:
-        figs = regenerate_task14_figures_from_reports(reports_dir)
+        figs = regenerate_transformer_figures_from_reports(reports_dir)
         return {"mode": "regenerate_figures", "figures_count": len(figs), "figures": figs}
 
     mode_str = "verify_only" if verify_only else ("dev_only" if dev_only else ("eval_only" if eval_only else ("quick" if quick else "full")))
@@ -1501,7 +1501,7 @@ def run_transformer_experiments(
 
     if verify_only:
         pa_vis = {**phase_a, "attention_diagnostics": {"sample_head_matrix": phase_a["attention_mask_verification"]["bidirectional_weights"]}}
-        figs = generate_task14_figures(pa_vis, fig_dir, selected_figures=list(TASK14_FIGURE_FILES[:14]))
+        figs = generate_transformer_figures(pa_vis, fig_dir, selected_figures=list(TASK14_FIGURE_FILES[:14]))
         return {"mode": "verify_only", "phase_a": phase_a, "figures": figs}
 
     manifest_path = reports_dir / "frozen-selection-manifest.json"
@@ -1554,7 +1554,7 @@ def run_transformer_experiments(
             )
 
     # Load verified 2015–2024 dataset + temporal features + aligned targets (zero fit when eval_only=True)
-    ds = _load_task13_datasets(
+    ds = _load_temporal_datasets(
         zarr_path=zarr_path,
         normalizer_path=normalizer_path,
         readiness_path=readiness_path,
@@ -2587,7 +2587,7 @@ def run_transformer_experiments(
         "runtime_rows": runtime_rows,
     }
     _write_json(reports_dir / "figure-payload.json", figure_payload)
-    generated_figs = generate_task14_figures(figure_payload, fig_dir)
+    generated_figs = generate_transformer_figures(figure_payload, fig_dir)
 
     # Persist concise summary JSONs & verification reports
     _write_json(reports_dir / "temperature-baselines-and-metrics.json", {"best_transformer_id": best_tr_reg_id, "best_hybrid_id": best_hyb_reg_id, "matched_results": matched_temp, "rows": reg_rows})

@@ -32,7 +32,7 @@ export function SystemHealthPage() {
             <StatusBadge status={r.temperature_ready ? "ok" : "critical"} label={r.temperature_ready ? "Verified" : "Error"} />
           </div>
           <div className="flex items-center justify-between rounded-lg border border-slate-800 p-3 [.light_&]:border-slate-200">
-            <span>Precipitation Ensemble (4× Task 15 ST)</span>
+            <span>Precipitation Ensemble (4× Spatiotemporal)</span>
             <StatusBadge status={r.precipitation_ready ? "ok" : "critical"} label={r.precipitation_ready ? "Verified" : "Error"} />
           </div>
           <div className="flex items-center justify-between rounded-lg border border-slate-800 p-3 [.light_&]:border-slate-200">

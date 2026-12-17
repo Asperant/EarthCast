@@ -11,7 +11,7 @@ import pytest
 
 from earthcast.recurrent_experiments import main as recurrent_cli_main
 from earthcast.recurrent_experiments import run_recurrent_experiments
-from earthcast.recurrent_visualization import TASK13_FIGURE_FILES, regenerate_task13_figures_from_reports
+from earthcast.recurrent_visualization import TASK13_FIGURE_FILES, regenerate_recurrent_figures_from_reports
 
 
 def test_synthetic_recurrent_cli_reports_figures_eval_only_and_corruption(tmp_path: Path) -> None:
@@ -82,7 +82,7 @@ def test_synthetic_recurrent_cli_reports_figures_eval_only_and_corruption(tmp_pa
     for fig_fn in TASK13_FIGURE_FILES:
         fp = rep_dir / "figures" / fig_fn
         assert fp.exists() and fp.stat().st_size > 1000, f"Invalid figure {fig_fn}"
-    regen = regenerate_task13_figures_from_reports(
+    regen = regenerate_recurrent_figures_from_reports(
         rep_dir, figures=["01_bptt_gradient_flow_diagram.png", "19_temperature_model_leaderboard.png"]
     )
     assert len(regen) == 2

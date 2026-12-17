@@ -142,7 +142,7 @@ def _plot_leaderboard(
     return _save(fig, out_path)
 
 
-def generate_task14_figures(
+def generate_transformer_figures(
     payload: dict[str, Any],
     fig_dir: Path,
     *,
@@ -794,7 +794,7 @@ def generate_task14_figures(
     return generated
 
 
-def regenerate_task14_figures_from_reports(
+def regenerate_transformer_figures_from_reports(
     reports_dir: Path,
     *,
     figures: list[str] | None = None,
@@ -804,7 +804,7 @@ def regenerate_task14_figures_from_reports(
     if not payload_path.exists():
         raise FileNotFoundError(f"Persisted figure payload not found at {payload_path}")
     payload = json.loads(payload_path.read_text(encoding="utf-8"))
-    out = generate_task14_figures(payload, reports_dir / "figures", selected_figures=figures)
+    out = generate_transformer_figures(payload, reports_dir / "figures", selected_figures=figures)
     prov = {
         "source_payload": str(payload_path),
         "regenerated_figures": [Path(p).name for p in out],

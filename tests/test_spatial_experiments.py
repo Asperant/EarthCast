@@ -12,7 +12,7 @@ from earthcast.models.spatial_cnn import StaticFeatureScaler, compute_receptive_
 from earthcast.regional.grid import RegionalGridConfig
 from earthcast.spatial_experiments import main as spatial_cli_main
 from earthcast.spatial_experiments import run_spatial_experiments
-from earthcast.spatial_visualization import TASK12_FIGURE_FILES, regenerate_task12_figures_from_reports
+from earthcast.spatial_visualization import TASK12_FIGURE_FILES, regenerate_spatial_figures_from_reports
 
 
 def test_spatial_crop_static_scaling_and_receptive_field() -> None:
@@ -109,7 +109,7 @@ def test_synthetic_pipeline_cli_reports_and_figure_regeneration(tmp_path: Path) 
         fig_p = rep_dir / "figures" / fig_name
         assert fig_p.exists() and fig_p.stat().st_size > 1000, f"Invalid figure {fig_name}"
 
-    regen = regenerate_task12_figures_from_reports(rep_dir, figures=["01_convolution_forward_operation.png", "18_temperature_model_leaderboard.png"])
+    regen = regenerate_spatial_figures_from_reports(rep_dir, figures=["01_convolution_forward_operation.png", "18_temperature_model_leaderboard.png"])
     assert len(regen) == 2
 
     # Verify --eval-only cleanly re-evaluates saved frozen checkpoints

@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
+import pandas as pd
 import pytest
 import torch
 from lightgbm import LGBMClassifier, LGBMRegressor
@@ -103,7 +104,7 @@ def test_frozen_selection_invariant_to_eval_labels_and_rejects_corruption(tmp_pa
 
     run_transformer_experiments(reports_dir=rep_a, artifacts_dir=art_a, dev_only=True, quick=True, synthetic_only=True, seed=7)
 
-    orig_load = te._load_task13_datasets
+    orig_load = te._load_temporal_datasets
 
     def _flipped_eval_load(**kwargs: Any) -> dict[str, Any]:
         ds = orig_load(**kwargs)
@@ -111,7 +112,7 @@ def test_frozen_selection_invariant_to_eval_labels_and_rejects_corruption(tmp_pa
         ds["y_cls_eval"] = 1 - ds["y_cls_eval"]
         return ds
 
-    monkeypatch.setattr(te, "_load_task13_datasets", _flipped_eval_load)
+    monkeypatch.setattr(te, "_load_temporal_datasets", _flipped_eval_load)
     run_transformer_experiments(reports_dir=rep_b, artifacts_dir=art_b, dev_only=True, quick=True, synthetic_only=True, seed=7)
     monkeypatch.undo()
 
@@ -183,8 +184,7 @@ def test_frozen_selection_invariant_to_eval_labels_and_rejects_corruption(tmp_pa
     infeas = te._fit_2023_operating_points(
         y_dev=np.array([0, 0, 1, 1], dtype=np.int64),
         dev_prob=np.array([0.99, 0.99, 0.1, 0.1], dtype=np.float64),
-        dev_dates=np.array(["2023-06-01T00:00:00Z", "2023-06-02T00:00:00Z", "2023-06-03T00:00:00Z", "2023-06-04T00:00:00Z"], dtype="datetime64[ns]").astype("O")
-        if False else __import__("pandas").DatetimeIndex(["2023-06-01T00:00:00Z", "2023-06-02T00:00:00Z", "2023-06-03T00:00:00Z", "2023-06-04T00:00:00Z"]),
+        dev_dates=pd.DatetimeIndex(["2023-06-01T00:00:00Z", "2023-06-02T00:00:00Z", "2023-06-03T00:00:00Z", "2023-06-04T00:00:00Z"]),
         global_thr_2023=0.5,
         cal_platt_thr_2023=0.5,
         cal_isotonic_thr_2023=0.5,

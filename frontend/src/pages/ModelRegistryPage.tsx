@@ -101,7 +101,7 @@ export function ModelRegistryPage() {
           <div className="rounded-xl border border-cyan-500/40 bg-cyan-500/10 p-4">
             <div className="font-semibold text-cyan-300 [.light_&]:text-cyan-800">2B. Precipitation Ensemble</div>
             <ul className="mt-2 space-y-1 text-cyan-100/80 [.light_&]:text-cyan-900">
-              <li>• 4× Task 15 ST Models (0.25 each)</li>
+              <li>• 4× Spatiotemporal Models (0.25 each)</li>
               <li>• Equal-Probability Fusion</li>
               <li>• Output: P(rain ≥ 1.0mm, t+1..24h)</li>
             </ul>

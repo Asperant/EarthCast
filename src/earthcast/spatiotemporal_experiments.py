@@ -92,7 +92,7 @@ from earthcast.nn import (
     sync_custom_spatial_encoder_to_torch,
 )
 from earthcast.optimization import AdamW
-from earthcast.recurrent_experiments import _load_task13_datasets
+from earthcast.recurrent_experiments import _load_temporal_datasets
 from earthcast.regional.config import (
     CANONICAL_DYNAMIC_CHANNELS,
     DEFAULT_REGIONAL_STORE_PATH,
@@ -107,8 +107,8 @@ from earthcast.regional.spatiotemporal import (
 )
 from earthcast.spatiotemporal_visualization import (
     TASK15_FIGURE_FILES,
-    generate_task15_figures,
-    regenerate_task15_figures_from_reports,
+    generate_spatiotemporal_figures,
+    regenerate_spatiotemporal_figures_from_reports,
 )
 from earthcast.transformer_experiments import (
     _apply_frozen_operating_points,
@@ -951,7 +951,7 @@ def _load_spatiotemporal_datasets(
     frozen_manifest: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     prep_path = artifacts_dir / "preprocessing_state.json"
-    ds = _load_task13_datasets(
+    ds = _load_temporal_datasets(
         zarr_path=zarr_path,
         normalizer_path=normalizer_path,
         readiness_path=readiness_path,
@@ -1154,7 +1154,7 @@ def run_spatiotemporal_experiments(
     fig_dir = reports_dir / "figures"
 
     if regenerate_figures_from_reports:
-        figs = regenerate_task15_figures_from_reports(reports_dir)
+        figs = regenerate_spatiotemporal_figures_from_reports(reports_dir)
         return {"mode": "regenerate_figures", "figures_count": len(figs), "figures": figs}
 
     mode_str = "verify_only" if verify_only else ("dev_only" if dev_only else ("eval_only" if eval_only else ("quick" if quick else "full")))
@@ -1183,7 +1183,7 @@ def run_spatiotemporal_experiments(
         _write_json(reports_dir / "experiment-config.json", prov)
 
     if verify_only:
-        figs = generate_task15_figures(phase_a, fig_dir, selected_figures=list(TASK15_FIGURE_FILES[:10]))
+        figs = generate_spatiotemporal_figures(phase_a, fig_dir, selected_figures=list(TASK15_FIGURE_FILES[:10]))
         return {"mode": "verify_only", "phase_a": phase_a, "figures": figs}
 
     manifest_path = reports_dir / "frozen-selection-manifest.json"
@@ -1901,7 +1901,7 @@ def run_spatiotemporal_experiments(
         "runtime_rows": runtime_rows,
     }
     _write_json(reports_dir / "figure-payload.json", figure_payload)
-    figs = generate_task15_figures(figure_payload, fig_dir)
+    figs = generate_spatiotemporal_figures(figure_payload, fig_dir)
     _write_json(
         reports_dir / "evaluation-provenance.json",
         {**prov, "manifest_sha256": _sha256_file(manifest_path), "elapsed_sec": float(time.perf_counter() - t_start), "figures_generated": len(figs)},

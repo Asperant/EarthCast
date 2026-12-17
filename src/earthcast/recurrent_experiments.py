@@ -72,7 +72,7 @@ from earthcast.models.recurrent import (
 from earthcast.neural_experiments import _load_guarded_datasets, _sanitize_json, _write_json
 from earthcast.nn import GRU, LSTM, RNN, manual_rnn_bptt_reference
 from earthcast.optimization import Adam
-from earthcast.recurrent_visualization import generate_task13_figures
+from earthcast.recurrent_visualization import generate_recurrent_figures
 from earthcast.regional.config import (
     CANONICAL_DYNAMIC_CHANNELS,
     DEFAULT_REGIONAL_STORE_PATH,
@@ -494,7 +494,7 @@ def _run_phase_a_recurrent_verification(seed: int) -> dict[str, Any]:
 # ---------------------------------------------------------------------------
 
 
-def _load_task13_datasets(
+def _load_temporal_datasets(
     *,
     zarr_path: Path,
     normalizer_path: Path,
@@ -1530,7 +1530,7 @@ def run_recurrent_experiments(
         }
 
     # --- Load Strictly Guarded Data ---
-    ds = _load_task13_datasets(
+    ds = _load_temporal_datasets(
         zarr_path=zarr_path,
         normalizer_path=normalizer_path,
         readiness_path=readiness_path,
@@ -2519,7 +2519,7 @@ def run_recurrent_experiments(
         "runtime_rows": [r for r in persisted_rt if (r.get("fit_sec") is not None and not pd.isna(r.get("fit_sec")) and float(r["fit_sec"]) > 0)],
     }
     _write_json(reports_dir / "figure-payload.json", _sanitize_json(payload))
-    fig_paths = generate_task13_figures(payload, reports_dir / "figures")
+    fig_paths = generate_recurrent_figures(payload, reports_dir / "figures")
 
     total_sec = time.perf_counter() - t_start
     best_r, best_c = reg_lb_rows[0], cls_lb_rows[0]

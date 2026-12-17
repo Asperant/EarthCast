@@ -93,7 +93,7 @@ from earthcast.regional.storage import STATIC_FEATURE_CHANNELS as STATIC_FEATURE
 from earthcast.regional.storage import open_regional_zarr_arrays
 from earthcast.regional.validation import run_regional_experiment_preflight
 from earthcast.regional.windows import load_trusted_aligned_targets
-from earthcast.spatial_visualization import generate_task12_figures
+from earthcast.spatial_visualization import generate_spatial_figures
 from earthcast.unsupervised_experiments import _select_best_threshold_dev
 
 DEFAULT_TASK12_REPORTS_DIR = Path("reports/modeling/task12")
@@ -625,7 +625,7 @@ def _compute_regional_summary_features(x: np.ndarray) -> np.ndarray:
     return np.concatenate([center, mean_sp, std_sp, ns_grad, ew_grad, center_minus_mean], axis=1).astype(np.float32)
 
 
-def _load_task12_datasets(
+def _load_spatial_datasets(
     *,
     zarr_path: Path,
     normalizer_path: Path,
@@ -1429,7 +1429,7 @@ def run_spatial_experiments(
     _write_json(reports_dir / "receptive-field-analysis.json", _sanitize_json({"architectures": phase_a["receptive_field_rows"], "geometry": phase_a["geometry_cases"]}))
 
     # Load guarded datasets (fail closed on real data; never touches 2025)
-    ds = _load_task12_datasets(
+    ds = _load_spatial_datasets(
         zarr_path=zarr_path,
         normalizer_path=normalizer_path,
         quick=quick,
@@ -1439,11 +1439,11 @@ def run_spatial_experiments(
     _write_json(reports_dir / "regional-preflight-report.json", _sanitize_json(ds["preflight"]))
 
     x_tr_11 = ds["x_dyn_tr"]
-    x_dv_11 = ds["x_dyn_dev"]
-    x_ev_11 = ds["x_dyn_eval"]
+    dyn_dev_11ch = ds["x_dyn_dev"]
+    dyn_eval_11ch = ds["x_dyn_eval"]
     x_tr_14 = _append_static(x_tr_11, ds["static_scaled"], 9)
-    x_dv_14 = _append_static(x_dv_11, ds["static_scaled"], 9)
-    x_ev_14 = _append_static(x_ev_11, ds["static_scaled"], 9)
+    dyn_dev_14ch = _append_static(dyn_dev_11ch, ds["static_scaled"], 9)
+    dyn_eval_14ch = _append_static(dyn_eval_11ch, ds["static_scaled"], 9)
 
     y_reg_tr = ds["y_reg_tr"]
     y_reg_dv = ds["y_reg_dev"]
@@ -1454,8 +1454,8 @@ def run_spatial_experiments(
 
     # Precomputed regional summaries
     sum_tr = _compute_regional_summary_features(x_tr_11)
-    sum_dv = _compute_regional_summary_features(x_dv_11)
-    sum_ev = _compute_regional_summary_features(x_ev_11)
+    sum_dv = _compute_regional_summary_features(dyn_dev_11ch)
+    sum_ev = _compute_regional_summary_features(dyn_eval_11ch)
 
     # Profile custom NumPy CNN vs PyTorch CPU on a training-only subset (memory & wall-time)
     n_prof = min(len(x_tr_11), 256 if quick else 1024)
@@ -1471,11 +1471,11 @@ def run_spatial_experiments(
         max_epochs=2,
         patience=None,
         seed=seed,
-    ).fit(x_tr_11[:n_prof], y_reg_tr[:n_prof], X_dev=x_dv_11[:256], y_dev=y_reg_dv[:256])
+    ).fit(x_tr_11[:n_prof], y_reg_tr[:n_prof], X_dev=dyn_dev_11ch[:256], y_dev=y_reg_dv[:256])
     custom_sub_sec = time.perf_counter() - t_c0
     _, custom_peak_bytes = tracemalloc.get_traced_memory()
     tracemalloc.stop()
-    custom_sub_dev_rmse = float(root_mean_squared_error(y_reg_dv[:256], custom_sub_reg.predict(x_dv_11[:256])))
+    custom_sub_dev_rmse = float(root_mean_squared_error(y_reg_dv[:256], custom_sub_reg.predict(dyn_dev_11ch[:256])))
 
     custom_sub_cls = SpatialCNNClassifier(
         architecture="norm_cnn",
@@ -1487,12 +1487,12 @@ def run_spatial_experiments(
         max_epochs=2,
         patience=None,
         seed=seed,
-    ).fit(x_tr_11[:n_prof], y_cls_tr[:n_prof], X_dev=x_dv_11[:256], y_dev=y_cls_dv[:256])
-    custom_sub_dev_ap = float(average_precision_score(y_cls_dv[:256], custom_sub_cls.predict_proba(x_dv_11[:256])))
+    ).fit(x_tr_11[:n_prof], y_cls_tr[:n_prof], X_dev=dyn_dev_11ch[:256], y_dev=y_cls_dv[:256])
+    custom_sub_dev_ap = float(average_precision_score(y_cls_dv[:256], custom_sub_cls.predict_proba(dyn_dev_11ch[:256])))
 
     # Equivalent PyTorch matched-subset check (labeled explicitly as subset-trained!)
     pt_sub_spec = CandidateSpec("pt_sub_reg", "regression", "PyTorchSubsetRef", "norm_cnn", 9, False, "center_gap", (16, 32), 3, "relu", True, 32, 0.0, 2e-3, 1e-4, 64, 2, 2, f"Subset n={n_prof}")
-    pt_sub_res = _train_torch_candidate(pt_sub_spec, x_sp_tr=x_tr_11[:n_prof], x_sp_dev=x_dv_11[:256], y_tr=y_reg_tr[:n_prof], y_dev=y_reg_dv[:256], seed=seed)
+    pt_sub_res = _train_torch_candidate(pt_sub_spec, x_sp_tr=x_tr_11[:n_prof], x_sp_dev=dyn_dev_11ch[:256], y_tr=y_reg_tr[:n_prof], y_dev=y_reg_dv[:256], seed=seed)
 
     # Save custom CNN checkpoint & check serialization
     custom_ckpt_dir = artifacts_dir / "custom_subset_cnn_ckpt"
@@ -1509,8 +1509,8 @@ def run_spatial_experiments(
     raw_c_diff = float(
         np.max(
             np.abs(
-                custom_sub_reg.network_(Tensor(x_dv_11[:32].astype(np.float64))).numpy()
-                - reloaded_custom(Tensor(x_dv_11[:32].astype(np.float64))).numpy()
+                custom_sub_reg.network_(Tensor(dyn_dev_11ch[:32].astype(np.float64))).numpy()
+                - reloaded_custom(Tensor(dyn_dev_11ch[:32].astype(np.float64))).numpy()
             )
         )
     )
@@ -1575,7 +1575,7 @@ def run_spatial_experiments(
     if not eval_only:
         for s in specs:
             x_full_tr = x_tr_14 if s.use_static else x_tr_11
-            x_full_dv = x_dv_14 if s.use_static else x_dv_11
+            x_full_dv = dyn_dev_14ch if s.use_static else dyn_dev_11ch
             x_sp_tr = extract_spatial_crop(x_full_tr, s.crop_size)
             x_sp_dv = extract_spatial_crop(x_full_dv, s.crop_size)
             y_t = y_reg_tr if s.task == "regression" else y_cls_tr
@@ -1854,7 +1854,7 @@ def run_spatial_experiments(
         for cid in (best_sp_reg_id, best_hy_reg_id, best_sp_cls_id, best_hy_cls_id):
             sp_s: CandidateSpec = trained_cache[cid]["spec"]
             x_full_tr = x_tr_14 if sp_s.use_static else x_tr_11
-            x_full_dv = x_dv_14 if sp_s.use_static else x_dv_11
+            x_full_dv = dyn_dev_14ch if sp_s.use_static else dyn_dev_11ch
             xs_tr = extract_spatial_crop(x_full_tr, sp_s.crop_size)
             xs_dv = extract_spatial_crop(x_full_dv, sp_s.crop_size)
             xt_tr = ds["reps_tr"][sp_s.tabular_rep].astype(np.float32) if sp_s.is_hybrid and sp_s.tabular_rep else None
@@ -2132,7 +2132,7 @@ def run_spatial_experiments(
     y_clim_ev = ds["y_clim_eval"]
     for cid, entry in trained_cache.items():
         sp_c: CandidateSpec = entry["spec"]
-        x_full_ev = x_ev_14 if sp_c.use_static else x_ev_11
+        x_full_ev = dyn_eval_14ch if sp_c.use_static else dyn_eval_11ch
         x_sp_ev = extract_spatial_crop(x_full_ev, sp_c.crop_size)
         if sp_c.is_summary_mlp:
             pr_ev, inf_s = _predict_torch_model(entry["model"], sp_c, x_sp=sum_ev[:, :, None, None], t_mean=entry["t_mean"], t_scale=entry["t_scale"])
@@ -2442,7 +2442,7 @@ def run_spatial_experiments(
     seed_rows: list[dict[str, Any]] = []
     for cid in (best_sp_reg_id, best_hy_reg_id, best_sp_cls_id, best_hy_cls_id):
         sp_s: CandidateSpec = trained_cache[cid]["spec"]
-        x_full_ev = x_ev_14 if sp_s.use_static else x_ev_11
+        x_full_ev = dyn_eval_14ch if sp_s.use_static else dyn_eval_11ch
         xs_ev = extract_spatial_crop(x_full_ev, sp_s.crop_size)
         xt_ev = ds["reps_eval"][sp_s.tabular_rep].astype(np.float32) if sp_s.is_hybrid and sp_s.tabular_rep else None
 
@@ -2534,7 +2534,7 @@ def run_spatial_experiments(
         reg_spec=trained_cache[best_sp_reg_id]["spec"],
         cls_spec=trained_cache[best_sp_cls_id]["spec"],
         reg_t_scale=float(trained_cache[best_sp_reg_id]["t_scale"]),
-        x_eval_14=x_ev_14,
+        x_eval_14=dyn_eval_14ch,
         y_reg_eval=y_reg_ev,
         y_cls_eval=y_cls_ev,
         reg_eval_pred=sp_reg_ev,
@@ -2581,7 +2581,7 @@ def run_spatial_experiments(
         expected_target_definition="target_temperature_24h",
         expected_architecture=sel_sp_r.architecture,
     )
-    x_rel_sample = extract_spatial_crop(x_ev_14 if sel_sp_r.use_static else x_ev_11, sel_sp_r.crop_size)
+    x_rel_sample = extract_spatial_crop(dyn_eval_14ch if sel_sp_r.use_static else dyn_eval_11ch, sel_sp_r.crop_size)
     rel_pred, _ = _predict_torch_model(
         rel_model,
         sel_sp_r,
@@ -2652,7 +2652,7 @@ def run_spatial_experiments(
         "runtime_rows": [r for r in runtime_rows if r["fit_sec"] > 0][:12],
     }
     _write_json(reports_dir / "figure-payload.json", _sanitize_json(payload))
-    fig_paths = generate_task12_figures(payload, reports_dir / "figures")
+    fig_paths = generate_spatial_figures(payload, reports_dir / "figures")
 
     # Summary Markdown
     total_sec = time.perf_counter() - t_pipeline_start

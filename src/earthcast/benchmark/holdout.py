@@ -28,8 +28,8 @@ from earthcast.benchmark.contracts import (
     TASK16_REPORTS_DIR,
     HoldoutAuthorizationError,
     HoldoutLedgerState,
-    validate_task16_holdout_date_range,
-    validate_task16_holdout_timestamps,
+    validate_holdout_date_range,
+    validate_holdout_timestamps,
 )
 from earthcast.benchmark.freeze import verify_frozen_holdout_manifest
 from earthcast.benchmark_registry import _sha256_file, _write_json
@@ -63,7 +63,7 @@ def _update_ledger(reports_dir: Path, state: str, **extra: Any) -> dict[str, Any
     return ledger
 
 
-def _task16_open_meteo_payload_to_tensor(
+def _open_meteo_payload_to_tensor(
     payload: list[dict[str, Any]] | dict[str, Any],
     grid: RegionalGridConfig,
 ) -> tuple[np.ndarray, pd.DatetimeIndex, np.ndarray]:
@@ -73,7 +73,7 @@ def _task16_open_meteo_payload_to_tensor(
         raise ValueError(f"Expected {grid.n_cells} spatial cells, got {len(items)}")
     first_hourly = items[0].get("hourly", {})
     raw_times = first_hourly.get("time", [])
-    ts_utc = validate_task16_holdout_timestamps(pd.DatetimeIndex(pd.to_datetime(raw_times, utc=True, format="ISO8601")))
+    ts_utc = validate_holdout_timestamps(pd.DatetimeIndex(pd.to_datetime(raw_times, utc=True, format="ISO8601")))
     n_t = len(ts_utc)
     if len(ts_utc) > 1 and not bool((ts_utc[1:] - ts_utc[:-1] == pd.Timedelta(hours=1)).all()):
         raise ValueError("Holdout 2025 timestamps are not continuous hourly UTC.")
@@ -129,7 +129,7 @@ def acquire_authorized_regional_holdout_2025(
     manifest, m_sha = verify_frozen_holdout_manifest(reports_dir, require_committed_anchor=require_committed_anchor)
     start_d = date(2025, 1, 1)
     end_d = date(2025, 12, 31)
-    validate_task16_holdout_date_range(start_d, end_d)
+    validate_holdout_date_range(start_d, end_d)
 
     _update_ledger(reports_dir, HoldoutLedgerState.DATA_ACQUISITION_STARTED, manifest_sha256=m_sha)
     raw_dir.mkdir(parents=True, exist_ok=True)
@@ -154,7 +154,7 @@ def acquire_authorized_regional_holdout_2025(
 
     with httpx.Client(timeout=httpx.Timeout(120.0, connect=30.0), transport=transport) as client:
         for idx, spec in enumerate(planned):
-            validate_task16_holdout_date_range(spec.start_date, spec.end_date)
+            validate_holdout_date_range(spec.start_date, spec.end_date)
             part_p = raw_dir / f"{spec.partition_id}.json"
             if part_p.exists():
                 payload = json.loads(part_p.read_text(encoding="utf-8"))
@@ -202,7 +202,7 @@ def acquire_authorized_regional_holdout_2025(
                 if payload is None:
                     raise RuntimeError("HOLDOUT DATA ACQUISITION BLOCKED: exhausted retries")
 
-            ten_p, ts_p, el_p = _task16_open_meteo_payload_to_tensor(payload, grid)
+            ten_p, ts_p, el_p = _open_meteo_payload_to_tensor(payload, grid)
             part_tensors.append(ten_p)
             part_times.append(ts_p)
             elev_hw = el_p
@@ -215,7 +215,7 @@ def acquire_authorized_regional_holdout_2025(
             })
 
     full_tensor = np.concatenate(part_tensors, axis=0).astype(np.float32)
-    full_ts = validate_task16_holdout_timestamps(pd.DatetimeIndex(np.concatenate([t.asi8 for t in part_times])).tz_localize("UTC") if False else pd.DatetimeIndex(pd.to_datetime(np.concatenate([t.asi8 for t in part_times]), unit="ns", utc=True)))
+    full_ts = validate_holdout_timestamps(pd.DatetimeIndex(pd.to_datetime(np.concatenate([t.asi8 for t in part_times]), unit="ns", utc=True)))
     if len(full_ts) != EXPECTED_HOLDOUT_TIMESTAMPS:
         raise ValueError(f"Expected {EXPECTED_HOLDOUT_TIMESTAMPS} 2025 hourly steps, got {len(full_ts)}")
     if not bool((full_ts[1:] - full_ts[:-1] == pd.Timedelta(hours=1)).all()):

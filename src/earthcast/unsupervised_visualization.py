@@ -604,7 +604,7 @@ def plot_22_regime_based_classification_errors(regime_err_df: pd.DataFrame, out_
     _save(fig, out_path)
 
 
-def generate_task06_figures(
+def generate_unsupervised_figures(
     *,
     figures_dir: Path,
     kmeans_df: pd.DataFrame,

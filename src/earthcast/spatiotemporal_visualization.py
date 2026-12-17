@@ -65,7 +65,7 @@ def _save(fig: matplotlib.figure.Figure, path: Path) -> str:
     return str(path)
 
 
-def generate_task15_figures(
+def generate_spatiotemporal_figures(
     payload: dict[str, Any],
     fig_dir: Path,
     *,
@@ -597,10 +597,10 @@ def generate_task15_figures(
     return generated
 
 
-def regenerate_task15_figures_from_reports(reports_dir: Path) -> list[str]:
+def regenerate_spatiotemporal_figures_from_reports(reports_dir: Path) -> list[str]:
     """Regenerate all 38 Task 15 figures strictly from persisted figure-payload.json without training."""
     payload_path = reports_dir / "figure-payload.json"
     if not payload_path.exists():
         raise FileNotFoundError(f"Cannot regenerate figures: missing {payload_path}")
     payload = json.loads(payload_path.read_text(encoding="utf-8"))
-    return generate_task15_figures(payload, reports_dir / "figures")
+    return generate_spatiotemporal_figures(payload, reports_dir / "figures")
