@@ -65,6 +65,7 @@ earthcast-train-transformer = "earthcast.transformer_experiments:main"
 earthcast-train-spatiotemporal = "earthcast.spatiotemporal_experiments:main"
 earthcast-final-benchmark = "earthcast.benchmark.cli:main"
 earthcast-serve = "earthcast.api.app:main"
+earthcast-preflight = "earthcast.serving.preflight:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

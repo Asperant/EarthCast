@@ -26,3 +26,13 @@ runtime/
 frontend/node_modules/
 frontend/dist/
 frontend/tsconfig.tsbuildinfo
+
+# Secrets, local env, keys, and lint caches
+.env
+.env.*
+*.pem
+*.key
+*.sqlite3
+*.sqlite3-*
+.ruff_cache/
+.pytest_cache/
