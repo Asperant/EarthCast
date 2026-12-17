@@ -114,7 +114,7 @@ def main() -> None:
         page.goto(f"{BASE_URL}/regional", wait_until="networkidle")
         with page.expect_response(lambda r: "/api/v1/regional/history" in r.url and "wind_direction_deg" in r.url and r.status == 200):
             page.select_option("select", "wind_direction_deg")
-        page.wait_for_selector("text=10m Wind Direction (Derived)", timeout=10000)
+        page.wait_for_selector("h2:has-text('10m Wind Direction (Derived)')", timeout=10000)
 
         # 4. Historical Analysis: generation
         page.goto(f"{BASE_URL}/history", wait_until="networkidle")
@@ -157,7 +157,7 @@ def main() -> None:
             page.screenshot(path=str(SCREENSHOT_DIR / f"01_overview_{label}.png"), full_page=True)
 
         page.click("button[aria-label='Open navigation']")
-        page.click("aside a:has-text('Forecast Studio')")
+        page.locator("aside a:has-text('Forecast Studio'):visible").click()
         page.wait_for_url("**/forecast", timeout=5000)
 
         # 10. API unavailable state check (isolated route mock returning 503)
