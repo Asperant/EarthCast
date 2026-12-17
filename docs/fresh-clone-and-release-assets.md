@@ -7,7 +7,8 @@ Because meteorological datasets (`data/`) and trained model weights (`artifacts/
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
-pip install -e ".[dev,serving]"
+pip install --index-url https://download.pytorch.org/whl/cpu "torch>=2.4,<3"
+pip install -e ".[dev,serving,autodiff]"
 .venv/bin/ruff check src/earthcast tests scripts
 .venv/bin/pytest -q tests/test_autodiff.py tests/test_nn.py tests/test_advanced_nn.py tests/test_optimization.py tests/test_metrics.py tests/test_classification_metrics.py tests/test_clustering.py tests/test_classifiers.py tests/test_cnn_engine.py tests/test_recurrent_engine.py tests/test_transformer_engine.py tests/test_spatiotemporal_engine.py tests/test_config.py tests/test_features.py tests/test_preprocessing.py tests/test_validation.py
 ```

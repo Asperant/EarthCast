@@ -7,7 +7,8 @@ Thank you for your interest in EarthCast.
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
-pip install -e ".[dev,serving]"
+pip install --index-url https://download.pytorch.org/whl/cpu "torch>=2.4,<3"
+pip install -e ".[dev,serving,autodiff]"
 cd frontend && npm ci
 ```
 

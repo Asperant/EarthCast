@@ -76,10 +76,11 @@ reports/           # Tracked metrics, audits, inventories & 393 PNG figures
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
-pip install -e ".[dev,serving]"
+pip install --index-url https://download.pytorch.org/whl/cpu "torch>=2.4,<3"
+pip install -e ".[dev,serving,autodiff]"
 ```
 
-For full-scale neural/ensemble experiments, also install `.[ensembles,autodiff]` (CPU PyTorch).
+For tree-ensemble experiments (XGBoost, LightGBM, CatBoost, SHAP), also install `.[ensembles]`.
 
 ---
 
