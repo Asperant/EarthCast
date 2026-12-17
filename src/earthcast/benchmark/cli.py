@@ -33,8 +33,8 @@ from earthcast.benchmark.registry import (
 )
 from earthcast.benchmark.reporting import (
     export_production_bundles,
-    generate_task16_figures,
-    regenerate_task16_figures_from_reports,
+    generate_benchmark_figures,
+    regenerate_benchmark_figures,
     write_task16_markdown_reports,
 )
 from earthcast.benchmark.selection import run_pre_holdout_reproduction_and_selection
@@ -145,7 +145,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 0
 
     if args.regenerate_figures:
-        figs = regenerate_task16_figures_from_reports(args.reports_dir)
+        figs = regenerate_benchmark_figures(args.reports_dir)
         print(f"Regenerated {len(figs)} Task 16 figures.")
         return 0
 
@@ -207,7 +207,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             require_committed_anchor=req_anchor,
         )
         payload = _build_and_save_figure_payload(args.reports_dir, TASK16_HOLDOUT_CACHE_DIR)
-        figs = generate_task16_figures(payload, args.reports_dir / "figures")
+        figs = generate_benchmark_figures(payload, args.reports_dir / "figures")
         write_task16_markdown_reports(args.reports_dir)
         print(f"Scored 2025 holdout and generated {len(figs)} figures.")
 

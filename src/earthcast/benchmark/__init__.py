@@ -12,8 +12,8 @@ from earthcast.benchmark.registry import build_and_audit_candidate_registry
 from earthcast.benchmark.reporting import (
     TASK16_FIGURE_FILES,
     export_production_bundles,
-    generate_task16_figures,
-    regenerate_task16_figures_from_reports,
+    generate_benchmark_figures,
+    regenerate_benchmark_figures,
     verify_production_bundle,
 )
 
@@ -27,8 +27,8 @@ __all__ = [
     "build_and_audit_candidate_registry",
     "export_production_bundles",
     "freeze_holdout_protocol",
-    "generate_task16_figures",
-    "regenerate_task16_figures_from_reports",
+    "generate_benchmark_figures",
+    "regenerate_benchmark_figures",
     "verify_frozen_holdout_manifest",
     "verify_production_bundle",
 ]

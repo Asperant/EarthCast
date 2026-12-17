@@ -210,7 +210,10 @@ def test_report_based_targeted_figure_regeneration(tmp_path: Path) -> None:
 
     import pandas as pd
 
-    from earthcast.advanced_neural_visualization import AUDITED_TASK10_FIGURES, regenerate_task10_figures_from_reports
+    from earthcast.advanced_neural_visualization import (
+        AUDITED_TASK10_FIGURES,
+        regenerate_advanced_neural_figures,
+    )
 
     src_reports = Path(__file__).resolve().parent.parent / "reports" / "modeling" / "task10"
     rep_copy = tmp_path / "rep"
@@ -227,7 +230,7 @@ def test_report_based_targeted_figure_regeneration(tmp_path: Path) -> None:
     for name in needed:
         shutil.copy2(src_reports / name, rep_copy / name)
 
-    manifest = regenerate_task10_figures_from_reports(
+    manifest = regenerate_advanced_neural_figures(
         reports_dir=rep_copy,
         figures=["09", "10", "13", "14", "22", "27", "28"],
         write_manifest=True,
@@ -247,13 +250,13 @@ def test_report_based_targeted_figure_regeneration(tmp_path: Path) -> None:
     # Reject missing required source file instead of using placeholders
     (rep_copy / "checkpoint-resume-verification.json").unlink()
     with pytest.raises(FileNotFoundError):
-        regenerate_task10_figures_from_reports(reports_dir=rep_copy, figures=["27"], write_manifest=False)
+        regenerate_advanced_neural_figures(reports_dir=rep_copy, figures=["27"], write_manifest=False)
 
     # Reject NaN numeric values in persisted report
     df_bad = pd.read_csv(rep_copy / "ablation-regression.csv")
     df_bad.loc[0, "dev_rmse"] = np.nan
     df_bad.to_csv(rep_copy / "ablation-regression.csv", index=False)
     with pytest.raises(ValueError, match="Non-finite"):
-        regenerate_task10_figures_from_reports(reports_dir=rep_copy, figures=["09"], write_manifest=False)
+        regenerate_advanced_neural_figures(reports_dir=rep_copy, figures=["09"], write_manifest=False)
 
 

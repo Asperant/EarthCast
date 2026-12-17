@@ -233,7 +233,7 @@ def _render_fig_28(rt: dict[str, list[dict[str, Any]]], out_path: Path) -> Path:
     return out_path
 
 
-def generate_task10_figures(payload: dict[str, Any], figures_dir: Path) -> list[str]:
+def generate_advanced_neural_figures(payload: dict[str, Any], figures_dir: Path) -> list[str]:
     """Render all Task 10 Matplotlib figures and return generated file paths."""
     figures_dir.mkdir(parents=True, exist_ok=True)
     _apply_plot_style()
@@ -781,7 +781,7 @@ def _build_runtime_split_from_reports(reports_dir: Path) -> tuple[dict[str, list
     return {"regression": reg_rows, "classification": cls_rows}, [rt_path, reg_path, cls_path]
 
 
-def regenerate_task10_figures_from_reports(
+def regenerate_advanced_neural_figures(
     reports_dir: Path,
     figures: Sequence[str] | None = None,
     figures_dir: Path | None = None,

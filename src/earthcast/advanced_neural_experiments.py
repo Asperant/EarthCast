@@ -20,8 +20,8 @@ from sklearn.metrics import roc_auc_score
 
 from earthcast.advanced_neural_visualization import (
     TASK10_FIGURE_FILES,
-    generate_task10_figures,
-    regenerate_task10_figures_from_reports,
+    generate_advanced_neural_figures,
+    regenerate_advanced_neural_figures,
 )
 from earthcast.autodiff import Tensor, autodiff_gradcheck, half_mse_loss
 from earthcast.classification_data import (
@@ -1769,7 +1769,7 @@ def run_advanced_neural_experiments(
         "seed_stability": seed_summary,
         "runtime_rows": runtime_rows,
     }
-    fig_paths = generate_task10_figures(fig_payload, figures_dir)
+    fig_paths = generate_advanced_neural_figures(fig_payload, figures_dir)
 
     # Write all CSV & JSON reports
     _write_json(
@@ -1877,7 +1877,7 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     if args.regenerate_figures:
-        manifest = regenerate_task10_figures_from_reports(
+        manifest = regenerate_advanced_neural_figures(
             reports_dir=args.reports_dir,
             figures=args.regenerate_figures,
             write_manifest=True,

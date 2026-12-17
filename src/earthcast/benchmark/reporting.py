@@ -290,7 +290,7 @@ def _save(fig: matplotlib.figure.Figure, path: Path) -> str:
     return str(path)
 
 
-def generate_task16_figures(payload: dict[str, Any], fig_dir: Path) -> list[str]:
+def generate_benchmark_figures(payload: dict[str, Any], fig_dir: Path) -> list[str]:
     """Generate all 31 Task 16 figures exclusively from persisted measured payload."""
     fig_dir.mkdir(parents=True, exist_ok=True)
     plt.rcParams.update({"axes.edgecolor": "#cbd5e1", "axes.linewidth": 0.9, "font.size": 9.5})
@@ -665,7 +665,7 @@ def generate_task16_figures(payload: dict[str, Any], fig_dir: Path) -> list[str]
 
 def regenerate_benchmark_figures(reports_dir: Path = TASK16_REPORTS_DIR) -> list[str]:
     payload = json.loads((reports_dir / "figure-payload.json").read_text(encoding="utf-8"))
-    return generate_task16_figures(payload, reports_dir / "figures")
+    return generate_benchmark_figures(payload, reports_dir / "figures")
 
 
 def write_task16_markdown_reports(reports_dir: Path = TASK16_REPORTS_DIR) -> None:
