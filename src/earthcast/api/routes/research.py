@@ -103,12 +103,19 @@ async def get_research_benchmark(
 ) -> dict[str, Any]:
     task16_dir = REPORTS_ROOT / "modeling" / "task16"
     reg_p = task16_dir / "executable-candidate-registry.json"
-    uni_csv = task16_dir / "unified-2023-2024-benchmark.csv"
+    b23_csv = task16_dir / "benchmark-2023.csv"
+    b24_csv = task16_dir / "benchmark-2024.csv"
     hold_csv = task16_dir / "holdout-2025-benchmark.csv"
     skill_csv = task16_dir / "audit" / "corrected-skill-metrics.csv"
 
     registry = json.loads(reg_p.read_text(encoding="utf-8")) if reg_p.exists() else []
-    unified = _read_csv_rows(uni_csv)
+    unified = [
+        {**r, "period": "2023_dev", "is_primary": r.get("model_id") in {"reg_t12_flat_140f_mlp", "cls_st_equal_probability_ensemble"}}
+        for r in _read_csv_rows(b23_csv)
+    ] + [
+        {**r, "period": "2024_comparison", "is_primary": r.get("model_id") in {"reg_t12_flat_140f_mlp", "cls_st_equal_probability_ensemble"}}
+        for r in _read_csv_rows(b24_csv)
+    ]
     holdout = _read_csv_rows(hold_csv)
     corrected_skill = _read_csv_rows(skill_csv)
 

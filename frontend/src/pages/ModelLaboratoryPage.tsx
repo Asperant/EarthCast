@@ -114,19 +114,19 @@ export function ModelLaboratoryPage() {
                     <td className="py-2 pr-3">{String(r.period ?? "—")}</td>
                     <td className="py-2 pr-3">
                       {r.task === "regression"
-                        ? r.rmse != null
+                        ? r.rmse != null && r.rmse !== ""
                           ? `${Number(r.rmse).toFixed(4)} °C`
                           : "—"
-                        : r.ap != null
-                          ? Number(r.ap).toFixed(4)
+                        : r.average_precision != null && r.average_precision !== ""
+                          ? Number(r.average_precision).toFixed(4)
                           : "—"}
                     </td>
                     <td className="py-2 pr-3">
                       {r.task === "regression"
-                        ? r.mae != null
+                        ? r.mae != null && r.mae !== ""
                           ? `${Number(r.mae).toFixed(4)} °C`
                           : "—"
-                        : r.roc_auc != null
+                        : r.roc_auc != null && r.roc_auc !== ""
                           ? Number(r.roc_auc).toFixed(4)
                           : "—"}
                     </td>

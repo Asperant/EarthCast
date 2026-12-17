@@ -1,8 +1,13 @@
 {
-  "report_version": "1.0.0",
+  "report_version": "2.0.0",
   "model_release": "earthcast-v1.0.0",
   "task17_review_fixes_verified": true,
-  "monitoring_baselines_id": "training_baselines_2015_2022_v1",
+  "monitoring_baselines": {
+    "baseline_id": "training_baselines_2015_2022_v2",
+    "prediction_baseline_source": "frozen_production_model_inference",
+    "prediction_sample_count": 2915,
+    "target_distributions_preserved_separately": true
+  },
   "monitoring_db_persistence_verified": true,
   "docker_compose_services": ["earthcast-api", "earthcast-web"],
   "frontend_routes_verified": [
@@ -13,10 +18,18 @@
     "console_errors": 0,
     "page_errors": 0,
     "screenshots_captured": 14,
-    "initial_page_load_ms": 884.26,
-    "replay_forecast_e2e_ms": 54.48,
-    "regional_12h_history_ms": 17.47,
-    "monitoring_summary_ms": 2.86
+    "initial_page_load_ms": 1031.74,
+    "replay_forecast_e2e_ms": 61.03,
+    "regional_12h_history_ms": 21.69,
+    "monitoring_summary_ms": 4.72,
+    "server_2025_rejection_verified": true,
+    "api_offline_ui_verified": true,
+    "mobile_navigation_verified": true,
+    "nested_route_refresh_verified": true
   },
-  "zero_2025_runtime_access": true
+  "holdout_audit_note": {
+    "initial_task18_inspection": "Opened data/prepared/test_24h.parquet once during initial Task 18 inspection to verify its date range (2025-01-01..2025-12-30, 8,736 rows); classified as post-holdout inspection.",
+    "production_containers_zero_2025_mounts": true,
+    "runtime_replay_and_monitoring_zero_2025_access": true
+  }
 }

@@ -1,24 +1,39 @@
 {
   "project": "EarthCast",
   "version": "1.0.0",
-  "location": "Antalya, Turkey (37.00 N, 30.75 E)",
-  "tasks_completed": 18,
-  "dataset": {
-    "regional_store": "data/regional/era5_9x9_2015_2024.zarr",
-    "dynamic_shape": [87672, 11, 9, 9],
-    "static_shape": [3, 9, 9],
-    "train_origins_2015_2022": 69936,
-    "dev_origins_2023": 8736,
-    "comparison_origins_2024": 8760
-  },
-  "production_models": {
-    "temperature": "reg_t12_flat_140f_mlp",
-    "precipitation": "cls_st_equal_probability_ensemble"
-  },
-  "deployment": {
-    "api_framework": "FastAPI + Uvicorn + PyTorch CPU",
-    "frontend_stack": "React 19 + TypeScript + Vite 6 + Tailwind v4 + Apache ECharts",
-    "monitoring_store": "SQLite (WAL, schema v1)",
-    "reverse_proxy": "Nginx 1.27"
-  }
+  "counting_methodology": "Measured directly from tracked/source trees excluding node_modules, dist, .venv, __pycache__, datasets, and model weights.",
+  "python_source_files": 176,
+  "python_source_loc": 76067,
+  "frontend_source_files": 16,
+  "frontend_source_loc": 2228,
+  "backend_test_files": 38,
+  "backend_test_cases": 203,
+  "frontend_test_files": 1,
+  "frontend_test_cases": 4,
+  "api_route_count": 24,
+  "frontend_route_count": 9,
+  "figure_count_png": 393,
+  "model_family_count": 26,
+  "monitoring_modules": [
+    "alerts",
+    "baselines",
+    "contracts",
+    "delayed_labels",
+    "drift",
+    "performance",
+    "recorder",
+    "replay_simulation",
+    "reporting",
+    "storage"
+  ],
+  "monitoring_methods": [
+    "PSI",
+    "KS_two_sample",
+    "Wasserstein_1D",
+    "OOR_rate",
+    "Missing_rate",
+    "Delayed_label_simulated_clock",
+    "Rolling_MAE_RMSE_MBE_R2_AP_Brier",
+    "Deduplicated_alerts"
+  ]
 }
