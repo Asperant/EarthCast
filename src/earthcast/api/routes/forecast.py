@@ -50,6 +50,7 @@ def record_forecast_output(
     out: ForecastPayloadOutput,
     legacy_rows: list[dict],
     regional_timestamps_utc: list[str] | None = None,
+    regional_tensor: object = None,
     mode: str,
     processing_ms: float,
 ) -> str:
@@ -67,6 +68,7 @@ def record_forecast_output(
             forecast_origin_utc=out.forecast_origin_utc,
             legacy_rows=legacy_rows,
             regional_timestamps_utc=regional_timestamps_utc or [],
+            regional_tensor=regional_tensor,
             channel_order=CANONICAL_REGIONAL_CHANNELS,
             preprocessing_sha256=service.temperature_bundle.checksums_sha256,
         )
@@ -197,6 +199,7 @@ async def post_forecast(
         out=outs[0],
         legacy_rows=legacy_dicts,
         regional_timestamps_utc=body.regional_timestamps_utc,
+        regional_tensor=body.regional_weather,
         mode="supplied_observations",
         processing_ms=proc_ms,
     )
@@ -260,6 +263,7 @@ async def post_forecast_batch(
             out=o,
             legacy_rows=legacy_dicts,
             regional_timestamps_utc=body.regional_timestamps_utc,
+            regional_tensor=body.regional_weather,
             mode="supplied_observations",
             processing_ms=proc_ms,
         )

@@ -44,6 +44,7 @@ def test_training_baselines_2015_2022_and_synthetic_monitoring(tmp_path: Path) -
     verify_training_baselines(baselines)
     assert baselines["training_period"] == "2015-01-01T00:00:00Z..2022-12-31T23:00:00Z"
     assert baselines["prediction_baseline_source"] == "frozen_production_model_inference"
+    assert baselines["diurnal_hours_covered"] == [0, 6, 12, 18]
     assert baselines["zero_2025_access"] is True
     for scope in ("global", "DJF", "MAM", "JJA", "SON"):
         assert scope in baselines["scopes"]
@@ -89,10 +90,14 @@ def test_input_fingerprint_insufficient_support_and_source_isolation(tmp_path: P
     baselines = load_training_baselines(Path("artifacts/monitoring/training_baselines_v1.json"))
     rows_a = [{"timestamp_utc": "2024-01-15T12:00:00+00:00", "temperature_2m": 15.0}]
     rows_b = [{"timestamp_utc": "2024-01-15T12:00:00+00:00", "temperature_2m": 16.0}]
+    tensor_a = np.zeros((12, 11, 9, 9), dtype=np.float32)
+    tensor_non_center = tensor_a.copy()
+    tensor_non_center[0, 0, 0, 0] = 3.25  # non-center grid cell modified
     fp1 = compute_causal_input_fingerprint(
         forecast_origin_utc="2024-01-15T12:00:00+00:00",
         legacy_rows=rows_a,
         regional_timestamps_utc=["2024-01-15T12:00:00+00:00"],
+        regional_tensor=tensor_a,
         channel_order=("temperature_2m",),
         preprocessing_sha256="prep1",
     )
@@ -100,6 +105,7 @@ def test_input_fingerprint_insufficient_support_and_source_isolation(tmp_path: P
         forecast_origin_utc="2024-01-15T12:00:00+00:00",
         legacy_rows=rows_a,
         regional_timestamps_utc=["2024-01-15T12:00:00+00:00"],
+        regional_tensor=tensor_a,
         channel_order=("temperature_2m",),
         preprocessing_sha256="prep1",
     )
@@ -107,12 +113,22 @@ def test_input_fingerprint_insufficient_support_and_source_isolation(tmp_path: P
         forecast_origin_utc="2024-01-15T12:00:00+00:00",
         legacy_rows=rows_b,
         regional_timestamps_utc=["2024-01-15T12:00:00+00:00"],
+        regional_tensor=tensor_a,
+        channel_order=("temperature_2m",),
+        preprocessing_sha256="prep1",
+    )
+    fp_non_center = compute_causal_input_fingerprint(
+        forecast_origin_utc="2024-01-15T12:00:00+00:00",
+        legacy_rows=rows_a,
+        regional_timestamps_utc=["2024-01-15T12:00:00+00:00"],
+        regional_tensor=tensor_non_center,
         channel_order=("temperature_2m",),
         preprocessing_sha256="prep1",
     )
     assert len(fp1) == 64
     assert fp1 == fp2
     assert fp1 != fp3
+    assert fp1 != fp_non_center
 
     db_path = tmp_path / "iso.sqlite3"
     rec = MonitoringRecorder(db_path)

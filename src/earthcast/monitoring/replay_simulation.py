@@ -185,12 +185,11 @@ def run_historical_monitoring_replay(
         )
         out = outs[0]
         assert service.temperature_bundle is not None and service.precipitation_bundle is not None
-        reg_center = [float(v) for v in np.asarray(inp["regional_tensor"])[-1, :, 4, 4]]
         fp = compute_causal_input_fingerprint(
             forecast_origin_utc=org_iso,
             legacy_rows=inp["legacy_rows"],
             regional_timestamps_utc=inp["regional_timestamps_utc"],
-            regional_center_summary=reg_center,
+            regional_tensor=inp["regional_tensor"],
             channel_order=CANONICAL_REGIONAL_CHANNELS,
             preprocessing_sha256=service.temperature_bundle.checksums_sha256,
         )

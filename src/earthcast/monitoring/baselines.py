@@ -25,8 +25,8 @@ TRAIN_YEARS = tuple(range(2015, 2023))
 RAW_LEGACY_DIR = Path("data/raw/antalya_era5_2015-01-01_2025-12-31")
 REGIONAL_ZARR_PATH = Path("data/regional/era5_9x9_2015_2024.zarr")
 DEFAULT_BASELINES_PATH = Path("artifacts/monitoring/training_baselines_v1.json")
-BASELINE_SCHEMA_VERSION = "2.0.0"
-BASELINE_ID = "training_baselines_2015_2022_v2"
+BASELINE_SCHEMA_VERSION = "2.1.0"
+BASELINE_ID = "training_baselines_2015_2022_v2_diurnal"
 
 
 def _feature_stats_and_bins(values: np.ndarray, *, max_reservoir: int = 1500, n_bins: int = 10) -> dict[str, Any]:
@@ -170,7 +170,7 @@ def build_training_baselines(
     raw_dir: Path = RAW_LEGACY_DIR,
     regional_zarr_path: Path = REGIONAL_ZARR_PATH,
     output_path: Path = DEFAULT_BASELINES_PATH,
-    step_hours: int = 24,
+    step_hours: int = 18,
     serving_config: ServingConfig | None = None,
 ) -> dict[str, Any]:
     """Compute and persist fixed 2015-2022 global and seasonal baselines from actual model predictions."""
@@ -221,6 +221,7 @@ def build_training_baselines(
         "prediction_baseline_source": "frozen_production_model_inference",
         "prediction_sample_step_hours": int(step_hours),
         "prediction_sample_count": int(len(pred_df)),
+        "diurnal_hours_covered": sorted({int(t.hour) for t in pred_df["timestamp"]}),
         "training_period": "2015-01-01T00:00:00Z..2022-12-31T23:00:00Z",
         "zero_2025_access": True,
         "generated_at_utc": datetime.now(timezone.utc).isoformat(),

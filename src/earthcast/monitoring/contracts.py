@@ -65,14 +65,25 @@ def compute_causal_input_fingerprint(
     forecast_origin_utc: str,
     legacy_rows: list[dict[str, Any]],
     regional_timestamps_utc: list[str],
-    regional_center_summary: list[float] | None = None,
+    regional_tensor: Any = None,
     channel_order: tuple[str, ...] | list[str] = (),
     preprocessing_sha256: str = "",
 ) -> str:
     """
     Compute full 64-char SHA-256 over canonical causal meteorological inputs,
-    timestamps, channel ordering, and preprocessing identity (never model predictions).
+    full regional tensor, timestamps, channel ordering, and preprocessing identity
+    (never model predictions).
     """
+    import numpy as np
+
+    if regional_tensor is not None:
+        arr = np.ascontiguousarray(np.asarray(regional_tensor, dtype=np.float32))
+        regional_tensor_sha256 = hashlib.sha256(arr.tobytes()).hexdigest()
+        regional_shape = list(arr.shape)
+    else:
+        regional_tensor_sha256 = ""
+        regional_shape = []
+
     canonical = {
         "forecast_origin_utc": forecast_origin_utc,
         "legacy_rows": [
@@ -83,7 +94,8 @@ def compute_causal_input_fingerprint(
             for r in legacy_rows
         ],
         "regional_timestamps_utc": [str(t) for t in regional_timestamps_utc],
-        "regional_center_summary": [round(float(v), 6) for v in (regional_center_summary or [])],
+        "regional_tensor_shape": regional_shape,
+        "regional_tensor_sha256": regional_tensor_sha256,
         "channel_order": list(channel_order),
         "preprocessing_sha256": str(preprocessing_sha256),
     }

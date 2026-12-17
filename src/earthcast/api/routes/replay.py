@@ -64,6 +64,7 @@ async def post_replay_forecast(
         out=outs[0],
         legacy_rows=inp["legacy_rows"],
         regional_timestamps_utc=inp["regional_timestamps_utc"],
+        regional_tensor=inp["regional_tensor"],
         mode="historical_replay",
         processing_ms=proc_ms,
     )
