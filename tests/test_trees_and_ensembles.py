@@ -5,10 +5,10 @@ from pathlib import Path
 import numpy as np
 import pytest
 from sklearn.datasets import make_classification, make_regression
-from sklearn.tree import DecisionTreeClassifier as SklearnDTC, DecisionTreeRegressor as SklearnDTR
+from sklearn.tree import DecisionTreeClassifier as SklearnDTC
+from sklearn.tree import DecisionTreeRegressor as SklearnDTR
 
 from earthcast.models import (
-    BaggingClassifier,
     BaggingRegressor,
     BinaryAdaBoostClassifier,
     DecisionTreeClassifier,

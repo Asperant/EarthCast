@@ -10,10 +10,10 @@ import numpy as np
 import pandas as pd
 
 from earthcast.benchmark.contracts import (
-    HoldoutLedgerState,
     TASK16_ARTIFACTS_DIR,
     TASK16_HOLDOUT_CACHE_DIR,
     TASK16_REPORTS_DIR,
+    HoldoutLedgerState,
 )
 from earthcast.benchmark.freeze import verify_frozen_holdout_manifest
 from earthcast.benchmark.holdout import _update_ledger
@@ -58,7 +58,7 @@ def score_holdout_2025(
     targets_z = np.load(cache_dir / "targets_2025.npz", allow_pickle=False)
     y_reg_25 = targets_z["y_reg"].astype(np.float64)
     y_cls_25 = targets_z["y_cls"].astype(np.int64)
-    rain_sums_25 = targets_z["rain_sums"].astype(np.float64)
+    targets_z["rain_sums"].astype(np.float64)
     legacy_temp_now_25 = targets_z["legacy_temp_now"].astype(np.float64)
     origins_25 = pd.DatetimeIndex(pd.to_datetime(targets_z["origins_ns"], unit="ns", utc=True))
 

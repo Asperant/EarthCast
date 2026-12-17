@@ -3,8 +3,6 @@
 from __future__ import annotations
 
 import json
-import sqlite3
-from pathlib import Path
 from typing import Any, Literal
 
 import anyio
@@ -12,7 +10,6 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 
 from earthcast.api.dependencies import get_config, get_replay_provider, get_service
-from earthcast.monitoring.delayed_labels import resolve_delayed_labels
 from earthcast.monitoring.recorder import MonitoringRecorder
 from earthcast.monitoring.replay_simulation import run_historical_monitoring_replay
 from earthcast.monitoring.reporting import (

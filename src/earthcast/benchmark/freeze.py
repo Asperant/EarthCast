@@ -10,10 +10,10 @@ from typing import Any
 from earthcast.benchmark.contracts import (
     EXPECTED_HOLDOUT_ORIGINS,
     EXPECTED_HOLDOUT_TIMESTAMPS,
-    HoldoutAuthorizationError,
-    HoldoutLedgerState,
     PROTOCOL_VERSION,
     TASK16_REPORTS_DIR,
+    HoldoutAuthorizationError,
+    HoldoutLedgerState,
 )
 from earthcast.benchmark_registry import _sha256_file, _write_json, compute_source_provenance
 

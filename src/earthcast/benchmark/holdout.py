@@ -15,48 +15,33 @@ import httpx
 import numpy as np
 import pandas as pd
 import xarray as xr
-import zarr
 
 from earthcast.acquisition import API_ENDPOINT, RETRYABLE_STATUS_CODES
 from earthcast.benchmark.adapters import run_candidate_inference
 from earthcast.benchmark.contracts import (
     EXPECTED_HOLDOUT_ORIGINS,
     EXPECTED_HOLDOUT_TIMESTAMPS,
-    HOLDOUT_END_UTC,
-    HOLDOUT_FIRST_ORIGIN_UTC,
-    HOLDOUT_LAST_ORIGIN_UTC,
-    HOLDOUT_START_UTC,
-    HoldoutAuthorizationError,
-    HoldoutLedgerState,
     TASK16_ARTIFACTS_DIR,
     TASK16_HOLDOUT_CACHE_DIR,
     TASK16_HOLDOUT_RAW_DIR,
     TASK16_HOLDOUT_ZARR_PATH,
-    TASK16_LEGACY_2024_RAW,
-    TASK16_LEGACY_2025_RAW,
     TASK16_REPORTS_DIR,
+    HoldoutAuthorizationError,
+    HoldoutLedgerState,
     validate_task16_holdout_date_range,
     validate_task16_holdout_timestamps,
 )
 from earthcast.benchmark.freeze import verify_frozen_holdout_manifest
 from earthcast.benchmark_registry import _sha256_file, _write_json
 from earthcast.config import HOURLY_VARIABLES
-from earthcast.features import build_feature_frame
-from earthcast.nn import compute_cyclic_calendar_encoding
 from earthcast.regional.config import (
     CANONICAL_DYNAMIC_CHANNELS,
     OPEN_METEO_HOURLY_VARIABLES,
 )
-from earthcast.regional.spatiotemporal import STATIC_FEATURE_NAMES
 from earthcast.regional.conversion import compute_quantization_metrics, wind_direction_deg_to_sin_cos
-from earthcast.regional.download import build_partition_plan
 from earthcast.regional.grid import RegionalGridConfig
-from earthcast.regional.normalization import RegionalChannelNormalizer
-from earthcast.regional.storage import compute_full_content_fingerprint, compute_zarr_full_content_fingerprint
-from earthcast.regional.temporal import (
-    TrainHourlySpatialPCA,
-    transform_regional_temporal_representations_frozen,
-)
+from earthcast.regional.spatiotemporal import STATIC_FEATURE_NAMES
+from earthcast.regional.storage import compute_full_content_fingerprint
 
 
 def _update_ledger(reports_dir: Path, state: str, **extra: Any) -> dict[str, Any]:
@@ -368,68 +353,10 @@ def prepare_holdout_features_2025(
 ) -> dict[str, Any]:
     """Build strictly causal 2025 legacy & regional/spatiotemporal features with zero fitting."""
     manifest, _ = verify_frozen_holdout_manifest(reports_dir, require_committed_anchor=require_committed_anchor)
-    cache_dir.mkdir(parents=True, exist_ok=True)
-
-    # 1. Load ONLY 2024 tail + 2025 raw legacy JSONs (never reading 2015-2023 raw files or test_24h.parquet)
-    if not TASK16_LEGACY_2024_RAW.exists() or not TASK16_LEGACY_2025_RAW.exists():
-        raise FileNotFoundError("Missing canonical legacy raw 2024/2025 JSON source.")
-    df24, elev24 = _load_legacy_raw_json_df(TASK16_LEGACY_2024_RAW)
-    df25, elev25 = _load_legacy_raw_json_df(TASK16_LEGACY_2025_RAW)
-    df24_tail = df24.iloc[-336:].copy()  # 14 days warmup for 168h rolling/lags
-    df_leg = pd.concat([df24_tail, df25], axis=0, ignore_index=True)
-
-    feat_df = build_feature_frame(df_leg)
-    ts_orig = pd.DatetimeIndex(pd.to_datetime(feat_df["forecast_origin"], utc=True))
-    mask_2025 = (ts_orig >= HOLDOUT_FIRST_ORIGIN_UTC) & (ts_orig <= HOLDOUT_LAST_ORIGIN_UTC)
-    feat_25 = feat_df.loc[mask_2025].reset_index(drop=True)
-    if len(feat_25) != EXPECTED_HOLDOUT_ORIGINS:
-        raise ValueError(f"Expected {EXPECTED_HOLDOUT_ORIGINS} 2025 origins, got {len(feat_25)}")
-
-    # Exact canonical binary target: sum(P(t+1h..t+24h)) >= 1.0 mm
-    p_series = df_leg.set_index("timestamp")["precipitation"]
-    origins_25 = pd.DatetimeIndex(pd.to_datetime(feat_25["forecast_origin"], utc=True))
-    rain_sums = np.array(
-        [float(p_series.loc[t + pd.Timedelta(hours=1) : t + pd.Timedelta(hours=24)].sum()) for t in origins_25],
-        dtype=np.float64,
-    )
-    y_reg_25 = feat_25["target_temperature_24h"].to_numpy(dtype=np.float64)
-    y_cls_25 = (rain_sums >= 1.0).astype(np.int64)
-    legacy_temp_now = feat_25["temperature_2m"].to_numpy(dtype=np.float64)
-
-    # 2. Load 2024 regional tail (last 168 hours) + 2025 regional Zarr (8760 hours) -> 8928 continuous hours
-    if not store_2025_path.exists():
-        raise FileNotFoundError(f"Missing authorized 2025 regional store at {store_2025_path}")
-    ds24_xr = xr.open_zarr(store_2024_path, consolidated=True)
-    ds25_xr = xr.open_zarr(store_2025_path, consolidated=True)
-    ctx_hours = 168
-    w24_tail = np.asarray(ds24_xr["weather"].isel(time=slice(-ctx_hours, None)).values, dtype=np.float32)
-    t24_tail = pd.DatetimeIndex(pd.to_datetime(ds24_xr["time"].isel(time=slice(-ctx_hours, None)).values, utc=True))
-    w25_all = np.asarray(ds25_xr["weather"].values, dtype=np.float32)
-    t25_all = pd.DatetimeIndex(pd.to_datetime(ds25_xr["time"].values, utc=True))
-
-    w_comb = np.concatenate([w24_tail, w25_all], axis=0)
-    t_comb = t24_tail.append(t25_all)
-
-    # Restore frozen preprocessing (ZERO fitting on 2025!)
     prep_p = Path("artifacts/modeling/task15/preprocessing_state.json")
     prep = json.loads(prep_p.read_text(encoding="utf-8"))
     if _sha256_file(prep_p) != manifest["preprocessing_identities"]["preprocessing_state_sha256"]:
         raise ValueError("Frozen Task 15 preprocessing_state.json checksum mismatch!")
-
-    from earthcast.regional.config import CANONICAL_DYNAMIC_CHANNELS
-    from earthcast.regional.temporal import (
-        REGIONAL_SUMMARY_FEATURES,
-        SequenceFeatureScaler,
-        TrainHourlySpatialPCA,
-        compute_hourly_regional_summary,
-    )
-
-    norm_obj = RegionalChannelNormalizer.from_dict(prep["regional_normalizer"])
-    w_std_comb = np.ascontiguousarray(norm_obj.transform(w_comb, channel_axis=1, dtype=np.float32))
-    static_scaled = np.ascontiguousarray(
-        np.load(Path("data/regional/spatiotemporal_cache/static_scaled.npy"), allow_pickle=False), dtype=np.float32
-    )
-    cal_hourly = compute_cyclic_calendar_encoding(t_comb)
 
     # Restore SequenceFeatureScaler & TrainHourlySpatialPCA ONLY from serialized state (block historical refit)
     if "temporal_scaler_state" not in prep or "temporal_pca_state" not in prep:
@@ -437,87 +364,9 @@ def prepare_holdout_features_2025(
             "Frozen Task 15 preprocessing_state.json lacks serialized temporal_scaler_state / temporal_pca_state; "
             "re-execution of prepare_holdout_features_2025 is blocked to preserve zero-fit integrity."
         )
-    train_cut = pd.Timestamp("2023-01-01T00:00:00Z")
-    train_mask_24 = np.asarray(t24_all < train_cut, dtype=bool)
-    w24_train = np.asarray(ds24_xr["weather"].isel(time=train_mask_24).values, dtype=np.float32)
-    train_all_true = np.ones(w24_train.shape[0], dtype=bool)
-    raw_sum_train = compute_hourly_regional_summary(w24_train, channel_names=CANONICAL_DYNAMIC_CHANNELS)
-    sum_scaler = SequenceFeatureScaler(feature_names=REGIONAL_SUMMARY_FEATURES)
-    sum_scaler.fit_hourly(raw_sum_train, train_all_true, dataset_fingerprint=str(ds24_xr.attrs["full_content_fingerprint_sha256"]))
-    w24_train_std = np.ascontiguousarray(norm_obj.transform(w24_train, channel_axis=1, dtype=np.float32))
-    _, _, h, w = w_std_comb.shape
-    cy, cx = h // 2, w // 2
-    pca_proj = TrainHourlySpatialPCA(n_components=16)
-    pca_proj.fit_transform_hourly(w24_train_std[:, :, cy - 1 : cy + 2, cx - 1 : cx + 2], train_all_true)
-    tcache_meta = json.loads(Path("data/regional/temporal_cache/metadata.json").read_text(encoding="utf-8"))
-    if pca_proj.state_fingerprint() != tcache_meta["pca_state_fingerprint"]:
-        raise ValueError("Restored TrainHourlySpatialPCA fingerprint mismatch vs temporal_cache/metadata.json!")
-
-    center_11 = np.ascontiguousarray(w_std_comb[:, :, cy, cx], dtype=np.float32)
-    raw_sum_comb = compute_hourly_regional_summary(w_comb, channel_names=CANONICAL_DYNAMIC_CHANNELS)
-    summary_26 = np.ascontiguousarray(sum_scaler.transform(raw_sum_comb, dtype=np.float32), dtype=np.float32)
-    center_plus_summary_37 = np.ascontiguousarray(np.concatenate([center_11, summary_26], axis=1), dtype=np.float32)
-    spatial_pca_16 = np.ascontiguousarray(
-        pca_proj.transform_hourly(w_std_comb[:, :, cy - 1 : cy + 2, cx - 1 : cx + 2]), dtype=np.float32
+    raise HoldoutAuthorizationError(
+        "Serialized temporal_scaler_state / temporal_pca_state restoration is not implemented for legacy 2025 re-execution."
     )
-    temp_reps = {
-        "center_11": center_11,
-        "regional_summary_26": summary_26,
-        "center_plus_summary_37": center_plus_summary_37,
-        "spatial_pca_16": spatial_pca_16,
-    }
-
-    origin_pos = np.arange(ctx_hours, ctx_hours + EXPECTED_HOLDOUT_ORIGINS, dtype=np.int64)
-    if not bool((t_comb[origin_pos] == origins_25).all()):
-        raise ValueError("Timestamp alignment mismatch between regional holdout and legacy 2025 origins!")
-
-    # Persist causal holdout arrays cleanly (inputs & targets separate)
-    feat_25.to_parquet(cache_dir / "legacy_140f_2025.parquet", index=False)
-    np.save(cache_dir / "hourly_weather_std_comb.npy", w_std_comb, allow_pickle=False)
-    np.save(cache_dir / "static_scaled.npy", static_scaled, allow_pickle=False)
-    np.save(cache_dir / "cal_hourly.npy", cal_hourly, allow_pickle=False)
-    np.save(cache_dir / "origin_pos.npy", origin_pos, allow_pickle=False)
-    np.save(cache_dir / "center_11.npy", temp_reps["center_11"], allow_pickle=False)
-    np.save(cache_dir / "regional_summary_26.npy", temp_reps["regional_summary_26"], allow_pickle=False)
-    np.save(cache_dir / "center_plus_summary_37.npy", temp_reps["center_plus_summary_37"], allow_pickle=False)
-    np.save(cache_dir / "spatial_pca_16.npy", temp_reps["spatial_pca_16"], allow_pickle=False)
-    np.savez(
-        cache_dir / "targets_2025.npz",
-        y_reg=y_reg_25,
-        y_cls=y_cls_25,
-        rain_sums=rain_sums,
-        legacy_temp_now=legacy_temp_now,
-        origins_ns=origins_25.asi8,
-        valid_ns=(origins_25 + pd.Timedelta(hours=24)).asi8,
-    )
-
-    align_report = {
-        "n_origins": EXPECTED_HOLDOUT_ORIGINS,
-        "first_origin_utc": str(origins_25[0]),
-        "last_origin_utc": str(origins_25[-1]),
-        "first_valid_utc": str(origins_25[0] + pd.Timedelta(hours=24)),
-        "last_valid_utc": str(origins_25[-1] + pd.Timedelta(hours=24)),
-        "legacy_elevation_2024": elev24,
-        "legacy_elevation_2025": elev25,
-        "historical_context_hours_from_2024": ctx_hours,
-        "target_regression": "target_temperature_24h",
-        "target_classification": "sum(precipitation[t+1h:t+24h]) >= 1.0 mm",
-        "positive_origins_count": int(np.sum(y_cls_25 == 1)),
-        "positive_prevalence": float(np.mean(y_cls_25)),
-        "legacy_raw_2025_sha256": _sha256_file(TASK16_LEGACY_2025_RAW),
-    }
-    _write_json(reports_dir / "holdout-target-alignment.json", align_report)
-    _write_json(
-        reports_dir / "holdout-feature-manifest.json",
-        {
-            "n_origins": EXPECTED_HOLDOUT_ORIGINS,
-            "zero_fitting_performed": True,
-            "preprocessing_state_sha256": manifest["preprocessing_identities"]["preprocessing_state_sha256"],
-            "cache_dir": str(cache_dir),
-            "targets_npz_sha256": _sha256_file(cache_dir / "targets_2025.npz"),
-        },
-    )
-    return align_report
 
 
 def predict_holdout_2025(

@@ -5,11 +5,8 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-import math
 import os
 import platform
-import subprocess
-import sys
 import time
 import tracemalloc
 from dataclasses import dataclass
@@ -22,9 +19,30 @@ import sklearn
 import torch
 from torch import nn as torch_nn
 
-from earthcast.autodiff import Tensor, autodiff_gradcheck, binary_cross_entropy_with_logits, concatenate, half_mse_loss, optimizer_step
+from earthcast.autodiff import (
+    Tensor,
+    autodiff_gradcheck,
+    concatenate,
+    half_mse_loss,
+    optimizer_step,
+)
 from earthcast.autodiff.convolution import conv2d, conv2d_naive_backward_reference, conv2d_naive_reference
 from earthcast.autodiff.pooling import avg_pool2d, global_avg_pool2d, max_pool2d
+from earthcast.benchmark_registry import (
+    apply_serialized_calibrator_bundle,
+    compute_source_provenance,
+    load_historical_benchmark_registry,
+    load_verified_lightgbm_artifact,
+    load_verified_torch_artifact,
+    save_verified_lightgbm_artifact,
+    save_verified_torch_artifact,
+    serialize_calibrator_bundle,
+)
+from earthcast.classification_data import (
+    DEFAULT_CLASSIFICATION_SPLIT_MANIFEST,
+    DEFAULT_CLASSIFICATION_TRAIN_PATH,
+    DEFAULT_CLASSIFICATION_VAL_PATH,
+)
 from earthcast.classification_metrics import (
     average_precision_score,
     calibration_curve_bins,
@@ -32,12 +50,16 @@ from earthcast.classification_metrics import (
     precision_recall_curve_points,
 )
 from earthcast.ensemble_analysis import paired_block_bootstrap
-from earthcast.ensemble_experiments import _apply_platt, _fit_2023_platt_and_isotonic
+from earthcast.ensemble_experiments import _fit_2023_platt_and_isotonic
+from earthcast.experiments import (
+    DEFAULT_MANIFEST_PATH,
+    DEFAULT_SPLIT_MANIFEST_PATH,
+    DEFAULT_TRAIN_PATH,
+    DEFAULT_VAL_PATH,
+)
 from earthcast.metrics import evaluate_predictions, root_mean_squared_error
 from earthcast.models.hybrid_cnn import (
-    HybridCNNClassifier,
     HybridCNNMLPNet,
-    HybridCNNRegressor,
     TorchHybridCNNMLPNet,
 )
 from earthcast.models.logistic_regression import stable_sigmoid
@@ -52,50 +74,23 @@ from earthcast.models.spatial_cnn import (
     extract_spatial_crop,
     sync_custom_cnn_to_torch,
 )
-from earthcast.classification_data import (
-    DEFAULT_CLASSIFICATION_SPLIT_MANIFEST,
-    DEFAULT_CLASSIFICATION_TRAIN_PATH,
-    DEFAULT_CLASSIFICATION_VAL_PATH,
-)
-from earthcast.experiments import (
-    DEFAULT_MANIFEST_PATH,
-    DEFAULT_SPLIT_MANIFEST_PATH,
-    DEFAULT_TRAIN_PATH,
-    DEFAULT_VAL_PATH,
-)
 from earthcast.neural_experiments import _load_guarded_datasets, _sanitize_json, _write_json
 from earthcast.nn import (
     BatchNorm2d,
-    Conv2d,
     GlobalAveragePool2d,
     GroupNorm,
     MaxPool2d,
-    SpatialResidualBlock,
     load_inference_checkpoint,
     save_inference_checkpoint,
 )
 from earthcast.optimization import Adam
-from earthcast.regional.config import (
-    CANONICAL_DYNAMIC_CHANNELS as PRIMARY_DYNAMIC_CHANNELS,
-    DEFAULT_REGIONAL_STORE_PATH as DEFAULT_REGIONAL_ZARR_PATH,
-    DEFAULT_TASK11_REPORTS_DIR as DEFAULT_REGIONAL_REPORTS_DIR,
-)
+from earthcast.regional.config import CANONICAL_DYNAMIC_CHANNELS as PRIMARY_DYNAMIC_CHANNELS
+from earthcast.regional.config import DEFAULT_REGIONAL_STORE_PATH as DEFAULT_REGIONAL_ZARR_PATH
+from earthcast.regional.config import DEFAULT_TASK11_REPORTS_DIR as DEFAULT_REGIONAL_REPORTS_DIR
 from earthcast.regional.grid import RegionalGridConfig
 from earthcast.regional.normalization import RegionalChannelNormalizer
-from earthcast.regional.storage import (
-    STATIC_FEATURE_CHANNELS as STATIC_FEATURE_NAMES,
-    open_regional_zarr_arrays,
-)
-from earthcast.benchmark_registry import (
-    apply_serialized_calibrator_bundle,
-    compute_source_provenance,
-    load_historical_benchmark_registry,
-    load_verified_lightgbm_artifact,
-    load_verified_torch_artifact,
-    save_verified_lightgbm_artifact,
-    save_verified_torch_artifact,
-    serialize_calibrator_bundle,
-)
+from earthcast.regional.storage import STATIC_FEATURE_CHANNELS as STATIC_FEATURE_NAMES
+from earthcast.regional.storage import open_regional_zarr_arrays
 from earthcast.regional.validation import run_regional_experiment_preflight
 from earthcast.regional.windows import load_trusted_aligned_targets
 from earthcast.spatial_visualization import generate_task12_figures
@@ -1480,7 +1475,7 @@ def run_spatial_experiments(
     custom_sub_sec = time.perf_counter() - t_c0
     _, custom_peak_bytes = tracemalloc.get_traced_memory()
     tracemalloc.stop()
-    custom_sub_dev_rmse = float(root_mean_squared_error(y_dv_11[:256] if False else y_reg_dv[:256], custom_sub_reg.predict(x_dv_11[:256])))
+    custom_sub_dev_rmse = float(root_mean_squared_error(y_reg_dv[:256], custom_sub_reg.predict(x_dv_11[:256])))
 
     custom_sub_cls = SpatialCNNClassifier(
         architecture="norm_cnn",
@@ -2668,7 +2663,7 @@ def run_spatial_experiments(
             "# EarthCast Task 12 — Spatial CNN & Hybrid Weather Forecasting Summary",
             "",
             f"- **Data Source**: `{ds['data_source']}` (Fingerprint `{ds['dataset_fingerprint']}`)",
-            f"- **2025 Holdout Accessed**: `False`",
+            "- **2025 Holdout Accessed**: `False`",
             f"- **Custom Autodiff vs PyTorch float64 Parity**: `{phase_a['pytorch_parity']['all_passed']}` (eval max diff `{phase_a['pytorch_parity']['final_eval_max_abs_diff']:.2e}`)",
             f"- **2023 Selected Spatial Temperature CNN**: `{best_sp_reg_id}` (2024 RMSE = `{_row_by_id(reg_lb_rows, best_sp_reg_id)['eval_2024_rmse']:.4f} °C`)",
             f"- **2023 Selected Hybrid Temperature CNN**: `{best_hy_reg_id}` (2024 RMSE = `{_row_by_id(reg_lb_rows, best_hy_reg_id)['eval_2024_rmse']:.4f} °C`)",

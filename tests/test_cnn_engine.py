@@ -18,12 +18,11 @@ from earthcast.autodiff import (
     conv2d,
     conv2d_naive_backward_reference,
     conv2d_naive_reference,
-    global_avg_pool2d,
     half_mse_loss,
     max_pool2d,
     optimizer_step,
 )
-from earthcast.models.hybrid_cnn import HybridCNNClassifier, HybridCNNRegressor
+from earthcast.models.hybrid_cnn import HybridCNNRegressor
 from earthcast.models.spatial_cnn import (
     SpatialCNNClassifier,
     SpatialCNNNet,
@@ -35,21 +34,14 @@ from earthcast.models.spatial_cnn import (
     sync_custom_cnn_to_torch,
 )
 from earthcast.nn import (
-    AvgPool2d,
     BatchNorm2d,
-    Conv2d,
-    Flatten,
     GlobalAveragePool2d,
-    MaxPool2d,
-    SpatialAggregator,
-    SpatialResidualBlock,
-    Trainer,
     build_adamw_weight_decays,
     compute_fans,
     load_inference_checkpoint,
     save_inference_checkpoint,
 )
-from earthcast.optimization import Adam, AdamW
+from earthcast.optimization import Adam
 from earthcast.regional.grid import RegionalGridConfig
 
 

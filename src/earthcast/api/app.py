@@ -26,7 +26,7 @@ from earthcast.monitoring.recorder import MonitoringRecorder
 from earthcast.serving.config import ServingConfig
 from earthcast.serving.contracts import TRUSTED_RELEASE_SPEC
 from earthcast.serving.logging import get_serving_logger
-from earthcast.serving.metrics import REQUESTS_TOTAL, REQUEST_DURATION_SECONDS
+from earthcast.serving.metrics import REQUEST_DURATION_SECONDS, REQUESTS_TOTAL
 from earthcast.serving.predictor import ForecastService
 from earthcast.serving.replay import HistoricalReplayProvider
 

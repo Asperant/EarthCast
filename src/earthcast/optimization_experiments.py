@@ -125,8 +125,8 @@ def _run_gradient_checks() -> dict[str, Any]:
 
         _, grad_w, grad_b = compute_linear_objective_and_grads(X, y, w, b, l2_lambda=l2_lambda)
         result = finite_difference_gradient_check(
-            lambda p: compute_linear_objective_and_grads(
-                X, y, p[0], float(p[1][0]), l2_lambda=l2_lambda
+            lambda p, _X=X, _y=y, _l2=l2_lambda: compute_linear_objective_and_grads(
+                _X, _y, p[0], float(p[1][0]), l2_lambda=_l2
             )[0],
             [w, np.array([b], dtype=np.float64)],
             [grad_w, np.array([grad_b], dtype=np.float64)],

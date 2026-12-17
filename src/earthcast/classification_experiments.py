@@ -17,16 +17,15 @@ import pandas as pd
 import sklearn
 from sklearn.isotonic import IsotonicRegression
 from sklearn.linear_model import LogisticRegression as SklearnLogisticRegression
-from sklearn.metrics import (
-    average_precision_score as sk_ap,
-    brier_score_loss as sk_brier,
-    f1_score as sk_f1,
-    log_loss as sk_log_loss,
-    roc_auc_score as sk_roc_auc,
-)
+from sklearn.metrics import average_precision_score as sk_ap
+from sklearn.metrics import brier_score_loss as sk_brier
+from sklearn.metrics import f1_score as sk_f1
+from sklearn.metrics import log_loss as sk_log_loss
+from sklearn.metrics import roc_auc_score as sk_roc_auc
 from sklearn.naive_bayes import GaussianNB as SklearnGaussianNB
 from sklearn.neighbors import KNeighborsClassifier as SklearnKNN
-from sklearn.svm import LinearSVC as SklearnLinearSVC, SVC as SklearnSVC
+from sklearn.svm import SVC as SklearnSVC
+from sklearn.svm import LinearSVC as SklearnLinearSVC
 
 from earthcast.classification_data import (
     DEFAULT_CLASSIFICATION_SPLIT_MANIFEST,
@@ -41,12 +40,12 @@ from earthcast.classification_metrics import (
     roc_curve_points,
     trapezoidal_pr_auc,
 )
-from earthcast.classification_visualization import TASK05_FIGURE_FILES, generate_task05_figures
+from earthcast.classification_visualization import generate_task05_figures
 from earthcast.experiments import (
     CURRENT_CONDITION_FEATURES,
     CYCLICAL_CALENDAR_FEATURES,
-    FeatureGroupSpec,
     TEMPERATURE_LAG_FEATURES,
+    FeatureGroupSpec,
     load_feature_manifest,
 )
 from earthcast.models.classification_baselines import (
@@ -60,7 +59,6 @@ from earthcast.models.logistic_regression import (
     LogisticRegression,
     compute_logistic_objective_and_grads,
     compute_sample_weights,
-    stable_sigmoid,
 )
 from earthcast.models.naive_bayes import GaussianNaiveBayes
 from earthcast.models.svm import LinearSVM, compute_hinge_objective_and_subgrads
@@ -1209,7 +1207,7 @@ def run_classification_experiments(
     X_tr_c = sc_c.transform(train_df[cols_c].to_numpy(dtype=np.float64))
     X_dev_c = sc_c.transform(dev_2023[cols_c].to_numpy(dtype=np.float64))
     X_eval_c = sc_c.transform(eval_2024[cols_c].to_numpy(dtype=np.float64))
-    X_comb_c = sc_c.transform(val_comb[cols_c].to_numpy(dtype=np.float64))
+    sc_c.transform(val_comb[cols_c].to_numpy(dtype=np.float64))
 
     subset_size = 800 if quick else 12000
     sub_idx = _stratified_subsample_indices(y_tr, max_samples=subset_size, seed=seed)

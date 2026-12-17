@@ -1078,14 +1078,23 @@ def _measure_runtime_and_memory(
         w_np = rng.normal(size=(n_features,)).astype(np.float64)
         b_np = np.array([0.1], dtype=np.float64)
 
-        def _summary_row(impl: str, totals: list[float], fwds: list[float], bwds: list[float]) -> dict[str, Any]:
+        def _summary_row(
+            impl: str,
+            totals: list[float],
+            fwds: list[float],
+            bwds: list[float],
+            *,
+            _label: str = label,
+            _n_samples: int = n_samples,
+            _n_features: int = n_features,
+        ) -> dict[str, Any]:
             t_arr = np.asarray(totals, dtype=np.float64) * 1000.0
             f_arr = np.asarray(fwds, dtype=np.float64) * 1000.0
             b_arr = np.asarray(bwds, dtype=np.float64) * 1000.0
             return {
-                "shape_label": label,
-                "n_samples": n_samples,
-                "n_features": n_features,
+                "shape_label": _label,
+                "n_samples": _n_samples,
+                "n_features": _n_features,
                 "implementation": impl,
                 "warmup_runs": warmup,
                 "repeats": repeats,

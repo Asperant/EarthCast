@@ -10,9 +10,9 @@ import numpy as np
 from scipy.stats import ks_2samp, wasserstein_distance
 
 from earthcast.monitoring.contracts import (
-    DriftThresholds,
     MONITORED_INPUT_FEATURES,
     MONITORED_OUTPUT_FEATURES,
+    DriftThresholds,
 )
 
 

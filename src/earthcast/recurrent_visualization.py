@@ -483,7 +483,7 @@ def _plot_fig_24_25_26(payload: dict[str, Any], fig_dir: Path) -> list[str]:
     # 25: Window occlusion by lag band
     bands = exp["occlusion_bands"]
     labels = [b["band"] for b in bands]
-    x = np.arange(len(labels))
+    np.arange(len(labels))
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10.5, 4.0))
     ax1.bar(labels, [b["delta_rmse"] for b in bands], color="#dd6b20")
     ax1.set_ylabel("RMSE Increase (+°C)")

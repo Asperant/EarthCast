@@ -12,7 +12,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from earthcast.api.app import create_app
-from earthcast.benchmark.contracts import HoldoutAuthorizationError, HoldoutLedgerState, TASK16_REPORTS_DIR
+from earthcast.benchmark.contracts import TASK16_REPORTS_DIR, HoldoutAuthorizationError, HoldoutLedgerState
 from earthcast.benchmark.freeze import verify_frozen_holdout_manifest
 from earthcast.benchmark.holdout import _update_ledger
 from earthcast.benchmark.reporting import verify_production_bundle
@@ -282,6 +282,7 @@ def test_fastapi_endpoints_validation_replay_and_metrics() -> None:
 
 def test_replay_never_reads_test_24h_parquet(monkeypatch: pytest.MonkeyPatch) -> None:
     import pandas as pd
+
     from earthcast.serving.replay import HistoricalReplayProvider
 
     orig_read_parquet = pd.read_parquet

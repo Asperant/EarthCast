@@ -10,7 +10,6 @@ import platform
 import subprocess
 import sys
 import time
-import tracemalloc
 from pathlib import Path
 from typing import Any
 
@@ -29,9 +28,7 @@ from earthcast.classification_data import (
     DEFAULT_CLASSIFICATION_SPLIT_MANIFEST,
     DEFAULT_CLASSIFICATION_TRAIN_PATH,
     DEFAULT_CLASSIFICATION_VAL_PATH,
-    validate_classification_paths_before_read,
 )
-from earthcast.classification_experiments import _validate_classification_frames
 from earthcast.classification_metrics import (
     average_precision_score,
     calibration_curve_bins,
@@ -46,21 +43,17 @@ from earthcast.experiments import (
     DEFAULT_SPLIT_MANIFEST_PATH,
     DEFAULT_TRAIN_PATH,
     DEFAULT_VAL_PATH,
-    TRUSTED_REGRESSION_FINGERPRINTS,
-    load_split_manifest,
-    validate_input_paths_before_read,
-    validate_split_frames,
 )
 from earthcast.metrics import evaluate_predictions, root_mean_squared_error
 from earthcast.models.logistic_regression import LogisticRegression, stable_sigmoid
 from earthcast.models.mlp import MLPClassifier, MLPRegressor
 from earthcast.models.multitask_mlp import MultiTaskMLP
 from earthcast.models.regularized_regression import RidgeRegression
-from earthcast.neural_experiments import _load_guarded_datasets, _sanitize_json, _write_json
+from earthcast.neural_experiments import _load_guarded_datasets, _write_json
 from earthcast.nn import (
+    GELU,
     BatchNorm1d,
     Dropout,
-    GELU,
     LayerNorm,
     LeakyReLU,
     Linear,
@@ -72,19 +65,14 @@ from earthcast.nn import (
     Trainer,
     build_adamw_weight_decays,
     clip_grad_norm,
-    clip_grad_value,
     compute_activation_diagnostics,
-    compute_layer_gradient_norms,
     make_scheduler,
     track_persistent_inactivity,
 )
 from earthcast.nn.schedulers import (
     CosineAnnealingLR,
     ExponentialLR,
-    LinearWarmupLR,
-    ReduceLROnPlateau,
     StepLR,
-    WarmupCosineLR,
 )
 from earthcast.optimization import Adam, AdamW, GradientDescent
 from earthcast.preprocessing import Standardizer
@@ -1416,7 +1404,7 @@ def run_advanced_neural_experiments(
             "train_seconds": float(sel_reg_model.fit_summary_["train_duration_sec"] + sel_cls_model.fit_summary_["train_duration_sec"]),
         }
     ]
-    for mid, (ms, mmod, _) in fitted_mt.items():
+    for mid, (_ms, mmod, _) in fitted_mt.items():
         t_mt_p = mmod.predict_temperature(datasets["reps_eval"]["D_140"])
         r_mt_p = mmod.predict_rain_proba(datasets["reps_eval"]["D_140"])
         mt_rows.append(
@@ -1615,7 +1603,7 @@ def run_advanced_neural_experiments(
 
             torch.set_num_threads(n_threads)
             pt_practical_rows["available"] = True
-            for task_lbl, X_tr_p, y_tr_p, X_dev_p, y_dev_p, X_ev_p, y_ev_p, sp_p, thr_p in (
+            for task_lbl, X_tr_p, y_tr_p, _X_dev_p, _y_dev_p, X_ev_p, y_ev_p, sp_p, _thr_p in (
                 ("regression", datasets["reps_tr"][sel_reg_spec["rep"]], datasets["y_reg_tr"], datasets["reps_dev"][sel_reg_spec["rep"]], datasets["y_reg_dev"], datasets["reps_eval"][sel_reg_spec["rep"]], y_reg_ev, sel_reg_spec, None),
                 ("classification", datasets["reps_tr"][sel_cls_spec["rep"]], datasets["y_cls_tr"], datasets["reps_dev"][sel_cls_spec["rep"]], datasets["y_cls_dev"], datasets["reps_eval"][sel_cls_spec["rep"]], y_cls_ev, sel_cls_spec, frozen_cls_threshold),
             ):

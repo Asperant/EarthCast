@@ -5,15 +5,13 @@ from pathlib import Path
 import numpy as np
 import pytest
 from scipy.cluster.hierarchy import linkage as scipy_linkage
-from sklearn.cluster import AgglomerativeClustering as SklearnAgglomerative
 from sklearn.cluster import DBSCAN as SklearnDBSCAN
+from sklearn.cluster import AgglomerativeClustering as SklearnAgglomerative
 from sklearn.cluster import KMeans as SklearnKMeans
 from sklearn.datasets import make_blobs, make_moons
-from sklearn.metrics import (
-    calinski_harabasz_score as sk_calinski_harabasz,
-    davies_bouldin_score as sk_davies_bouldin,
-    silhouette_score as sk_silhouette,
-)
+from sklearn.metrics import calinski_harabasz_score as sk_calinski_harabasz
+from sklearn.metrics import davies_bouldin_score as sk_davies_bouldin
+from sklearn.metrics import silhouette_score as sk_silhouette
 
 from earthcast.clustering_metrics import (
     adjusted_rand_index,

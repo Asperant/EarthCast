@@ -2,18 +2,16 @@ from __future__ import annotations
 
 import numpy as np
 import pytest
-from sklearn.metrics import (
-    average_precision_score as sk_ap,
-    balanced_accuracy_score as sk_bacc,
-    brier_score_loss as sk_brier,
-    confusion_matrix as sk_cm,
-    f1_score as sk_f1,
-    log_loss as sk_log_loss,
-    matthews_corrcoef as sk_mcc,
-    precision_score as sk_prec,
-    recall_score as sk_rec,
-    roc_auc_score as sk_roc_auc,
-)
+from sklearn.metrics import average_precision_score as sk_ap
+from sklearn.metrics import balanced_accuracy_score as sk_bacc
+from sklearn.metrics import brier_score_loss as sk_brier
+from sklearn.metrics import confusion_matrix as sk_cm
+from sklearn.metrics import f1_score as sk_f1
+from sklearn.metrics import log_loss as sk_log_loss
+from sklearn.metrics import matthews_corrcoef as sk_mcc
+from sklearn.metrics import precision_score as sk_prec
+from sklearn.metrics import recall_score as sk_rec
+from sklearn.metrics import roc_auc_score as sk_roc_auc
 
 from earthcast.classification_metrics import (
     accuracy_score,

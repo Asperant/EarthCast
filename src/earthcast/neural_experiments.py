@@ -22,10 +22,8 @@ from earthcast.autodiff import (
     Tensor,
     autodiff_gradcheck,
     binary_cross_entropy_with_logits,
-    compare_with_pytorch,
     half_mse_loss,
     mse_loss,
-    no_grad,
     optimizer_step,
 )
 from earthcast.classification_data import (
@@ -72,7 +70,6 @@ from earthcast.models.pca import NumPyPCA
 from earthcast.models.regularized_regression import RidgeRegression
 from earthcast.neural_visualization import TASK09_FIGURE_FILES, generate_task09_figures
 from earthcast.nn import (
-    Linear,
     build_mlp_backbone,
     compute_activation_diagnostics,
     compute_layer_gradient_norms,
@@ -1783,8 +1780,8 @@ def run_neural_experiments(
         bootstrap_comparisons["rain_mlp_vs_logreg_87f"] = paired_block_bootstrap(y_cls_ev, cls_eval_prob, logreg_ev_p, metric="ap", block_length=168, n_replicates=n_boot, seed=seed)
         if not quick and (TASK07_ARTIFACTS_DIR / "selected_temperature_model.cbm").exists():
             try:
-                from catboost import CatBoostRegressor
                 import lightgbm as lgb
+                from catboost import CatBoostRegressor
 
                 cb = CatBoostRegressor().load_model(str(TASK07_ARTIFACTS_DIR / "selected_temperature_model.cbm"))
                 lgb_m = lgb.Booster(model_file=str(TASK07_ARTIFACTS_DIR / "selected_precipitation_model.txt"))

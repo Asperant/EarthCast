@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 
 import matplotlib
+
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
@@ -238,7 +239,7 @@ def generate_task14_figures(
         bi = np.asarray(mv["bidirectional_weights"], dtype=np.float64)
         ca = np.asarray(mv["causal_weights"], dtype=np.float64)
         fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(9.6, 4.0))
-        im1 = ax1.imshow(bi, cmap="Blues", vmin=0.0, vmax=max(0.5, float(ca.max())))
+        ax1.imshow(bi, cmap="Blues", vmin=0.0, vmax=max(0.5, float(ca.max())))
         ax1.set_title("Bidirectional Historical Window (Allowed)")
         ax1.set_xlabel("Key Index")
         ax1.set_ylabel("Query Index")

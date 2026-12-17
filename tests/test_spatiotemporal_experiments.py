@@ -11,14 +11,8 @@ import pandas as pd
 import pytest
 import torch
 
-from earthcast import (
-    classification_data,
-    ensemble_experiments,
-    neural_experiments,
-    recurrent_experiments,
-    spatiotemporal_experiments as st_exp,
-    transformer_experiments as tr_exp,
-)
+from earthcast import spatiotemporal_experiments as st_exp
+from earthcast import transformer_experiments as tr_exp
 from earthcast.benchmark_registry import verify_completed_run_entry
 from earthcast.models import (
     MultiTaskSpatiotemporalNet,
@@ -274,7 +268,7 @@ def test_task15_verify_dev_eval_regen_equivalence_and_tampering(tmp_path: Path, 
     target_pt = cand_dirs[0] / "model_state.pt"
     orig_bytes = target_pt.read_bytes()
     target_pt.write_bytes(orig_bytes + b"tampered")
-    with pytest.raises(Exception):
+    with pytest.raises((ValueError, RuntimeError)):
         st_exp.run_spatiotemporal_experiments(reports_dir=rep_sep, artifacts_dir=art_sep, synthetic_only=True, quick=True, eval_only=True, threads=1, seed=42)
     target_pt.write_bytes(orig_bytes)
 

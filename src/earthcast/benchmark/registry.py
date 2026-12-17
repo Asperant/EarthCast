@@ -12,8 +12,8 @@ from earthcast.benchmark.artifact_verification import (
     verify_npz_weights_finite,
     verify_torch_checkpoint_safe,
 )
-from earthcast.benchmark.contracts import ArtifactAuditStatus, TASK16_ARTIFACTS_DIR
-from earthcast.benchmark_registry import _sha256_file, _write_json
+from earthcast.benchmark.contracts import TASK16_ARTIFACTS_DIR, ArtifactAuditStatus
+from earthcast.benchmark_registry import _sha256_file
 
 
 def build_task15_review_corrections_report() -> dict[str, Any]:
@@ -120,7 +120,7 @@ def build_and_audit_candidate_registry(
     m14 = _t14_manifest()
     m13 = _t13_manifest()
     m12 = _t12_manifest()
-    m10 = _t10_manifest()
+    _t10_manifest()
     m07 = _t07_manifest()
 
     records: list[dict[str, Any]] = []

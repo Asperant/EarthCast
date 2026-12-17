@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import os
 import subprocess
 import time
 import tracemalloc
@@ -12,6 +11,7 @@ from pathlib import Path
 from typing import Any
 
 import matplotlib
+
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
@@ -19,12 +19,11 @@ import pandas as pd
 from fastapi.testclient import TestClient
 
 from earthcast.api.app import create_app
-from earthcast.benchmark_registry import _sha256_file, _write_json
+from earthcast.benchmark_registry import _write_json
 from earthcast.serving.config import ServingConfig
 from earthcast.serving.contracts import (
     ANTALYA_LAT,
     ANTALYA_LON,
-    CANONICAL_LEGACY_RAW_COLUMNS,
     CANONICAL_REGIONAL_CHANNELS,
     EXPECTED_LATITUDES_N_TO_S,
     EXPECTED_LONGITUDES_W_TO_E,

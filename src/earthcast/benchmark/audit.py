@@ -111,7 +111,7 @@ def run_task16_integrity_audit(
     # 3. Corrected Reproduction Taxonomy Audit (3.D)
     repro_df = pd.read_csv(reports_dir / "model-reproduction-results.csv")
     b24_df = pd.read_csv(reports_dir / "benchmark-2024.csv")
-    b24_map = b24_df.set_index("model_id").to_dict(orient="index")
+    b24_df.set_index("model_id").to_dict(orient="index")
     reg_df = json.loads((reports_dir / "executable-candidate-registry.json").read_text(encoding="utf-8"))
     hist_24_map = {c["model_id"]: c.get("historical_eval_2024") for c in reg_df["candidates"]}
 

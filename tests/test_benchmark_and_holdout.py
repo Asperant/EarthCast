@@ -11,21 +11,24 @@ import pandas as pd
 import pytest
 
 from earthcast.benchmark import (
+    TASK16_FIGURE_FILES,
     ArtifactAuditStatus,
     ForecastResult,
     HoldoutAuthorizationError,
-    TASK16_FIGURE_FILES,
     build_and_audit_candidate_registry,
     export_production_bundles,
     freeze_holdout_protocol,
-    generate_task16_figures,
     verify_frozen_holdout_manifest,
     verify_production_bundle,
 )
 from earthcast.benchmark.artifact_verification import verify_ensemble_dependencies_acyclic, verify_torch_checkpoint_safe
 from earthcast.benchmark.cli import main as benchmark_cli_main
 from earthcast.benchmark.contracts import validate_task16_holdout_date_range, validate_task16_holdout_timestamps
-from earthcast.benchmark.holdout import acquire_authorized_regional_holdout_2025, predict_holdout_2025, prepare_holdout_features_2025
+from earthcast.benchmark.holdout import (
+    acquire_authorized_regional_holdout_2025,
+    predict_holdout_2025,
+    prepare_holdout_features_2025,
+)
 from earthcast.benchmark.reporting import regenerate_task16_figures_from_reports
 from earthcast.regional.config import validate_permitted_date_range
 

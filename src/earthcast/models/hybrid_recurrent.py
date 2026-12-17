@@ -15,7 +15,6 @@ from earthcast.autodiff import (
     concatenate,
     half_mse_loss,
     l2_regularization,
-    mse_loss,
 )
 from earthcast.classification_metrics import average_precision_score
 from earthcast.metrics import root_mean_squared_error

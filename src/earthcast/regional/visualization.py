@@ -119,7 +119,7 @@ def generate_task11_figures(
     tr_y0 = ap["train_start_utc"][:4]
     tr_y1 = ap["train_end_utc"][:4]
     tr_lbl = f"{tr_y0}–{tr_y1} Train"
-    years_cov = sorted({int(y) for y in range(int(tr_y0), int(tr_y1) + 1)})
+    sorted({int(y) for y in range(int(tr_y0), int(tr_y1) + 1)})
     full_end_yr = str(eda_payload.get("acquired_end_year", tr_y1))
     full_lbl = f"{tr_y0}–{full_end_yr}"
     generated: list[str] = []

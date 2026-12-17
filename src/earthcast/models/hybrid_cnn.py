@@ -15,14 +15,13 @@ from earthcast.autodiff import (
     concatenate,
     half_mse_loss,
     l2_regularization,
-    mse_loss,
 )
 from earthcast.classification_metrics import average_precision_score
 from earthcast.metrics import root_mean_squared_error
 from earthcast.models.logistic_regression import compute_sample_weights, stable_sigmoid
 from earthcast.models.mlp import TargetScaler
-from earthcast.models.spatial_cnn import SpatialCNNNet, TorchSpatialCNNNet, _torch_act, sync_custom_cnn_to_torch
-from earthcast.nn import Module, Trainer, build_mlp_backbone, make_scheduler, predict_batched
+from earthcast.models.spatial_cnn import SpatialCNNNet, TorchSpatialCNNNet, _torch_act
+from earthcast.nn import Module, Trainer, build_mlp_backbone, predict_batched
 from earthcast.optimization import Adam, Optimizer
 
 

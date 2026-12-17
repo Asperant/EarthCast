@@ -10,7 +10,8 @@ import pytest
 
 from earthcast.models.spatial_cnn import StaticFeatureScaler, compute_receptive_field, extract_spatial_crop
 from earthcast.regional.grid import RegionalGridConfig
-from earthcast.spatial_experiments import main as spatial_cli_main, run_spatial_experiments
+from earthcast.spatial_experiments import main as spatial_cli_main
+from earthcast.spatial_experiments import run_spatial_experiments
 from earthcast.spatial_visualization import TASK12_FIGURE_FILES, regenerate_task12_figures_from_reports
 
 
@@ -231,6 +232,7 @@ def test_dev_only_plus_eval_only_matches_combined_and_fixes_normalizer_metadata(
 
 def test_corrupted_checkpoints_rejected_and_benchmark_registry_provenance(tmp_path: Path) -> None:
     import torch
+
     from earthcast.benchmark_registry import (
         load_historical_benchmark_registry,
         load_verified_torch_artifact,

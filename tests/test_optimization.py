@@ -107,7 +107,7 @@ def test_finite_difference_gradient_checks_and_l1_kink_handling() -> None:
     for l2 in (0.0, 0.5):
         _, gw, gb = compute_linear_objective_and_grads(X, y, w, b, l2_lambda=l2)
         res = finite_difference_gradient_check(
-            lambda p: compute_linear_objective_and_grads(X, y, p[0], float(p[1][0]), l2_lambda=l2)[0],
+            lambda p, _l2=l2: compute_linear_objective_and_grads(X, y, p[0], float(p[1][0]), l2_lambda=_l2)[0],
             [w, np.array([b])],
             [gw, np.array([gb])],
         )

@@ -22,9 +22,9 @@ import pandas as pd
 from numpy.typing import ArrayLike
 
 from earthcast.models.linear_regression import _coerce_target_vector
+from earthcast.optimization.adam import Adam
 from earthcast.optimization.base import Optimizer, iter_batches
 from earthcast.optimization.gradient_descent import GradientDescent
-from earthcast.optimization.adam import Adam
 from earthcast.optimization.momentum import Momentum
 from earthcast.optimization.rmsprop import RMSProp
 from earthcast.preprocessing import NotFittedError, _coerce_feature_matrix

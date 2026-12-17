@@ -18,22 +18,18 @@ from typing import Any
 import numpy as np
 import pandas as pd
 import sklearn
-from sklearn.ensemble import (
-    AdaBoostRegressor as SklearnAdaBoostRegressor,
-    ExtraTreesClassifier as SklearnExtraTreesClassifier,
-    ExtraTreesRegressor as SklearnExtraTreesRegressor,
-    GradientBoostingClassifier as SklearnGradientBoostingClassifier,
-    GradientBoostingRegressor as SklearnGradientBoostingRegressor,
-    HistGradientBoostingClassifier as SklearnHistGradientBoostingClassifier,
-    HistGradientBoostingRegressor as SklearnHistGradientBoostingRegressor,
-    RandomForestClassifier as SklearnRandomForestClassifier,
-    RandomForestRegressor as SklearnRandomForestRegressor,
-)
+from sklearn.ensemble import AdaBoostRegressor as SklearnAdaBoostRegressor
+from sklearn.ensemble import ExtraTreesClassifier as SklearnExtraTreesClassifier
+from sklearn.ensemble import ExtraTreesRegressor as SklearnExtraTreesRegressor
+from sklearn.ensemble import GradientBoostingClassifier as SklearnGradientBoostingClassifier
+from sklearn.ensemble import GradientBoostingRegressor as SklearnGradientBoostingRegressor
+from sklearn.ensemble import HistGradientBoostingClassifier as SklearnHistGradientBoostingClassifier
+from sklearn.ensemble import HistGradientBoostingRegressor as SklearnHistGradientBoostingRegressor
+from sklearn.ensemble import RandomForestClassifier as SklearnRandomForestClassifier
+from sklearn.ensemble import RandomForestRegressor as SklearnRandomForestRegressor
 from sklearn.isotonic import IsotonicRegression
-from sklearn.tree import (
-    DecisionTreeClassifier as SklearnDecisionTreeClassifier,
-    DecisionTreeRegressor as SklearnDecisionTreeRegressor,
-)
+from sklearn.tree import DecisionTreeClassifier as SklearnDecisionTreeClassifier
+from sklearn.tree import DecisionTreeRegressor as SklearnDecisionTreeRegressor
 from threadpoolctl import threadpool_limits
 
 from earthcast.classification_data import (
@@ -63,17 +59,17 @@ from earthcast.ensemble_analysis import (
     extract_walk_forward_fold_indices,
     paired_block_bootstrap,
 )
-from earthcast.ensemble_visualization import TASK07_FIGURE_FILES, generate_task07_figures
+from earthcast.ensemble_visualization import generate_task07_figures
 from earthcast.experiments import (
     DEFAULT_SPLIT_MANIFEST_PATH,
-    DEFAULT_TRAIN_PATH as DEFAULT_REG_TRAIN_PATH,
-    DEFAULT_VAL_PATH as DEFAULT_REG_VAL_PATH,
     TRUSTED_REGRESSION_FINGERPRINTS,
     load_feature_manifest,
     load_split_manifest,
     validate_input_paths_before_read,
     validate_split_frames,
 )
+from earthcast.experiments import DEFAULT_TRAIN_PATH as DEFAULT_REG_TRAIN_PATH
+from earthcast.experiments import DEFAULT_VAL_PATH as DEFAULT_REG_VAL_PATH
 from earthcast.metrics import evaluate_predictions, r2_score, root_mean_squared_error
 from earthcast.models import (
     BaggingClassifier,
@@ -97,7 +93,6 @@ from earthcast.models import (
     RandomForestRegressor,
     RidgeRegression,
 )
-from earthcast.models.logistic_regression import compute_sample_weights
 from earthcast.optimization.adam import Adam
 from earthcast.preprocessing import Standardizer
 from earthcast.unsupervised_experiments import (
@@ -208,8 +203,8 @@ def verify_selected_model_serialization(
     require_canonical_paths: bool = True,
 ) -> dict[str, Any]:
     """Verify native CatBoost (.cbm) and LightGBM (.txt) selected artifacts on guarded 2023 data."""
-    from catboost import CatBoostRegressor
     import lightgbm as lgb
+    from catboost import CatBoostRegressor
 
     reg_manifest = load_split_manifest(reg_split_manifest_path) if reg_split_manifest_path.exists() else None
     use_default_reg = (reg_train_path == DEFAULT_REG_TRAIN_PATH) and (reg_val_path == DEFAULT_REG_VAL_PATH)
@@ -550,7 +545,7 @@ def run_ensemble_experiments(
 
     tr_origins = pd.DatetimeIndex(pd.to_datetime(train_df["forecast_origin"], utc=True))
     tr_targets = pd.DatetimeIndex(pd.to_datetime(train_df["target_timestamp"], utc=True))
-    dev_origins = pd.DatetimeIndex(pd.to_datetime(dev_df["forecast_origin"], utc=True))
+    pd.DatetimeIndex(pd.to_datetime(dev_df["forecast_origin"], utc=True))
     eval_origins = pd.DatetimeIndex(pd.to_datetime(eval_df["forecast_origin"], utc=True))
 
     y_reg_tr = train_df["target_temperature_24h"].to_numpy(dtype=np.float64)

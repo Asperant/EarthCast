@@ -9,9 +9,9 @@ import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
-from matplotlib.patches import FancyBboxPatch
 import numpy as np
 import pandas as pd
+from matplotlib.patches import FancyBboxPatch
 
 COLORS = {
     "navy": "#1B365D",

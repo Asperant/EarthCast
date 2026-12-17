@@ -14,12 +14,11 @@ import torch
 
 from earthcast.benchmark.contracts import ForecastResult
 from earthcast.benchmark_registry import _sha256_file, _write_json
-from earthcast.models.mlp import MLPClassifier, MLPRegressor
 from earthcast.models.logistic_regression import stable_sigmoid
+from earthcast.models.mlp import MLPClassifier, MLPRegressor
 from earthcast.preprocessing import Standardizer
 from earthcast.regional.spatiotemporal import slice_spatiotemporal_windows
 from earthcast.regional.temporal import slice_causal_sequences
-from earthcast.regional.windows import RegionalChannelNormalizer
 
 
 def _load_json(path: Path) -> dict[str, Any]:
@@ -41,6 +40,7 @@ def reconstruct_pre_holdout_references(
     """Deterministically reconstruct unpersisted historical references strictly on 2015–2022 train."""
     from sklearn.ensemble import ExtraTreesClassifier
     from sklearn.linear_model import Ridge
+
     from earthcast.unsupervised_experiments import _select_best_threshold_dev
 
     out_dir = artifacts_root / "reconstructed"

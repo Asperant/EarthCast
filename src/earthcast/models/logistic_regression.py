@@ -12,9 +12,9 @@ import pandas as pd
 from numpy.typing import ArrayLike
 
 from earthcast.classification_metrics import _validate_binary_targets
+from earthcast.models.iterative_regression import _optimizer_from_config
 from earthcast.optimization.base import Optimizer, iter_batches
 from earthcast.optimization.gradient_descent import GradientDescent
-from earthcast.models.iterative_regression import _optimizer_from_config
 from earthcast.preprocessing import NotFittedError, _coerce_feature_matrix
 
 

@@ -6,11 +6,12 @@ from pathlib import Path
 from typing import Any
 
 import matplotlib
+
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
-from matplotlib.patches import FancyBboxPatch
 import numpy as np
 import pandas as pd
+from matplotlib.patches import FancyBboxPatch
 
 TASK08_FIGURE_FILES: tuple[str, ...] = (
     "01_scalar_computational_graph.png",

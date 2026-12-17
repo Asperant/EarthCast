@@ -19,16 +19,16 @@ from earthcast.models.hybrid_recurrent import (
 from earthcast.models.recurrent import (
     GRUClassifier,
     LSTMRegressor,
-    RNNRegressor,
     RecurrentEncoderNet,
     TorchRecurrentNet,
     sync_custom_recurrent_to_torch,
 )
-from earthcast.nn import GRU, LSTM, RNN, GRUCell, LSTMCell, RNNCell, manual_rnn_bptt_reference, orthogonal_init
+from earthcast.nn import GRU, LSTM, RNN, LSTMCell, manual_rnn_bptt_reference, orthogonal_init
 from earthcast.optimization import Adam
 from earthcast.regional.config import CANONICAL_DYNAMIC_CHANNELS
 from earthcast.regional.normalization import RegionalChannelNormalizer
 from earthcast.regional.temporal import (
+    TorchSequenceDataset,
     build_regional_temporal_representations,
     compute_hourly_regional_summary,
     iter_lazy_sequence_batches,
@@ -36,7 +36,6 @@ from earthcast.regional.temporal import (
     map_origins_to_hourly_indices,
     save_temporal_feature_cache,
     slice_causal_sequences,
-    TorchSequenceDataset,
     validate_hourly_continuity_and_holdout,
 )
 
@@ -218,8 +217,8 @@ def test_lstm_and_gru_cell_sequence_pytorch_parity(cell_kind: str) -> None:
 
     np.testing.assert_allclose(yc.numpy(), yp.detach().numpy(), atol=1e-13)
     np.testing.assert_allclose(xc.grad, xp.grad.numpy(), atol=1e-12)
-    np.testing.assert_allclose(net.encoder.cells[0].weight_hh.grad, getattr(pt.encoder, "weight_hh_l0").grad.numpy().T, atol=1e-12)
-    np.testing.assert_allclose(net.encoder.cells[1].bias_ih.grad, getattr(pt.encoder, "bias_ih_l1").grad.numpy(), atol=1e-12)
+    np.testing.assert_allclose(net.encoder.cells[0].weight_hh.grad, pt.encoder.weight_hh_l0.grad.numpy().T, atol=1e-12)
+    np.testing.assert_allclose(net.encoder.cells[1].bias_ih.grad, pt.encoder.bias_ih_l1.grad.numpy(), atol=1e-12)
 
 
 def test_truncated_bptt_and_long_graph_stability() -> None:

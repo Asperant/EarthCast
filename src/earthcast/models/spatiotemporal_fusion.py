@@ -27,7 +27,6 @@ from earthcast.models.spatiotemporal import (
 from earthcast.nn import Linear, Module, build_mlp_backbone, make_activation
 from earthcast.nn.normalization import LayerNorm
 
-
 # ---------------------------------------------------------------------------
 # 1. Hybrid Spatiotemporal + Tabular (+ Optional Calendar) Fusion
 # ---------------------------------------------------------------------------

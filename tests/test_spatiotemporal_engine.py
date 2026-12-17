@@ -5,7 +5,6 @@ from __future__ import annotations
 from pathlib import Path
 
 import numpy as np
-import pytest
 import torch
 
 from earthcast.autodiff import (
@@ -43,7 +42,6 @@ from earthcast.models.spatiotemporal_fusion import (
     sync_custom_multitask_spatiotemporal_to_torch,
 )
 from earthcast.nn import (
-    Conv3d,
     ConvLSTM,
     ConvLSTMCell,
     SharedSpatialEncoder,
@@ -194,7 +192,7 @@ def test_all_spatiotemporal_and_fusion_models_float64_parity_and_adamw_steps() -
     x_tab = rng.normal(0.0, 0.9, size=(3, 7))
     x_cal = rng.normal(0.0, 0.9, size=(3, 4))
     y_t = rng.normal(0.0, 1.0, size=(3, 1))
-    y_r = np.array([[0.0], [1.0], [1.0]], dtype=np.float64)
+    np.array([[0.0], [1.0], [1.0]], dtype=np.float64)
 
     pairs = [
         (

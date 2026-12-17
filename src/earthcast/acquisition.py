@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 import json
+import platform
 import re
 import time
 from datetime import date, datetime, timezone
 from pathlib import Path
-import platform
 from typing import Any
 
 import httpx
@@ -211,7 +211,7 @@ def download_dataset(
     _json_write(quality_path, quality)
 
     first_payload = chunk_metadata[0]
-    last_payload = chunk_metadata[-1]
+    chunk_metadata[-1]
     metadata = {
         "project": "EarthCast",
         "dataset_name": dataset_name,

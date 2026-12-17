@@ -12,10 +12,8 @@ from earthcast.experiments import (
     CURRENT_CONDITION_FEATURES,
     CYCLICAL_CALENDAR_FEATURES,
     FeatureGroupSpec,
-    load_feature_manifest,
 )
 from earthcast.metrics import mean_absolute_error, root_mean_squared_error
-
 
 EXPLAINABILITY_GROUP_ORDER = [
     "Current temperature",

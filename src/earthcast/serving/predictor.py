@@ -14,9 +14,13 @@ from earthcast.models.logistic_regression import stable_sigmoid
 from earthcast.regional.spatiotemporal import slice_spatiotemporal_windows
 from earthcast.serving.bundles import LoadedProductionBundle, load_and_verify_bundle
 from earthcast.serving.config import ServingConfig
-from earthcast.serving.contracts import ForecastPayloadOutput, PRECIPITATION_FROZEN_THRESHOLD
+from earthcast.serving.contracts import PRECIPITATION_FROZEN_THRESHOLD, ForecastPayloadOutput
 from earthcast.serving.errors import InferenceExecutionError, ModelNotReadyError
-from earthcast.serving.feature_builder import PreparedInferenceInputs, prepare_causal_features_for_origins, validate_antalya_region
+from earthcast.serving.feature_builder import (
+    PreparedInferenceInputs,
+    prepare_causal_features_for_origins,
+    validate_antalya_region,
+)
 from earthcast.serving.metrics import ACTIVE_INFERENCES, INFERENCE_DURATION_SECONDS, MODEL_READY
 from earthcast.serving.model_manager import LoadedTorchModel, load_all_bundle_models
 from earthcast.serving.preprocessing import FrozenBundlePreprocessor
@@ -150,7 +154,7 @@ class ForecastService:
                 t_prec0 = time.perf_counter()
                 comp_probs: dict[str, np.ndarray] = {}
                 comp_lat_ms: dict[str, float] = {}
-                for cid, w in weights_map.items():
+                for cid in weights_map:
                     if cid not in self.precip_models:
                         raise InferenceExecutionError(f"Missing required precipitation ensemble component {cid}.")
                     c_mdl = self.precip_models[cid]

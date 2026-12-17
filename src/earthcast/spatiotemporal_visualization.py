@@ -189,7 +189,7 @@ def generate_task15_figures(
 
     # 7..10: Synthetic Spatiotemporal Experiments A-D
     syn = payload["synthetic_experiments"]
-    for idx_s, (fig_i, key, metric_k, title, ylab, asc) in enumerate([
+    for _idx_s, (fig_i, key, metric_k, title, ylab, _asc) in enumerate([
         (6, "moving_pattern", "eval_acc", "Exp A: Moving Spatial Pattern Prediction (Independent Eval)", "Accuracy", False),
         (7, "direction_sensitive", "eval_acc", "Exp B: Direction-Sensitive Spatial Motion Classification", "Accuracy", False),
         (8, "delayed_spatial", "eval_rmse", "Exp C: Delayed Cross-Grid Spatial Interaction Regression", "Eval RMSE (lower better)", True),
@@ -434,7 +434,7 @@ def generate_task15_figures(
         generated.append(_save(fig, fig_dir / TASK15_FIGURE_FILES[27]))
 
     # 29 & 30: Unified Leaderboards (Task 03–15)
-    for fig_i, key, col, ttl, xlab, c_hex in (
+    for fig_i, key, col, ttl, xlab, _c_hex in (
         (28, "leaderboard_temp", "eval_2024_rmse", "2024 Temperature RMSE Unified Leaderboard (Tasks 07–15)", "2024 RMSE (deg C)", "#2b6cb0"),
         (29, "leaderboard_rain", "eval_2024_ap", "2024 Precipitation AP Unified Leaderboard (Tasks 05–15)", "2024 Average Precision", "#2c7a7b"),
     ):

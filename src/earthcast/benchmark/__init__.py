@@ -1,11 +1,11 @@
 """EarthCast Task 16 unified benchmark, frozen holdout gate, and production bundle package."""
 
 from earthcast.benchmark.contracts import (
+    PROTOCOL_VERSION,
     ArtifactAuditStatus,
     ForecastResult,
     HoldoutAuthorizationError,
     HoldoutLedgerState,
-    PROTOCOL_VERSION,
 )
 from earthcast.benchmark.freeze import freeze_holdout_protocol, verify_frozen_holdout_manifest
 from earthcast.benchmark.registry import build_and_audit_candidate_registry

@@ -19,9 +19,12 @@ import pandas as pd
 import torch
 from torch import nn as torch_nn
 
-from earthcast.autodiff import Tensor, autodiff_gradcheck, conv3d, conv3d_naive_reference, global_avg_pool3d, mse_loss
+from earthcast.autodiff import Tensor, conv3d, conv3d_naive_reference, mse_loss
 from earthcast.benchmark_registry import (
     COMPLETED_RUN_INDEX_FILENAME,
+    _sanitize_json,
+    _sha256_file,
+    _write_json,
     apply_serialized_calibrator_bundle,
     compute_source_provenance,
     load_historical_benchmark_registry,
@@ -31,9 +34,6 @@ from earthcast.benchmark_registry import (
     save_verified_torch_artifact,
     serialize_calibrator_bundle,
     verify_completed_run_entry,
-    _sanitize_json,
-    _sha256_file,
-    _write_json,
 )
 from earthcast.classification_metrics import (
     average_precision_score,
@@ -91,13 +91,16 @@ from earthcast.nn import (
     sync_custom_convlstm_to_torch,
     sync_custom_spatial_encoder_to_torch,
 )
-from earthcast.optimization import Adam, AdamW
+from earthcast.optimization import AdamW
 from earthcast.recurrent_experiments import _load_task13_datasets
-from earthcast.regional.config import CANONICAL_DYNAMIC_CHANNELS, DEFAULT_REGIONAL_STORE_PATH, DEFAULT_TASK11_REPORTS_DIR
+from earthcast.regional.config import (
+    CANONICAL_DYNAMIC_CHANNELS,
+    DEFAULT_REGIONAL_STORE_PATH,
+    DEFAULT_TASK11_REPORTS_DIR,
+)
 from earthcast.regional.normalization import RegionalChannelNormalizer
 from earthcast.regional.spatiotemporal import (
     STATIC_FEATURE_NAMES,
-    benchmark_spatiotemporal_loader,
     benchmark_spatiotemporal_loader_profiles,
     build_or_load_spatiotemporal_hourly_cache,
     slice_spatiotemporal_windows,
@@ -1330,7 +1333,7 @@ def run_spatiotemporal_experiments(
             ep_m = 3 if quick else 8
             t_m0 = time.perf_counter()
             mt_grad_diag = None
-            for ep in range(1, ep_m + 1):
+            for _ep in range(1, ep_m + 1):
                 mt_mdl.train()
                 perm_m = rng_m.permutation(len(tr_pos))
                 for i0 in range(0, len(tr_pos), bs_m):

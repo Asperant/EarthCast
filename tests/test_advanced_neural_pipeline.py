@@ -11,7 +11,6 @@ import numpy as np
 import pytest
 
 from earthcast.advanced_neural_experiments import (
-    DEFAULT_TASK10_ARTIFACTS_DIR,
     run_advanced_neural_experiments,
 )
 from earthcast.advanced_neural_visualization import TASK10_FIGURE_FILES
@@ -208,7 +207,9 @@ def test_all_candidate_thresholds_frozen_before_eval(tmp_path: Path, monkeypatch
 def test_report_based_targeted_figure_regeneration(tmp_path: Path) -> None:
     import hashlib
     import shutil
+
     import pandas as pd
+
     from earthcast.advanced_neural_visualization import AUDITED_TASK10_FIGURES, regenerate_task10_figures_from_reports
 
     src_reports = Path(__file__).resolve().parent.parent / "reports" / "modeling" / "task10"

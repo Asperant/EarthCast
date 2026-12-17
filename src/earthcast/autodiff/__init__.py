@@ -1,5 +1,11 @@
 """NumPy reverse-mode automatic differentiation engine for EarthCast."""
 
+from earthcast.autodiff.attention import (
+    build_causal_mask,
+    build_key_padding_mask,
+    combine_attention_masks,
+    scaled_dot_product_attention,
+)
 from earthcast.autodiff.convolution import (
     compute_conv2d_output_shape,
     conv2d,
@@ -62,12 +68,6 @@ from earthcast.autodiff.operations import (
     tensor_sum,
     transpose,
     unsqueeze,
-)
-from earthcast.autodiff.attention import (
-    build_causal_mask,
-    build_key_padding_mask,
-    combine_attention_masks,
-    scaled_dot_product_attention,
 )
 from earthcast.autodiff.optimizer_adapter import collect_gradients, optimizer_step, zero_grad
 from earthcast.autodiff.pooling import avg_pool2d, global_avg_pool2d, max_pool2d

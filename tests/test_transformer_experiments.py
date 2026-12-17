@@ -12,8 +12,8 @@ import torch
 from lightgbm import LGBMClassifier, LGBMRegressor
 from sklearn.linear_model import Ridge
 
-from earthcast.models.mlp import MLPClassifier, MLPRegressor
 from earthcast import transformer_experiments as te
+from earthcast.models.mlp import MLPClassifier, MLPRegressor
 from earthcast.transformer_experiments import main, run_transformer_experiments
 from earthcast.transformer_visualization import TASK14_FIGURE_FILES
 
@@ -279,6 +279,7 @@ def test_completed_run_index_strict_resume_and_runtime_provenance(tmp_path: Path
 
 def test_timestamp_bootstrap_empty_stratum_nulls_and_task14_registry() -> None:
     import pandas as pd
+
     from earthcast.benchmark_registry import load_historical_benchmark_registry
     from earthcast.ensemble_analysis import paired_block_bootstrap
 

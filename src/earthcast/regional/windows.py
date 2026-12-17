@@ -27,7 +27,6 @@ from earthcast.experiments import (
     validate_input_paths_before_read,
 )
 from earthcast.regional.config import (
-    CANONICAL_DYNAMIC_CHANNELS,
     PARTITION_RANGES_UTC,
     PRIMARY_FORECAST_HORIZON_HOURS,
     validate_permitted_timestamps,

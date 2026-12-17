@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -25,26 +24,17 @@ from earthcast.models.mlp import TargetScaler
 from earthcast.nn import (
     BatchNorm2d,
     Conv2d,
-    Dropout,
     Flatten,
-    GELU,
     Identity,
-    Linear,
-    MaxPool2d,
     Module,
-    ReLU,
     Sequential,
-    SiLU,
     SpatialAggregator,
     SpatialResidualBlock,
-    Tanh,
     Trainer,
     build_mlp_backbone,
-    load_inference_checkpoint,
     make_activation,
     make_scheduler,
     predict_batched,
-    save_inference_checkpoint,
 )
 from earthcast.optimization import Adam, Optimizer
 from earthcast.regional.grid import RegionalGridConfig
@@ -854,5 +844,5 @@ def sync_custom_cnn_to_torch(custom_net: SpatialCNNNet, torch_net: TorchSpatialC
         c_bufs = {k: v for k, v in custom_net.named_buffers(persistent_only=True)}
         t_bufs = {k: v for k, v in torch_net.named_buffers() if not k.endswith("num_batches_tracked")}
         c_norm_bufs = [(k, v) for k, v in c_bufs.items() if not k.endswith("num_batches_tracked")]
-        for (ck, cv), (tk, tv) in zip(c_norm_bufs, t_bufs.items()):
+        for (_ck, cv), (_tk, tv) in zip(c_norm_bufs, t_bufs.items()):
             tv.copy_(torch.tensor(cv, dtype=tv.dtype))

@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from typing import Any
-
 from earthcast.autodiff.tensor import ArrayLike, Tensor
 
 

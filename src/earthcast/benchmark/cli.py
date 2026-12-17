@@ -64,7 +64,7 @@ def _build_and_save_figure_payload(reports_dir: Path, cache_dir: Path) -> dict[s
     prim_r = man["primary_temperature_model"]
     prim_c = man["primary_precipitation_model"]
     p_r = np.asarray(preds_z[prim_r], dtype=np.float64)
-    p_c = np.asarray(preds_z[prim_c], dtype=np.float64)
+    np.asarray(preds_z[prim_c], dtype=np.float64)
 
     # Sampled PR/ROC/reliability curves
     pr_curves = {}

@@ -5,8 +5,6 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-import os
-import sys
 import time
 import tracemalloc
 from dataclasses import asdict, dataclass
@@ -23,10 +21,8 @@ from earthcast.autodiff import (
     Tensor,
     build_causal_mask,
     build_key_padding_mask,
-    combine_attention_masks,
     log_softmax,
     masked_softmax,
-    no_grad,
     optimizer_step,
     scaled_dot_product_attention,
     softmax,
@@ -34,7 +30,6 @@ from earthcast.autodiff import (
 from earthcast.benchmark_registry import (
     COMPLETED_RUN_INDEX_FILENAME,
     apply_serialized_calibrator_bundle,
-    compute_artifact_checksums,
     compute_source_provenance,
     load_historical_benchmark_registry,
     load_verified_lightgbm_artifact,
@@ -55,28 +50,21 @@ from earthcast.classification_metrics import (
 from earthcast.ensemble_analysis import paired_block_bootstrap
 from earthcast.ensemble_experiments import _fit_2023_platt_and_isotonic
 from earthcast.metrics import evaluate_predictions, root_mean_squared_error
+from earthcast.models.hybrid_transformer import TorchHybridTransformerMLPNet
 from earthcast.models.logistic_regression import stable_sigmoid
 from earthcast.models.mlp import MLPClassifier, MLPRegressor
 from earthcast.models.recurrent import TorchRecurrentNet
-from earthcast.models.hybrid_transformer import TorchHybridTransformerMLPNet
 from earthcast.models.transformer import (
     GRUAttentionNet,
     TemporalTransformerNet,
     TorchGRUAttentionNet,
     TorchTemporalTransformerNet,
-    TransformerClassifier,
     TransformerRegressor,
     sync_custom_gru_attn_to_torch,
     sync_custom_transformer_to_torch,
 )
 from earthcast.neural_experiments import _sanitize_json, _write_json
 from earthcast.nn import (
-    GRU,
-    LSTM,
-    RNN,
-    LearnedAttentionPooling,
-    LearnedPositionalEncoding,
-    MultiHeadAttention,
     SinusoidalPositionalEncoding,
     TransformerDecoder,
     TransformerEncoder,
@@ -86,9 +74,9 @@ from earthcast.optimization import Adam, AdamW
 from earthcast.recurrent_experiments import (
     DEFAULT_NORMALIZER_PATH,
     DEFAULT_READINESS_PATH,
-    _FlatSeqMLP,
     _compute_regime_and_summer_rain_analysis,
     _configure_threads,
+    _FlatSeqMLP,
     _load_linear_json_artifact,
     _load_task13_datasets,
     _save_linear_json_artifact,
@@ -96,7 +84,11 @@ from earthcast.recurrent_experiments import (
 )
 from earthcast.regional.config import DEFAULT_REGIONAL_STORE_PATH
 from earthcast.regional.temporal import slice_causal_sequences
-from earthcast.transformer_visualization import TASK14_FIGURE_FILES, generate_task14_figures, regenerate_task14_figures_from_reports
+from earthcast.transformer_visualization import (
+    TASK14_FIGURE_FILES,
+    generate_task14_figures,
+    regenerate_task14_figures_from_reports,
+)
 from earthcast.unsupervised_experiments import _select_best_threshold_dev
 
 torch_nn = torch.nn

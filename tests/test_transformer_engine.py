@@ -41,13 +41,12 @@ from earthcast.models import (
 from earthcast.nn import (
     LearnedAttentionPooling,
     LearnedPositionalEncoding,
-    MultiHeadAttention,
     SinusoidalPositionalEncoding,
     TransformerDecoder,
     TransformerEncoder,
     compute_cyclic_calendar_encoding,
 )
-from earthcast.optimization import Adam, AdamW
+from earthcast.optimization import AdamW
 
 
 def _central_fd(fn, arr: np.ndarray, eps: float = 1e-6) -> np.ndarray:

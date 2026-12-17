@@ -14,13 +14,13 @@ from typing import Any
 import numpy as np
 import pandas as pd
 import torch
-from torch.utils.data import DataLoader, Dataset
+from torch.utils.data import Dataset
 
 from earthcast.models.spatial_cnn import (
     StaticFeatureScaler,
     extract_spatial_crop,
 )
-from earthcast.regional.config import CANONICAL_DYNAMIC_CHANNELS, validate_permitted_timestamps
+from earthcast.regional.config import CANONICAL_DYNAMIC_CHANNELS
 from earthcast.regional.grid import RegionalGridConfig
 from earthcast.regional.normalization import RegionalChannelNormalizer
 from earthcast.regional.storage import open_regional_zarr_arrays, verify_zarr_stored_coordinates

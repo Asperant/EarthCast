@@ -14,14 +14,10 @@ from earthcast.autodiff import (
     binary_cross_entropy_with_logits,
     concatenate,
     ensure_tensor,
-    half_mse_loss,
     l2_regularization,
     mse_loss,
-    reshape,
 )
-from earthcast.classification_metrics import average_precision_score
-from earthcast.metrics import root_mean_squared_error
-from earthcast.models.logistic_regression import compute_sample_weights, stable_sigmoid
+from earthcast.models.logistic_regression import stable_sigmoid
 from earthcast.models.mlp import TargetScaler
 from earthcast.models.recurrent import (
     RecurrentEncoderNet,
@@ -38,7 +34,6 @@ from earthcast.models.transformer import (
 )
 from earthcast.nn import (
     ConvLSTM,
-    LayerNorm,
     Linear,
     Module,
     SharedSpatialEncoder,

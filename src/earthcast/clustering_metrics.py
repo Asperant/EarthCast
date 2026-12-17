@@ -6,10 +6,8 @@ from typing import Any
 
 import numpy as np
 from numpy.typing import ArrayLike
-from sklearn.metrics import (
-    adjusted_rand_score as _sk_ari,
-    normalized_mutual_info_score as _sk_nmi,
-)
+from sklearn.metrics import adjusted_rand_score as _sk_ari
+from sklearn.metrics import normalized_mutual_info_score as _sk_nmi
 
 
 def _validate_clustering_inputs(

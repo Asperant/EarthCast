@@ -5,18 +5,17 @@ from __future__ import annotations
 from typing import Any
 
 import numpy as np
-import pandas as pd
 from fastapi import APIRouter, Depends, HTTPException, Query
 
 from earthcast.api.dependencies import get_replay_provider
 from earthcast.serving.contracts import (
     ANTALYA_LAT,
     ANTALYA_LON,
+    CANONICAL_REGIONAL_CHANNELS,
     EXPECTED_LATITUDES_N_TO_S,
     EXPECTED_LONGITUDES_W_TO_E,
-    CANONICAL_REGIONAL_CHANNELS,
 )
-from earthcast.serving.replay import HistoricalReplayProvider, PERMITTED_REPLAY_END, PERMITTED_REPLAY_START
+from earthcast.serving.replay import PERMITTED_REPLAY_END, PERMITTED_REPLAY_START, HistoricalReplayProvider
 
 router = APIRouter(prefix="/api/v1/regional", tags=["regional"])
 

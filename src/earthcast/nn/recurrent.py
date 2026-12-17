@@ -11,7 +11,6 @@ and preserves exact gate equations for ``RNNCell``, ``LSTMCell`` (gate order:
 
 from __future__ import annotations
 
-import math
 from typing import Any
 
 import numpy as np

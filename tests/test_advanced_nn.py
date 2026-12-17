@@ -10,7 +10,7 @@ import torch
 import torch.nn as th_nn
 import torch.nn.functional as F
 
-from earthcast.autodiff import Tensor, autodiff_gradcheck, half_mse_loss, mse_loss, no_grad
+from earthcast.autodiff import Tensor, autodiff_gradcheck, half_mse_loss, no_grad
 from earthcast.models.mlp import MLPClassifier, MLPRegressor
 from earthcast.models.multitask_mlp import MultiTaskMLP
 from earthcast.nn import (
@@ -188,7 +188,7 @@ def test_modern_activations_extreme_inputs_gradcheck_and_pytorch_parity() -> Non
         np.testing.assert_allclose(xt.grad, x_th.grad.numpy(), atol=1e-12, rtol=1e-12)
 
         # Central finite-difference gradcheck on moderate inputs
-        fd = autodiff_gradcheck(lambda z: mod(z).sum(), [Tensor(np.array([-2.1, -0.3, 0.4, 1.9]), True)])
+        fd = autodiff_gradcheck(lambda z, _mod=mod: _mod(z).sum(), [Tensor(np.array([-2.1, -0.3, 0.4, 1.9]), True)])
         assert fd["passed"]
 
 

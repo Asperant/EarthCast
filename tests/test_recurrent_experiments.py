@@ -9,7 +9,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from earthcast.recurrent_experiments import main as recurrent_cli_main, run_recurrent_experiments
+from earthcast.recurrent_experiments import main as recurrent_cli_main
+from earthcast.recurrent_experiments import run_recurrent_experiments
 from earthcast.recurrent_visualization import TASK13_FIGURE_FILES, regenerate_task13_figures_from_reports
 
 

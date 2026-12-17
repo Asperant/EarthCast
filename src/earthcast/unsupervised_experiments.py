@@ -18,15 +18,13 @@ import numpy as np
 import pandas as pd
 import sklearn
 from scipy.cluster.hierarchy import linkage as scipy_linkage
-from sklearn.cluster import AgglomerativeClustering as SklearnAgglomerative
 from sklearn.cluster import DBSCAN as SklearnDBSCAN
+from sklearn.cluster import AgglomerativeClustering as SklearnAgglomerative
 from sklearn.cluster import KMeans as SklearnKMeans
 from sklearn.decomposition import PCA as SklearnPCA
-from sklearn.metrics import (
-    calinski_harabasz_score as sk_ch,
-    davies_bouldin_score as sk_db,
-    silhouette_score as sk_sil,
-)
+from sklearn.metrics import calinski_harabasz_score as sk_ch
+from sklearn.metrics import davies_bouldin_score as sk_db
+from sklearn.metrics import silhouette_score as sk_sil
 
 from earthcast.classification_data import (
     DEFAULT_CLASSIFICATION_SPLIT_MANIFEST,
@@ -965,7 +963,7 @@ def run_unsupervised_experiments(
     g_precip_mean = float(train_df["precipitation"].mean())
 
     tr_origins = pd.DatetimeIndex(pd.to_datetime(train_df["forecast_origin"], utc=True))
-    dev_origins = pd.DatetimeIndex(pd.to_datetime(dev_df["forecast_origin"], utc=True))
+    pd.DatetimeIndex(pd.to_datetime(dev_df["forecast_origin"], utc=True))
     eval_origins = pd.DatetimeIndex(pd.to_datetime(eval_df["forecast_origin"], utc=True))
 
     profile_rows = []
@@ -1110,7 +1108,7 @@ def run_unsupervised_experiments(
 
     # Full 140F Non-PCA OLS and Ridge baselines evaluated cleanly on exact 2023 and 2024
     pca_reg_rows = []
-    for base_name, model_obj in (
+    for base_name, _model_obj in (
         ("Persistence (Non-PCA)", pers),
         ("Climatology (Non-PCA)", clim),
     ):

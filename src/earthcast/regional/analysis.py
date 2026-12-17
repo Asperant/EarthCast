@@ -15,9 +15,7 @@ import pandas as pd
 
 from earthcast.regional.config import (
     CANONICAL_DYNAMIC_CHANNELS,
-    CHANNEL_UNITS,
     PARTITION_RANGES_UTC,
-    SUPPORTED_LOOKBACK_HOURS,
     validate_permitted_timestamps,
 )
 from earthcast.regional.dataset import (
@@ -182,7 +180,7 @@ def run_regional_eda(
     temp_ns_grad = (temp_tr[:, 0, :].mean(axis=1) - temp_tr[:, -1, :].mean(axis=1)) / ns_extent_100km
     temp_ew_grad = (temp_tr[:, :, -1].mean(axis=1) - temp_tr[:, :, 0].mean(axis=1)) / ew_extent_100km
     sp_ns_grad = (sp_tr[:, 0, :].mean(axis=1) - sp_tr[:, -1, :].mean(axis=1)) / ns_extent_100km
-    sp_ew_grad = (sp_tr[:, :, -1].mean(axis=1) - sp_tr[:, :, 0].mean(axis=1)) / ew_extent_100km
+    (sp_tr[:, :, -1].mean(axis=1) - sp_tr[:, :, 0].mean(axis=1)) / ew_extent_100km
     rh_ns_grad = (rh_tr[:, 0, :].mean(axis=1) - rh_tr[:, -1, :].mean(axis=1)) / ns_extent_100km
 
     temp_reg_mean = temp_tr.mean(axis=(1, 2))

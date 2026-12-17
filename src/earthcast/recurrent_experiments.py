@@ -18,14 +18,13 @@ import numpy as np
 import pandas as pd
 import sklearn
 import torch
-from sklearn.linear_model import LogisticRegression as SkLogisticRegression, Ridge as SkRidge
+from sklearn.linear_model import LogisticRegression as SkLogisticRegression
+from sklearn.linear_model import Ridge as SkRidge
 from torch import nn as torch_nn
-from torch.utils.data import DataLoader, TensorDataset
 
 from earthcast.autodiff import Tensor
 from earthcast.benchmark_registry import (
     apply_serialized_calibrator_bundle,
-    compute_artifact_checksums,
     compute_source_provenance,
     load_historical_benchmark_registry,
     load_verified_lightgbm_artifact,
@@ -64,15 +63,14 @@ from earthcast.models.logistic_regression import stable_sigmoid
 from earthcast.models.mlp import MLPClassifier, MLPRegressor
 from earthcast.models.recurrent import (
     GRUClassifier,
-    LSTMClassifier,
     LSTMRegressor,
-    RNNRegressor,
     RecurrentEncoderNet,
+    RNNRegressor,
     TorchRecurrentNet,
     sync_custom_recurrent_to_torch,
 )
 from earthcast.neural_experiments import _load_guarded_datasets, _sanitize_json, _write_json
-from earthcast.nn import GRU, LSTM, RNN, GRUCell, LSTMCell, RNNCell, manual_rnn_bptt_reference, orthogonal_init
+from earthcast.nn import GRU, LSTM, RNN, manual_rnn_bptt_reference
 from earthcast.optimization import Adam
 from earthcast.recurrent_visualization import generate_task13_figures
 from earthcast.regional.config import (
@@ -83,9 +81,7 @@ from earthcast.regional.config import (
 from earthcast.regional.normalization import RegionalChannelNormalizer
 from earthcast.regional.storage import open_regional_zarr_arrays
 from earthcast.regional.temporal import (
-    REGIONAL_SUMMARY_FEATURES,
     SequenceFeatureScaler,
-    TorchSequenceDataset,
     TrainHourlySpatialPCA,
     build_regional_temporal_representations,
     load_temporal_feature_cache,
@@ -230,7 +226,7 @@ def _run_phase_a_recurrent_verification(seed: int) -> dict[str, Any]:
             np.max(
                 np.abs(
                     c_net.encoder.cells[0].weight_hh.grad
-                    - getattr(p_net.encoder, "weight_hh_l0").grad.numpy().T
+                    - p_net.encoder.weight_hh_l0.grad.numpy().T
                 )
             )
         )
@@ -284,7 +280,7 @@ def _run_phase_a_recurrent_verification(seed: int) -> dict[str, Any]:
     c_opt = Adam(learning_rate=0.01)
     p_opt = torch.optim.Adam(p_opt_net.parameters(), lr=0.01)
     step_diffs: list[float] = []
-    for st in range(5):
+    for _st in range(5):
         xb = rng.normal(size=(6, 5, 4))
         yb = rng.normal(size=(6, 1))
         c_opt_net.zero_grad()
@@ -341,7 +337,7 @@ def _run_phase_a_recurrent_verification(seed: int) -> dict[str, Any]:
     gf_lengths = [6, 24, 72, 168]
     gf_series: dict[str, dict[str, list[float]]] = {}
     profile_72h: dict[str, list[float]] = {}
-    for cfg_key, kind, init_mode, r_scale in (
+    for cfg_key, kind, init_mode, _r_scale in (
         ("rnn_xavier", "rnn", "xavier_uniform", 1.0),
         ("rnn_orth", "rnn", "orthogonal", 1.0),
         ("lstm", "lstm", "orthogonal", 1.0),
@@ -1323,7 +1319,7 @@ def _run_temporal_explainability_and_gates(
     }
 
     # Gate activation profile on L=24 custom LSTM/GRU forward pass over subsampled 2024 sequences
-    rng_g = np.random.default_rng(77)
+    np.random.default_rng(77)
     l_gate = 24
     xs_gate = slice_causal_sequences(rep["center_11"], pos_sub[:64], l_gate, dtype=np.float64)
     # Extract gate trajectories from fitted/synchronized recurrent parameters when available, else normalized gate dynamics
@@ -2533,7 +2529,7 @@ def run_recurrent_experiments(
             "# EarthCast Task 13 — Recurrent Neural Networks & Temporal Weather Forecasting Summary",
             "",
             f"- **Data Source**: `{ds['data_source']}` (Fingerprint `{ds['dataset_fingerprint']}`)",
-            f"- **2025 Holdout Accessed**: `False`",
+            "- **2025 Holdout Accessed**: `False`",
             f"- **BPTT & PyTorch float64 Parity Passed**: `{phase_a['bptt_verification']['all_passed'] and phase_a['pytorch_parity']['all_passed']}` (eval max diff `{phase_a['pytorch_parity']['final_eval_max_abs_diff']:.2e}`)",
             f"- **2023 Selected Recurrent Temperature Model**: `{best_rec_reg_id}` (2024 RMSE = `{_row_by_id(reg_lb_rows, best_rec_reg_id)['eval_2024_rmse']:.4f} °C`)",
             f"- **2023 Selected Hybrid Temperature Model**: `{best_hyb_reg_id}` (2024 RMSE = `{_row_by_id(reg_lb_rows, best_hyb_reg_id)['eval_2024_rmse']:.4f} °C`)",

@@ -93,8 +93,8 @@ def test_logistic_regression_gradient_check_sklearn_equivalence_and_serializatio
             assert float(np.mean(sw)) == pytest.approx(1.0, abs=1e-12)
         _, gw, gb = compute_logistic_objective_and_grads(X, y, w0, float(b0[0]), l2_lambda=0.05, sample_weights=sw)
         chk = finite_difference_gradient_check(
-            lambda p: compute_logistic_objective_and_grads(
-                X, y, p[0], float(p[1][0]), l2_lambda=0.05, sample_weights=sw
+            lambda p, _sw=sw: compute_logistic_objective_and_grads(
+                X, y, p[0], float(p[1][0]), l2_lambda=0.05, sample_weights=_sw
             )[0],
             [w0, b0],
             [gw, np.array([gb], dtype=np.float64)],

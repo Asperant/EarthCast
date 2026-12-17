@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import hashlib
 import time
 
 import anyio
@@ -20,8 +19,8 @@ from earthcast.api.schemas import (
     TemperatureForecastResponse,
 )
 from earthcast.monitoring.contracts import (
-    ComponentOutputRecord,
     MONITORED_INPUT_FEATURES,
+    ComponentOutputRecord,
     PredictionRecordInput,
     compute_causal_input_fingerprint,
 )
@@ -33,8 +32,8 @@ from earthcast.serving.contracts import (
     ANTALYA_NAME,
     CANONICAL_REGIONAL_CHANNELS,
     FORECAST_HORIZON_HOURS,
-    ForecastPayloadOutput,
     RAIN_ACCUMULATION_THRESHOLD_MM,
+    ForecastPayloadOutput,
 )
 from earthcast.serving.errors import InputValidationError, RequestTooLargeError
 from earthcast.serving.predictor import ForecastService

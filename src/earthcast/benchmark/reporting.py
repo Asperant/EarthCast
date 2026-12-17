@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 import matplotlib
+
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
@@ -301,7 +302,7 @@ def generate_task16_figures(payload: dict[str, Any], fig_dir: Path) -> list[str]
     df_sea = pd.DataFrame(payload["seasonal"])
     df_regm = pd.DataFrame(payload["regimes"])
     df_sum = pd.DataFrame(payload["summer"])
-    df_cal = pd.DataFrame(payload["calibration"])
+    pd.DataFrame(payload["calibration"])
     df_boot = pd.DataFrame(payload["bootstrap"])
     df_inf = pd.DataFrame(payload["inference"])
     df_repro = pd.DataFrame(payload["reproduction"])

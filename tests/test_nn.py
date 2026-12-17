@@ -9,7 +9,7 @@ import pytest
 
 from earthcast.autodiff import Tensor, autodiff_gradcheck, half_mse_loss, mse_loss, no_grad, optimizer_step
 from earthcast.models.mlp import MLPClassifier, MLPRegressor
-from earthcast.models.multitask_mlp import MultiTaskMLP, MultiTaskWeatherModule
+from earthcast.models.multitask_mlp import MultiTaskMLP
 from earthcast.nn import (
     Identity,
     LeakyReLU,

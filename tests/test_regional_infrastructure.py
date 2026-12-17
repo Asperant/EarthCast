@@ -14,10 +14,8 @@ import pytest
 import xarray as xr
 
 from earthcast.regional.config import (
-    CANONICAL_DYNAMIC_CHANNELS,
     OPEN_METEO_HOURLY_VARIABLES,
     expected_hourly_steps,
-    validate_permitted_date_range,
 )
 from earthcast.regional.conversion import (
     accumulated_precip_m_to_mmh,
@@ -36,7 +34,7 @@ from earthcast.regional.dataset import (
     TorchRegionalDataset,
     create_pytorch_dataloader,
 )
-from earthcast.regional.download import build_partition_plan, download_regional_partitions
+from earthcast.regional.download import download_regional_partitions
 from earthcast.regional.grid import RegionalGridConfig
 from earthcast.regional.normalization import RegionalChannelNormalizer
 from earthcast.regional.providers import (
@@ -490,6 +488,7 @@ def test_multiworker_zarr_dataloader_and_cli_roundtrip(tmp_path: Path) -> None:
 
 def test_full_content_fingerprint_detects_middle_corruption_and_is_stable(tmp_path: Path) -> None:
     import zarr
+
     from earthcast.regional.storage import (
         compute_full_content_fingerprint,
         compute_zarr_full_content_fingerprint,
@@ -860,6 +859,7 @@ def test_cnn_readiness_verification_complete_vs_partial(tmp_path: Path) -> None:
 
 def test_task11_1_review_fixes_normalizer_coordinates_nondefault_grid_and_preflight(tmp_path: Path) -> None:
     import zarr
+
     from earthcast.regional.dataset import build_regional_dataset
     from earthcast.regional.storage import compute_zarr_full_content_fingerprint, verify_zarr_stored_coordinates
     from earthcast.regional.validation import run_regional_experiment_preflight

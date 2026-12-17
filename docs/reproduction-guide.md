@@ -23,5 +23,5 @@ docker compose up -d
 
 ## Live Playwright E2E Verification
 ```bash
-python3 scripts/verify_task18_e2e.py
+python3 scripts/verify_platform_e2e.py
 ```
