@@ -40,7 +40,7 @@ from earthcast.classification_metrics import (
     roc_curve_points,
     trapezoidal_pr_auc,
 )
-from earthcast.classification_visualization import generate_task05_figures
+from earthcast.classification_visualization import generate_classification_figures
 from earthcast.experiments import (
     CURRENT_CONDITION_FEATURES,
     CYCLICAL_CALENDAR_FEATURES,
@@ -1763,7 +1763,7 @@ def run_classification_experiments(
     )
 
     # Generate all 18 figures
-    generated_figs = generate_task05_figures(
+    generated_figs = generate_classification_figures(
         figures_dir=figures_dir,
         class_dist=class_dist,
         opt_histories=opt_histories,

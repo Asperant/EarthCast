@@ -552,7 +552,7 @@ def plot_18_classification_model_leaderboard(leaderboard_2024: pd.DataFrame, out
     _save(fig, out_path)
 
 
-def generate_task05_figures(
+def generate_classification_figures(
     *,
     figures_dir: Path,
     class_dist: dict[str, Any],

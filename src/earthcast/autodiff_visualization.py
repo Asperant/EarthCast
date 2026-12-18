@@ -122,7 +122,7 @@ def _plot_dag(
     _save(fig, out_path)
 
 
-def generate_task08_figures(
+def generate_autodiff_figures(
     *,
     figures_dir: Path,
     graph_specs: dict[str, dict[str, Any]],

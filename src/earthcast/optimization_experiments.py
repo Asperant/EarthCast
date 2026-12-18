@@ -47,7 +47,7 @@ from earthcast.optimization import (
     RMSProp,
     finite_difference_gradient_check,
 )
-from earthcast.optimization_visualization import generate_task04_figures
+from earthcast.optimization_visualization import generate_optimization_figures
 from earthcast.preprocessing import Standardizer
 
 DEFAULT_TASK04_OUTPUT_DIR = Path("reports/modeling/task04")
@@ -1103,7 +1103,7 @@ def run_optimization_experiments(
             }
             for gkey in ("D_historical_temperature", "E_full_features")
         }
-        generated_figures = generate_task04_figures(
+        generated_figures = generate_optimization_figures(
             figures_dir=output_dir / "figures",
             curves_by_group=curves_by_group,
             ols_objectives={k: v["ols_objective"] for k, v in ols_refs.items()},

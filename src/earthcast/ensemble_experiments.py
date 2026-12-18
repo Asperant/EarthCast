@@ -59,7 +59,7 @@ from earthcast.ensemble_analysis import (
     extract_walk_forward_fold_indices,
     paired_block_bootstrap,
 )
-from earthcast.ensemble_visualization import generate_task07_figures
+from earthcast.ensemble_visualization import generate_ensemble_figures
 from earthcast.experiments import (
     DEFAULT_SPLIT_MANIFEST_PATH,
     TRUSTED_REGRESSION_FINGERPRINTS,
@@ -2388,7 +2388,7 @@ def run_ensemble_experiments(
         t_viz_start = time.perf_counter()
         cm_def = confusion_matrix_array(y_cls_eval, (best_cls_prob_24 >= 0.5).astype(int))
         cm_tun = confusion_matrix_array(y_cls_eval, (best_cls_prob_24 >= best_cls_thr).astype(int))
-        generated_figs = generate_task07_figures(
+        generated_figs = generate_ensemble_figures(
             figures_dir=figures_dir,
             sample_tree_reg=custom_dt_full_r,
             tree_df=tree_df,

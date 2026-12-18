@@ -95,7 +95,7 @@ def _draw_box(
     )
 
 
-def generate_task09_figures(
+def generate_neural_figures(
     *,
     figures_dir: Path,
     arch_diagram_spec: dict[str, Any],

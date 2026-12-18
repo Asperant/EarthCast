@@ -68,7 +68,7 @@ from earthcast.models.mlp import MLPClassifier, MLPRegressor
 from earthcast.models.multitask_mlp import MultiTaskMLP
 from earthcast.models.pca import NumPyPCA
 from earthcast.models.regularized_regression import RidgeRegression
-from earthcast.neural_visualization import TASK09_FIGURE_FILES, generate_task09_figures
+from earthcast.neural_visualization import TASK09_FIGURE_FILES, generate_neural_figures
 from earthcast.nn import (
     build_mlp_backbone,
     compute_activation_diagnostics,
@@ -1889,7 +1889,7 @@ def run_neural_experiments(
         },
     }
 
-    fig_paths = generate_task09_figures(
+    fig_paths = generate_neural_figures(
         figures_dir=figures_dir,
         arch_diagram_spec={"example_dims": [140, 128, 64, 32, 1], "example_param_count": 28417},
         xor_data=phase_a["xor_data"],

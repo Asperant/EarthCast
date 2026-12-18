@@ -438,7 +438,7 @@ def plot_task04_leaderboard(leaderboard_df: pd.DataFrame, output_path: Path) -> 
     _save(fig, output_path)
 
 
-def generate_task04_figures(
+def generate_optimization_figures(
     *,
     figures_dir: Path,
     curves_by_group: dict[str, list[dict[str, Any]]],

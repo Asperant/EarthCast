@@ -733,7 +733,7 @@ def plot_26_paired_metric_uncertainty(unc_rows: list[dict[str, Any]], out_path: 
     _save(fig, out_path)
 
 
-def generate_task07_figures(
+def generate_ensemble_figures(
     *,
     figures_dir: Path,
     sample_tree_reg: Any,

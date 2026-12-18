@@ -40,7 +40,7 @@ from earthcast.autodiff import (
     to_dot,
     zero_grad,
 )
-from earthcast.autodiff_visualization import TASK08_FIGURE_FILES, generate_task08_figures
+from earthcast.autodiff_visualization import TASK08_FIGURE_FILES, generate_autodiff_figures
 from earthcast.classification_data import (
     DEFAULT_CLASSIFICATION_SPLIT_MANIFEST,
     DEFAULT_CLASSIFICATION_TRAIN_PATH,
@@ -1425,7 +1425,7 @@ def run_autodiff_verification(
     }
     _write_json(reports_dir / "experiment-config.json", config_payload)
 
-    figure_paths = generate_task08_figures(
+    figure_paths = generate_autodiff_figures(
         figures_dir=figures_dir,
         graph_specs=graph_specs,
         activation_data=activation_data,
