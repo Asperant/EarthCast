@@ -25,13 +25,18 @@ It reports whether `artifacts/production/{temperature,precipitation}`, `artifact
 
 ## 3. Production Bundles & Replay Data Acquisition
 
-- **Production Bundles (`earthcast-v1.0.0`)**: Planned as versioned GitHub Release assets (`earthcast-v1.0.0-production-bundles.tar.gz` + `SHA256SUMS.txt` containing `artifacts/production/` and `artifacts/monitoring/training_baselines_v1.json`).
+- **Production Bundles (`earthcast-v1.0.0`)**: Published as versioned GitHub Release assets on [`v1.0.0`](https://github.com/Asperant/EarthCast/releases/tag/v1.0.0) (`earthcast-v1.0.0-production-bundles.tar.gz` + `SHA256SUMS.txt` containing `artifacts/production/` and `artifacts/monitoring/training_baselines_v1.json`). Verify checksums and extract at the repository root:
+  ```bash
+  sha256sum -c SHA256SUMS.txt
+  tar -xzf earthcast-v1.0.0-production-bundles.tar.gz
+  .venv/bin/earthcast-preflight
+  ```
 - **Authorized ERA5 Data**: Acquired via `earthcast-download` and `earthcast-download-regional` from Open-Meteo Historical Weather API (ERA5).
 
 ## 4. Licensing & Attribution Separation
 
-- **First-Party Source Code (`src/`, `frontend/`, `tests/`, `scripts/`)**: Recommended `MIT` license (subject to owner approval before public release).
-- **ERA5 & Open-Meteo Meteorological Data**: Copernicus ERA5 / Open-Meteo Historical Weather API attributed under **CC BY 4.0**; raw datasets are not redistributed in Git.
-- **Model Artifacts (`artifacts/production/`)**: Derived from ERA5 meteorological inputs; redistribution subject to owner review.
+- **First-Party Source Code (`src/`, `frontend/`, `tests/`, `scripts/`)**: Licensed under the [MIT License](../LICENSE) (`Copyright (c) 2026 Asrın Dündar`).
+- **ERA5 & Open-Meteo Meteorological Data**: Copernicus ERA5 / Open-Meteo Historical Weather API attributed under **CC BY 4.0**; raw datasets are not redistributed in Git or release archives.
+- **Model Artifacts (`artifacts/production/`, `artifacts/monitoring/training_baselines_v1.json`)**: Trained on and derived from Copernicus ERA5 / Open-Meteo historical data (`2015–2022`); redistributed as `v1.0.0` release assets with CC BY 4.0 data attribution (*Contains modified Copernicus Climate Change Service information [2015–2022] / Open-Meteo Historical Weather API*).
 - **Figures (`reports/**/figures/`)**: Generated research and production diagnostic plots authored for EarthCast.
 - **Third-Party Dependencies**: Subject to their respective upstream open-source licenses (PyTorch BSD-3, FastAPI MIT, React MIT, Apache ECharts Apache-2.0, etc.).

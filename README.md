@@ -1,5 +1,9 @@
 # EarthCast
 
+[![EarthCast CI](https://github.com/Asperant/EarthCast/actions/workflows/ci.yml/badge.svg)](https://github.com/Asperant/EarthCast/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Release: v1.0.0](https://img.shields.io/github/v/release/Asperant/EarthCast)](https://github.com/Asperant/EarthCast/releases/tag/v1.0.0)
+
 **A retrospective weather forecasting research platform with reproducible machine learning experiments, from-scratch deep learning, FastAPI model serving, spatiotemporal weather modeling, and MLOps monitoring.**
 
 EarthCast forecasts 24-hour-ahead 2m air temperature (°C) and 24-hour cumulative precipitation probability (`>= 1.0 mm`) for **Antalya, Turkey (`37.00°N, 30.75°E`)** using ERA5 reanalysis data (`2015–2025`).
@@ -124,3 +128,12 @@ Full documentation index is available in [`docs/README.md`](docs/README.md), inc
 - [Final Architecture](docs/final-architecture.md) · [Web Platform](docs/web-platform.md) · [ML Monitoring](docs/ml-monitoring.md)
 - [Fresh-Clone Onboarding & Licensing](docs/fresh-clone-and-release-assets.md) · [Reproduction Guide](docs/reproduction-guide.md) · [Research History](docs/research-history.md)
 - [Contributing](CONTRIBUTING.md) · [Security Policy](SECURITY.md) · [Changelog](CHANGELOG.md)
+
+---
+
+## Licensing & Attribution
+
+- **First-Party Source Code (`src/`, `frontend/`, `tests/`, `scripts/`)**: Licensed under the [MIT License](LICENSE) (`Copyright (c) 2026 Asrın Dündar`).
+- **ERA5 & Open-Meteo Meteorological Data**: Copernicus Climate Change Service (ERA5) and Open-Meteo Historical Weather API data are used under **CC BY 4.0**; raw datasets are not redistributed in this repository.
+- **Model Artifacts & Figures**: Production bundles (`earthcast-v1.0.0`, published as [v1.0.0 release assets](https://github.com/Asperant/EarthCast/releases/tag/v1.0.0)) and diagnostic figures (`reports/`) are derived from ERA5/Open-Meteo inputs (`2015–2022`) with CC BY 4.0 attribution.
+- **Third-Party Dependencies**: Governed by their respective upstream open-source licenses.

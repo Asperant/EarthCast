@@ -4,9 +4,10 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "earthcast"
-version = "0.1.0"
-description = "A modular foundation for meteorological data and machine learning research."
+version = "1.0.0"
+description = "Retrospective weather forecasting research platform with from-scratch machine learning, spatiotemporal modeling, FastAPI model serving, and MLOps monitoring."
 readme = "README.md"
+license = { text = "MIT" }
 requires-python = ">=3.10"
 dependencies = [
     "numpy>=1.26",

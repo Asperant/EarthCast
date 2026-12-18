@@ -17,7 +17,7 @@ def _parse_bool(val: str | None, default: bool) -> bool:
 class ServingConfig:
     model_root: Path = Path("artifacts/production")
     model_release: str = "earthcast-v1.0.0"
-    app_version: str = "0.1.0"
+    app_version: str = "1.0.0"
     api_schema_version: str = "v1"
     replay_enabled: bool = True
     replay_data_root: Path = Path("data")
