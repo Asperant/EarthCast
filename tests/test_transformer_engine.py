@@ -281,7 +281,7 @@ def test_mha_positional_transformer_encoder_decoder_pytorch_parity_and_trajector
     tgt_d = Tensor(rng.normal(size=(2, 4, 8)), requires_grad=True)
     mem = enc(src_e)
     d_out, d_w = dec(tgt_d, mem, tgt_is_causal=True, return_weights=True)
-    d_out.sum().backward()
+    (d_out ** 2).sum().backward()
     # Future upper triangular self-attention weights must be exact zero
     sa_w = d_w[0]["self_attn"].numpy()
     assert np.all(sa_w[:, :, np.triu(np.ones((4, 4), dtype=bool), k=1)] == 0.0)
